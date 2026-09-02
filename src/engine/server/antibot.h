@@ -17,8 +17,11 @@ class CAntibot : public IEngineAntibot
 
 	CAntibotData m_Data;
 	CAntibotRoundData m_RoundData;
-	bool m_Initialized;
 
+	void *m_pModule = nullptr;
+	CAntibotCallbacks m_Callbacks;
+
+	bool LoadModule();
 	void Update();
 	static void Kick(int ClientId, const char *pMessage, void *pUser);
 	static void Log(const char *pMessage, void *pUser);
@@ -32,6 +35,7 @@ public:
 
 	// Engine
 	void Init() override;
+	void Reload() override;
 
 	void OnEngineTick() override;
 	void OnEngineClientJoin(int ClientId) override;

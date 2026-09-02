@@ -3221,6 +3221,9 @@ if(SERVER)
   if(ANTIBOT)
     set(TARGET_ANTIBOT antibot)
     add_library(${TARGET_ANTIBOT} SHARED ${ANTIBOT_SRC})
+    if(MINGW)
+      set_target_properties(${TARGET_ANTIBOT} PROPERTIES PREFIX "")
+    endif()
     list(APPEND TARGETS_OWN ${TARGET_ANTIBOT})
   endif()
 
@@ -3228,10 +3231,13 @@ if(SERVER)
   set(LIBS_SERVER
     ${MINIUPNPC_LIBRARIES}
     ${MYSQL_LIBRARIES}
-    ${TARGET_ANTIBOT}
 
     ${LIBS}
   )
+  if(ANTIBOT)
+    # Supports hot reloading
+    list(APPEND LIBS_SERVER ${CMAKE_DL_LIBS})
+  endif()
 
   add_library(game-server-without-main OBJECT
       ${DEPS}
@@ -4131,6 +4137,11 @@ if(ANTIBOT)
   # Allow the antibot library to use functions from the server binary.
   add_linker_flag_if_supported(OUR_FLAGS_LINK -rdynamic)
   set_own_rpath(game-server)
+  if(TARGET testrunner)
+    set_own_rpath(testrunner)
+  endif()
+  # The antibot library is loaded at runtime, so linking doesn't build it.
+  add_dependencies(game-server-without-main ${TARGET_ANTIBOT})
 endif()
 
 set(TARGETS ${TARGETS_OWN} ${TARGETS_DEP})

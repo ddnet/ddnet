@@ -1,8 +1,7 @@
 #include "antibot.h"
 
-#include <antibot/antibot_interface.h>
-
 #include <base/dbg.h>
+#include <base/log.h>
 #include <base/mem.h>
 #include <base/str.h>
 #include <base/time.h>
@@ -14,8 +13,56 @@
 class IEngineAntibot;
 
 #ifdef CONF_ANTIBOT
+#include <antibot/antibot_interface.h>
+
+#if defined(CONF_FAMILY_WINDOWS)
+#include <base/windows.h>
+
+#include <windows.h>
+static void *ModuleOpen()
+{
+	void *pModule = LoadLibraryA("antibot.dll");
+	if(!pModule)
+		log_error("antibot", "failed to load antibot module: %s", windows_format_system_message(GetLastError()).c_str());
+	return pModule;
+}
+static void *ModuleSymbol(void *pModule, const char *pName)
+{
+	return (void *)GetProcAddress((HMODULE)pModule, pName);
+}
+static bool ModuleClose(void *pModule)
+{
+	FreeLibrary((HMODULE)pModule);
+	return !GetModuleHandleA("antibot.dll");
+}
+#else
+#include <dlfcn.h>
+#if defined(CONF_PLATFORM_MACOS)
+// dlopen doesn't search next to the executable for a plain file name
+static constexpr const char *MODULE_NAME = "@executable_path/libantibot.dylib";
+#else
+static constexpr const char *MODULE_NAME = "libantibot.so";
+#endif
+static void *ModuleOpen()
+{
+	void *pModule = dlopen(MODULE_NAME, RTLD_NOW);
+	if(!pModule)
+		log_error("antibot", "failed to load antibot module: %s", dlerror());
+	return pModule;
+}
+static void *ModuleSymbol(void *pModule, const char *pName)
+{
+	return dlsym(pModule, pName);
+}
+static bool ModuleClose(void *pModule)
+{
+	dlclose(pModule);
+	return !dlopen(MODULE_NAME, RTLD_NOW | RTLD_NOLOAD);
+}
+#endif
+
 CAntibot::CAntibot() :
-	m_pServer(nullptr), m_pConsole(nullptr), m_pGameServer(nullptr), m_Initialized(false)
+	m_pServer(nullptr), m_pConsole(nullptr), m_pGameServer(nullptr)
 {
 }
 CAntibot::~CAntibot()
@@ -23,8 +70,11 @@ CAntibot::~CAntibot()
 	if(m_pGameServer)
 		free(m_RoundData.m_Map.m_pTiles);
 
-	if(m_Initialized)
-		AntibotDestroy();
+	if(m_pModule)
+	{
+		m_Callbacks.m_pfnDestroy();
+		ModuleClose(m_pModule);
+	}
 }
 void CAntibot::Kick(int ClientId, const char *pMessage, void *pUser)
 {
@@ -67,7 +117,28 @@ void CAntibot::Init()
 	m_pServer = Kernel()->RequestInterface<IServer>();
 	m_pConsole = Kernel()->RequestInterface<IConsole>();
 	dbg_assert(m_pServer && m_pConsole, "antibot requires server and console");
-	dbg_assert(AntibotAbiVersion() == ANTIBOT_ABI_VERSION, "antibot abi version mismatch (antibot=%d server=%d)", AntibotAbiVersion(), ANTIBOT_ABI_VERSION);
+	bool Loaded = LoadModule();
+	dbg_assert(Loaded, "failed to load antibot module");
+}
+bool CAntibot::LoadModule()
+{
+	m_pModule = ModuleOpen();
+	if(!m_pModule)
+	{
+		return false;
+	}
+	const auto pfnCallbacks = (decltype(&AntibotCallbacks))ModuleSymbol(m_pModule, "AntibotCallbacks");
+	if(!pfnCallbacks || pfnCallbacks()->m_AbiVersion != ANTIBOT_ABI_VERSION)
+	{
+		if(!pfnCallbacks)
+			log_error("antibot", "antibot module is missing symbol 'AntibotCallbacks'");
+		else
+			log_error("antibot", "antibot abi version mismatch (antibot=%d server=%d)", pfnCallbacks()->m_AbiVersion, ANTIBOT_ABI_VERSION);
+		ModuleClose(m_pModule);
+		m_pModule = nullptr;
+		return false;
+	}
+	const CAntibotCallbacks Callbacks = *pfnCallbacks();
 
 	mem_zero(&m_Data, sizeof(m_Data));
 	CAntibotVersion Version = ANTIBOT_VERSION;
@@ -81,29 +152,56 @@ void CAntibot::Init()
 	m_Data.m_pfnSend = Send;
 	m_Data.m_pfnTeehistorian = Teehistorian;
 	m_Data.m_pUser = this;
-	AntibotInit(&m_Data);
-
-	m_Initialized = true;
+	Callbacks.m_pfnInit(&m_Data);
+	m_Callbacks = Callbacks;
+	return true;
+}
+void CAntibot::Reload()
+{
+	if(!GameServer())
+	{
+		log_info("antibot", "cannot reload antibot outside of a round");
+		return;
+	}
+	Update();
+	m_Callbacks.m_pfnRoundEnd();
+	// Logging and kicking call other callbacks, which need round data.
+	const auto pfnDestroy = m_Callbacks.m_pfnDestroy;
+	m_Callbacks = CAntibotCallbacks();
+	pfnDestroy();
+	if(m_pModule)
+	{
+		// While the old module is loaded, dlopen and LoadLibrary return it
+		// again instead of reading the replaced file.
+		if(!ModuleClose(m_pModule))
+			log_error("antibot", "antibot module can't be unloaded, restart the server to replace it");
+	}
+	if(!LoadModule())
+	{
+		log_error("antibot", "running without antibot until reload_antibot succeeds");
+		return;
+	}
+	m_Callbacks.m_pfnReload(&m_RoundData);
 }
 void CAntibot::RoundStart(IGameServer *pGameServer)
 {
 	m_pGameServer = pGameServer;
 	mem_zero(&m_RoundData, sizeof(m_RoundData));
 	m_RoundData.m_Map.m_pTiles = nullptr;
-	AntibotRoundStart(&m_RoundData);
+	m_Callbacks.m_pfnRoundStart(&m_RoundData);
 	Update();
 }
 void CAntibot::RoundEnd()
 {
 	// Let the external module clean up first
-	AntibotRoundEnd();
+	m_Callbacks.m_pfnRoundEnd();
 
 	m_pGameServer = nullptr;
 	free(m_RoundData.m_Map.m_pTiles);
 }
 void CAntibot::ConsoleCommand(int ClientId, const char *pCommand)
 {
-	AntibotConsoleCommand(ClientId, pCommand);
+	m_Callbacks.m_pfnConsoleCommand(ClientId, pCommand);
 }
 void CAntibot::Update()
 {
@@ -114,70 +212,70 @@ void CAntibot::Update()
 	if(GameServer())
 	{
 		GameServer()->FillAntibot(&m_RoundData);
-		AntibotUpdateData();
+		m_Callbacks.m_pfnUpdateData();
 	}
 }
 
 void CAntibot::OnPlayerInit(int ClientId)
 {
 	Update();
-	AntibotOnPlayerInit(ClientId);
+	m_Callbacks.m_pfnOnPlayerInit(ClientId);
 }
 void CAntibot::OnPlayerDestroy(int ClientId)
 {
 	Update();
-	AntibotOnPlayerDestroy(ClientId);
+	m_Callbacks.m_pfnOnPlayerDestroy(ClientId);
 }
 void CAntibot::OnSpawn(int ClientId)
 {
 	Update();
-	AntibotOnSpawn(ClientId);
+	m_Callbacks.m_pfnOnSpawn(ClientId);
 }
 void CAntibot::OnHammerFireReloading(int ClientId)
 {
 	Update();
-	AntibotOnHammerFireReloading(ClientId);
+	m_Callbacks.m_pfnOnHammerFireReloading(ClientId);
 }
 void CAntibot::OnHammerFire(int ClientId)
 {
 	Update();
-	AntibotOnHammerFire(ClientId);
+	m_Callbacks.m_pfnOnHammerFire(ClientId);
 }
 void CAntibot::OnHammerHit(int ClientId, int TargetId)
 {
 	Update();
-	AntibotOnHammerHit(ClientId, TargetId);
+	m_Callbacks.m_pfnOnHammerHit(ClientId, TargetId);
 }
 void CAntibot::OnDirectInput(int ClientId)
 {
 	Update();
-	AntibotOnDirectInput(ClientId);
+	m_Callbacks.m_pfnOnDirectInput(ClientId);
 }
 void CAntibot::OnCharacterTick(int ClientId)
 {
 	Update();
-	AntibotOnCharacterTick(ClientId);
+	m_Callbacks.m_pfnOnCharacterTick(ClientId);
 }
 void CAntibot::OnHookAttach(int ClientId, bool Player)
 {
 	Update();
-	AntibotOnHookAttach(ClientId, Player);
+	m_Callbacks.m_pfnOnHookAttach(ClientId, Player);
 }
 
 void CAntibot::OnEngineTick()
 {
 	Update();
-	AntibotOnEngineTick();
+	m_Callbacks.m_pfnOnEngineTick();
 }
 void CAntibot::OnEngineClientJoin(int ClientId)
 {
 	Update();
-	AntibotOnEngineClientJoin(ClientId);
+	m_Callbacks.m_pfnOnEngineClientJoin(ClientId);
 }
 void CAntibot::OnEngineClientDrop(int ClientId, const char *pReason)
 {
 	Update();
-	AntibotOnEngineClientDrop(ClientId, pReason);
+	m_Callbacks.m_pfnOnEngineClientDrop(ClientId, pReason);
 }
 bool CAntibot::OnEngineClientMessage(int ClientId, const void *pData, int Size, int Flags)
 {
@@ -187,7 +285,7 @@ bool CAntibot::OnEngineClientMessage(int ClientId, const void *pData, int Size, 
 	{
 		AntibotFlags |= ANTIBOT_MSGFLAG_NONVITAL;
 	}
-	return AntibotOnEngineClientMessage(ClientId, pData, Size, AntibotFlags);
+	return m_Callbacks.m_pfnOnEngineClientMessage(ClientId, pData, Size, AntibotFlags);
 }
 bool CAntibot::OnEngineServerMessage(int ClientId, const void *pData, int Size, int Flags)
 {
@@ -197,12 +295,12 @@ bool CAntibot::OnEngineServerMessage(int ClientId, const void *pData, int Size, 
 	{
 		AntibotFlags |= ANTIBOT_MSGFLAG_NONVITAL;
 	}
-	return AntibotOnEngineServerMessage(ClientId, pData, Size, AntibotFlags);
+	return m_Callbacks.m_pfnOnEngineServerMessage(ClientId, pData, Size, AntibotFlags);
 }
 bool CAntibot::OnEngineSimulateClientMessage(int *pClientId, void *pBuffer, int BufferSize, int *pOutSize, int *pFlags)
 {
 	int AntibotFlags = 0;
-	bool Result = AntibotOnEngineSimulateClientMessage(pClientId, pBuffer, BufferSize, pOutSize, &AntibotFlags);
+	bool Result = m_Callbacks.m_pfnOnEngineSimulateClientMessage(pClientId, pBuffer, BufferSize, pOutSize, &AntibotFlags);
 	if(Result)
 	{
 		*pFlags = 0;
@@ -215,7 +313,7 @@ bool CAntibot::OnEngineSimulateClientMessage(int *pClientId, void *pBuffer, int 
 }
 #else
 CAntibot::CAntibot() :
-	m_pServer(nullptr), m_pConsole(nullptr), m_pGameServer(nullptr), m_Initialized(false)
+	m_pServer(nullptr), m_pConsole(nullptr), m_pGameServer(nullptr)
 {
 }
 CAntibot::~CAntibot() = default;
@@ -232,6 +330,10 @@ void CAntibot::RoundStart(IGameServer *pGameServer)
 void CAntibot::RoundEnd()
 {
 	m_pGameServer = nullptr;
+}
+void CAntibot::Reload()
+{
+	log_info("antibot", "antibot support not compiled in");
 }
 void CAntibot::ConsoleCommand(int ClientId, const char *pCommand)
 {
