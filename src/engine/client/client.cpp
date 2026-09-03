@@ -3340,10 +3340,11 @@ void CClient::Run()
 	m_pConsole->InitChecksum(ChecksumData());
 
 	// request the new ddnet info from server if already past the welcome dialog
-	if(g_Config.m_ClShowWelcome)
-		g_Config.m_ClShowWelcome = 0;
-	else
+	if(!g_Config.m_ClShowWelcome)
 		RequestDDNetInfo();
+#if !defined(CONF_PLATFORM_ANDROID) && !defined(CONF_PLATFORM_IOS)
+	g_Config.m_ClShowWelcome = 0;
+#endif
 
 	if(SoundInitFailed)
 	{
