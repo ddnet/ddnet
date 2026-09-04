@@ -125,13 +125,6 @@ void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
 			pName = "(error)";
 		}
 
-		if(pImg->m_Version > 1 && pImg->m_MustBe1 != 1)
-		{
-			log_error("mapimages", "Failed to load map image %d '%s': invalid map image type.", i, pName);
-			ShowWarning = true;
-			continue;
-		}
-
 		if(pImg->m_External)
 		{
 			char aPath[IO_MAX_PATH_LENGTH];
@@ -151,13 +144,6 @@ void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
 		}
 		else
 		{
-			if(pImg->m_Width <= 0 || pImg->m_Height <= 0)
-			{
-				log_error("mapimages", "Failed to load map image %d '%s': invalid image dimensions.", i, pName);
-				ShowWarning = true;
-				continue;
-			}
-
 			CImageInfo ImageInfo;
 			ImageInfo.m_Width = pImg->m_Width;
 			ImageInfo.m_Height = pImg->m_Height;

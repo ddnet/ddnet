@@ -509,14 +509,7 @@ bool CEditorMap::Load(const char *pFilename, int StorageType, const FErrorHandle
 			else
 				str_copy(pImg->m_aName, pName);
 
-			if(pItem->m_Version > 1 && pItem->m_MustBe1 != 1)
-			{
-				char aBuf[128];
-				str_format(aBuf, sizeof(aBuf), "Error: Unsupported image type of image %d '%s'.", i, pImg->m_aName);
-				ErrorHandler(aBuf);
-			}
-
-			if(pImg->m_External || (pItem->m_Version > 1 && pItem->m_MustBe1 != 1))
+			if(pImg->m_External)
 			{
 				char aBuf[IO_MAX_PATH_LENGTH];
 				str_format(aBuf, sizeof(aBuf), "mapres/%s.png", pImg->m_aName);
@@ -545,7 +538,7 @@ bool CEditorMap::Load(const char *pFilename, int StorageType, const FErrorHandle
 				pImg->m_Format = CImageInfo::FORMAT_RGBA;
 
 				const void *pData = pMap->GetData(pItem->m_ImageData);
-				if(pItem->m_Width <= 0 || pItem->m_Height <= 0 || pData == nullptr || (size_t)pMap->GetDataSize(pItem->m_ImageData) < pImg->DataSize())
+				if(pData == nullptr || (size_t)pMap->GetDataSize(pItem->m_ImageData) < pImg->DataSize())
 				{
 					pImg->m_Width = 0;
 					pImg->m_Height = 0;

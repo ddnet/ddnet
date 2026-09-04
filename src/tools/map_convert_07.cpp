@@ -47,7 +47,7 @@ static bool CheckImageDimensions(IMap *pMap, void *pLayerItem, int LayerType, co
 
 	CMapItemImage *pImgItem = (CMapItemImage *)pItem;
 
-	if(pImgItem->m_Width % 16 == 0 && pImgItem->m_Height % 16 == 0 && pImgItem->m_Width > 0 && pImgItem->m_Height > 0)
+	if(pImgItem->m_Width % 16 == 0 && pImgItem->m_Height % 16 == 0)
 		return true;
 
 	char aTileLayerName[12];
