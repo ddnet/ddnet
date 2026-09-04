@@ -102,7 +102,8 @@ bool CMap::Load(const char *pFullName, IStorage *pStorage, const char *pPath, in
 	// Replace map items for old versions with items compatible with latest version to avoid version checks when using the map items.
 	if(!ValidateMapVersion(NewDataFile) ||
 		!UpgradeAndValidateInfoItems(NewDataFile) ||
-		!ValidateImageItems(NewDataFile))
+		!ValidateImageItems(NewDataFile) ||
+		!ValidateSoundItems(NewDataFile))
 	{
 		NewDataFile.Close();
 		return false;
@@ -382,6 +383,34 @@ bool CMap::ValidateImageItems(CDataFileReader &NewDataFile)
 		{
 			// Only RGBA format is supported. There are virtually no maps with RGB format.
 			log_error("map/load", "Image %d has unsupported format %d.", ImageIndex, pImageV2->m_MustBe1);
+			return false;
+		}
+	}
+	return true;
+}
+
+bool CMap::ValidateSoundItems(CDataFileReader &NewDataFile)
+{
+	int SoundsStart, SoundsNum;
+	NewDataFile.GetType(MAPITEMTYPE_SOUND, &SoundsStart, &SoundsNum);
+	for(int SoundIndex = 0; SoundIndex < SoundsNum; SoundIndex++)
+	{
+		const int SoundItemIndex = SoundsStart + SoundIndex;
+		const size_t SoundItemSize = NewDataFile.GetItemSize(SoundItemIndex);
+		if(SoundItemSize < sizeof(CMapItemSound))
+		{
+			log_error("map/load", "Sound %d is truncated (size %" PRIzu ").", SoundIndex, SoundItemSize);
+			return false;
+		}
+		const CMapItemSound *pSound = static_cast<CMapItemSound *>(NewDataFile.GetItem(SoundItemIndex));
+		if(pSound->m_Version != 1)
+		{
+			log_error("map/load", "Sound %d has unsupported version %d.", SoundIndex, pSound->m_Version);
+			return false;
+		}
+		if(!in_range(pSound->m_External, 0, 1))
+		{
+			log_error("map/load", "Sound %d has invalid external flag %d.", SoundIndex, pSound->m_External);
 			return false;
 		}
 	}
