@@ -553,6 +553,9 @@ void CGameContext::ConModerate(IConsole::IResult *pResult, void *pUserData)
 	bool HadModerator = pSelf->PlayerModerating();
 
 	CPlayer *pPlayer = pSelf->m_apPlayers[pResult->m_ClientId];
+	if(!pPlayer)
+		return;
+
 	pPlayer->m_Moderating = !pPlayer->m_Moderating;
 
 	if(!HadModerator && pPlayer->m_Moderating)
