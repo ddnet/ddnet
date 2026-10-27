@@ -311,6 +311,61 @@ TEST(Console, LineIsValid)
 	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
 	EXPECT_TRUE(pConsole->LineIsValid("echo hello"));
 	EXPECT_FALSE(pConsole->LineIsValid(""));
+
+	// each semicolon-separated command must be valid on its own
+	EXPECT_TRUE(pConsole->LineIsValid("echo hello; echo world"));
+	EXPECT_FALSE(pConsole->LineIsValid("echo hello; doesnotexist"));
+	EXPECT_FALSE(pConsole->LineIsValid("doesnotexist; echo hello"));
+}
+
+TEST(Console, TestCommandDisabledStopsLine)
+{
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	int TestCount = 0;
+	int SecondCount = 0;
+	pConsole->Register("test_stop_test", "", CFGFLAG_SERVER | CMDFLAG_TEST, CountCallback, &TestCount, "test");
+	pConsole->Register("test_stop_after", "", CFGFLAG_SERVER, CountCallback, &SecondCount, "test");
+
+	const int OldTestingCommands = g_Config.m_SvTestingCommands;
+	g_Config.m_SvTestingCommands = 0;
+
+	// a disallowed test command must abort the whole line, so the command after the semicolon never runs
+	pConsole->ExecuteLine("test_stop_test; test_stop_after", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(TestCount, 0);
+	EXPECT_EQ(SecondCount, 0);
+
+	// a command followed by a test command still executes
+	pConsole->ExecuteLine("test_stop_after; test_stop_test", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(TestCount, 0);
+	EXPECT_EQ(SecondCount, 1);
+
+	g_Config.m_SvTestingCommands = OldTestingCommands;
+}
+
+TEST(Console, GameContextBlocksNonGameCommand)
+{
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	int Count = 0;
+	pConsole->Register("test_game_only", "", CFGFLAG_SERVER | CFGFLAG_GAME, CountCallback, &Count, "test");
+	pConsole->Register("test_non_game", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	// an embedded map config (CLIENT_ID_GAME) may only run CFGFLAG_GAME commands
+	pConsole->ExecuteLine("test_non_game", IConsole::CLIENT_ID_GAME, true);
+	EXPECT_EQ(Count, 0);
+
+	// a game command is allowed in that context
+	pConsole->ExecuteLine("test_game_only", IConsole::CLIENT_ID_GAME, true);
+	EXPECT_EQ(Count, 1);
 }
 
 TEST(Console, ExecuteFile)
