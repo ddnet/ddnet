@@ -300,28 +300,34 @@ public:
 		{
 #ifdef CONF_PLATFORM_HAIKU
 			pArgv0 = realpath(pArgv0, nullptr);
+			if(pArgv0 != nullptr)
 #endif
-			unsigned int Pos = ~0U;
-			for(unsigned i = 0; pArgv0[i]; i++)
-				if(pArgv0[i] == '/' || pArgv0[i] == '\\')
-					Pos = i;
-
-			if(Pos < IO_MAX_PATH_LENGTH)
 			{
-				char aBuf[IO_MAX_PATH_LENGTH];
-				char aDir[IO_MAX_PATH_LENGTH];
-				str_copy(aDir, pArgv0, Pos + 1);
-				str_format(aBuf, sizeof(aBuf), "%s/data/mapres", aDir);
-				if(fs_is_dir(aBuf))
+				unsigned int Pos = ~0U;
+				for(unsigned i = 0; pArgv0[i]; i++)
+					if(pArgv0[i] == '/' || pArgv0[i] == '\\')
+						Pos = i;
+
+				if(Pos < IO_MAX_PATH_LENGTH)
 				{
-					str_format(m_aDatadir, sizeof(m_aDatadir), "%s/data", aDir);
-					return;
+					char aBuf[IO_MAX_PATH_LENGTH];
+					char aDir[IO_MAX_PATH_LENGTH];
+					str_copy(aDir, pArgv0, Pos + 1);
+					str_format(aBuf, sizeof(aBuf), "%s/data/mapres", aDir);
+					if(fs_is_dir(aBuf))
+					{
+						str_format(m_aDatadir, sizeof(m_aDatadir), "%s/data", aDir);
+#ifdef CONF_PLATFORM_HAIKU
+						free((void *)pArgv0);
+#endif
+						return;
+					}
 				}
 			}
-		}
 #ifdef CONF_PLATFORM_HAIKU
-		free((void *)pArgv0);
+			free((void *)pArgv0);
 #endif
+		}
 
 #if defined(CONF_FAMILY_UNIX)
 		// 4) check for all default locations
