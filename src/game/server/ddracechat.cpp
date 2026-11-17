@@ -1789,50 +1789,36 @@ void CGameContext::ConTeleXY(IConsole::IResult *pResult, void *pUserData)
 		return;
 	}
 
-	vec2 Pos = {};
-
 	if(pResult->NumArguments() != 2)
 	{
 		pSelf->SendChatTarget(pCallingPlayer->GetCid(), "Can't recognize specified arguments. Usage: /tpxy x y, e.g. /tpxy 9 3.");
 		return;
 	}
 
-	float BaseX = 0.f, BaseY = 0.f;
-
-	const auto DetermineCoordinateRelativity = [](const char *pInString, const float AbsoluteDefaultValue, float &OutFloat) -> bool {
-		// mode 0 = abs, 1 = sub, 2 = add
-
+	const auto ParseCoordinateOffset = [](const char *pInString, const float RelativeCoordinateBase, float &ParsedCoordinate) -> bool {
 		// Relative?
-		const char *pStrDelta = str_startswith(pInString, "~");
+		const char *pRelativePrefix = str_startswith(pInString, "~");
 
-		float d;
-		if(!str_tofloat(pStrDelta ? pStrDelta : pInString, &d))
-			return false;
-
-		// Is the number valid?
-		if(std::isnan(d) || std::isinf(d))
+		float Distance;
+		if(!str_tofloat(pRelativePrefix ? pRelativePrefix : pInString, &Distance) || std::isnan(Distance) || std::isinf(Distance))
 			return false;
 
 		// Convert our gleaned 'display' coordinate to an actual map coordinate
-		d *= 32.f;
-
-		OutFloat = (pStrDelta ? AbsoluteDefaultValue : 0) + d;
+		ParsedCoordinate = (pRelativePrefix ? RelativeCoordinateBase : 0.0f) + Distance * 32.0f;
 		return true;
 	};
 
-	if(!DetermineCoordinateRelativity(pResult->GetString(0), pCallingPlayer->m_ViewPos.x, BaseX))
+	vec2 Pos;
+	if(!ParseCoordinateOffset(pResult->GetString(0), pCallingPlayer->m_ViewPos.x, Pos.x))
 	{
 		pSelf->SendChatTarget(pCallingPlayer->GetCid(), "Invalid X coordinate.");
 		return;
 	}
-	if(!DetermineCoordinateRelativity(pResult->GetString(1), pCallingPlayer->m_ViewPos.y, BaseY))
+	if(!ParseCoordinateOffset(pResult->GetString(1), pCallingPlayer->m_ViewPos.y, Pos.y))
 	{
 		pSelf->SendChatTarget(pCallingPlayer->GetCid(), "Invalid Y coordinate.");
 		return;
 	}
-
-	Pos = {BaseX, BaseY};
-
 	pSelf->PracticeTeleport(pCallingCharacter, Pos);
 }
 
