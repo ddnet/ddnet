@@ -72,10 +72,10 @@ private:
 		CGhostPath &operator=(CGhostPath &&Other) noexcept;
 
 		void Reset();
-		void SetSize(int Items);
+		bool SetSize(int Items);
 		int Size() const { return m_NumItems; }
 
-		void Add(const CGhostCharacter &Char);
+		bool Add(const CGhostCharacter &Char);
 		CGhostCharacter *Get(int Index);
 	};
 

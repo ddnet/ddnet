@@ -2,6 +2,7 @@
 
 #include "ghost.h"
 
+#include <base/dbg.h>
 #include <base/log.h>
 #include <base/mem.h>
 #include <base/process.h>
@@ -94,34 +95,45 @@ void CGhost::CGhostPath::Reset()
 	m_NumItems = 0;
 }
 
-void CGhost::CGhostPath::SetSize(int Items)
+bool CGhost::CGhostPath::SetSize(int Items)
 {
-	int Chunks = m_vpChunks.size();
-	int NeededChunks = (Items + CHUNK_SIZE - 1) / CHUNK_SIZE;
+	const int Chunks = m_vpChunks.size();
+	const int NeededChunks = (Items + CHUNK_SIZE - 1) / CHUNK_SIZE;
 
 	if(NeededChunks > Chunks)
 	{
-		m_vpChunks.resize(NeededChunks);
+		m_vpChunks.resize(NeededChunks, nullptr);
 		for(int i = Chunks; i < NeededChunks; i++)
-			m_vpChunks[i] = (CGhostCharacter *)calloc(CHUNK_SIZE, sizeof(CGhostCharacter));
+		{
+			CGhostCharacter *pNewChunk = (CGhostCharacter *)calloc(CHUNK_SIZE, sizeof(CGhostCharacter));
+			if(pNewChunk == nullptr)
+			{
+				log_error_color(LOG_COLOR_GHOST, "ghost", "Failed to allocate ghost path chunk data for %d items", Items);
+				return false;
+			}
+			m_vpChunks[i] = pNewChunk;
+		}
 	}
 
 	m_NumItems = Items;
+	return true;
 }
 
-void CGhost::CGhostPath::Add(const CGhostCharacter &Char)
+bool CGhost::CGhostPath::Add(const CGhostCharacter &Char)
 {
-	SetSize(m_NumItems + 1);
-	*Get(m_NumItems - 1) = Char;
+	if(SetSize(m_NumItems + 1))
+	{
+		*Get(m_NumItems - 1) = Char;
+		return true;
+	}
+	return false;
 }
 
 CGhostCharacter *CGhost::CGhostPath::Get(int Index)
 {
-	if(Index < 0 || Index >= m_NumItems)
-		return nullptr;
-
-	int Chunk = Index / CHUNK_SIZE;
-	int Pos = Index % CHUNK_SIZE;
+	dbg_assert(Index >= 0 && Index < m_NumItems, "Invalid Index: %d", Index);
+	const int Chunk = Index / CHUNK_SIZE;
+	const int Pos = Index % CHUNK_SIZE;
 	return &m_vpChunks[Chunk][Pos];
 }
 
@@ -163,9 +175,15 @@ void CGhost::AddInfos(const CNetObj_Character *pChar, const CNetObj_DDNetCharact
 
 	CGhostCharacter GhostChar;
 	GetGhostCharacter(&GhostChar, pChar, pDDnetChar);
-	m_CurGhost.m_Path.Add(GhostChar);
+	const bool AddedGhostChar = m_CurGhost.m_Path.Add(GhostChar);
 	if(GhostRecorder()->IsRecording())
+	{
 		GhostRecorder()->WriteData(GHOSTDATA_TYPE_CHARACTER, &GhostChar, sizeof(CGhostCharacter));
+	}
+	if(!AddedGhostChar)
+	{
+		StopRecord();
+	}
 }
 
 int CGhost::GetSlot() const
@@ -473,7 +491,12 @@ int CGhost::Load(const char *pFilename)
 	// select ghost
 	CGhostItem *pGhost = &m_aActiveGhosts[Slot];
 	pGhost->Reset();
-	pGhost->m_Path.SetSize(pInfo->m_NumTicks);
+	if(!pGhost->m_Path.SetSize(pInfo->m_NumTicks))
+	{
+		pGhost->Reset();
+		GhostLoader()->Close();
+		return -1;
+	}
 
 	str_copy(pGhost->m_aPlayer, pInfo->m_aOwner);
 

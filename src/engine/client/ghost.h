@@ -87,7 +87,7 @@ class CGhostLoader : public IGhostLoader
 
 	void ResetBuffer();
 	IOHANDLE ReadHeader(CGhostHeader &Header, const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, unsigned MapCrc, bool LogMapMismatch) const;
-	bool ValidateHeader(const CGhostHeader &Header, const char *pFilename) const;
+	bool ValidateHeader(const CGhostHeader &Header, const char *pFilename, int64_t FileSize) const;
 	bool CheckHeaderMap(const CGhostHeader &Header, const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, unsigned MapCrc, bool LogMapMismatch) const;
 	bool ReadChunk(int *pType);
 

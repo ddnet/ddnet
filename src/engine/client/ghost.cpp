@@ -241,6 +241,7 @@ IOHANDLE CGhostLoader::ReadHeader(CGhostHeader &Header, const char *pFilename, c
 		log_error_color(LOG_COLOR_GHOST, "ghost_loader", "Failed to open ghost file '%s' for reading", pFilename);
 		return nullptr;
 	}
+	const int64_t FileSize = io_length(File);
 
 	if(io_read(File, &Header, sizeof(Header) - sizeof(SHA256_DIGEST)) != sizeof(Header) - sizeof(SHA256_DIGEST))
 	{
@@ -249,7 +250,7 @@ IOHANDLE CGhostLoader::ReadHeader(CGhostHeader &Header, const char *pFilename, c
 		return nullptr;
 	}
 
-	if(!ValidateHeader(Header, pFilename))
+	if(!ValidateHeader(Header, pFilename, FileSize))
 	{
 		io_close(File);
 		return nullptr;
@@ -275,7 +276,7 @@ IOHANDLE CGhostLoader::ReadHeader(CGhostHeader &Header, const char *pFilename, c
 	return File;
 }
 
-bool CGhostLoader::ValidateHeader(const CGhostHeader &Header, const char *pFilename) const
+bool CGhostLoader::ValidateHeader(const CGhostHeader &Header, const char *pFilename, int64_t FileSize) const
 {
 	if(mem_comp(Header.m_aMarker, gs_aHeaderMarker, sizeof(gs_aHeaderMarker)) != 0)
 	{
@@ -302,7 +303,7 @@ bool CGhostLoader::ValidateHeader(const CGhostHeader &Header, const char *pFilen
 	}
 
 	const int NumTicks = Header.GetTicks();
-	if(NumTicks <= 0)
+	if(NumTicks <= 0 || NumTicks > MAX_TICK - MIN_TICK || NumTicks > FileSize)
 	{
 		log_error_color(LOG_COLOR_GHOST, "ghost_loader", "Failed to read ghost file '%s': number of ticks '%d' is invalid", pFilename, NumTicks);
 		return false;
