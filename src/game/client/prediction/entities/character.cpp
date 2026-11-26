@@ -1647,6 +1647,13 @@ int CCharacter::GetPureTuneZone() const
 	return m_TuneZone;
 }
 
+int CCharacter::CurrentTuneZone()
+{
+	if(m_TuneZoneOverride != TuneZone::OVERRIDE_NONE)
+		return m_TuneZoneOverride;
+	return GameWorld()->m_WorldConfig.m_UseTuneZones ? Collision()->IsTune(Collision()->GetMapIndex(m_Pos)) : 0;
+}
+
 CCharacter::~CCharacter()
 {
 	if(GameWorld())
