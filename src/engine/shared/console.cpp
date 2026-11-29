@@ -412,7 +412,7 @@ void CConsole::InitChecksum(CChecksumData *pData) const
 	pData->m_NumCommands = 0;
 	for(CCommand *pCommand = m_pFirstCommand; pCommand; pCommand = pCommand->Next())
 	{
-		if(pData->m_NumCommands < (int)(std::size(pData->m_aCommandsChecksum)))
+		if(pData->m_NumCommands < (int)std::size(pData->m_aCommandsChecksum))
 		{
 			FCommandCallback pfnCallback = pCommand->m_pfnCallback;
 			void *pUserData = pCommand->m_pUserData;
@@ -1203,23 +1203,41 @@ std::optional<ColorHSLA> CConsole::ColorParse(const char *pStr, float DarkestLig
 			return std::nullopt;
 	}
 	else if(!str_comp_nocase(pStr, "red"))
+	{
 		return ColorHSLA(0.0f / 6.0f, 1.0f, 0.5f);
+	}
 	else if(!str_comp_nocase(pStr, "yellow"))
+	{
 		return ColorHSLA(1.0f / 6.0f, 1.0f, 0.5f);
+	}
 	else if(!str_comp_nocase(pStr, "green"))
+	{
 		return ColorHSLA(2.0f / 6.0f, 1.0f, 0.5f);
+	}
 	else if(!str_comp_nocase(pStr, "cyan"))
+	{
 		return ColorHSLA(3.0f / 6.0f, 1.0f, 0.5f);
+	}
 	else if(!str_comp_nocase(pStr, "blue"))
+	{
 		return ColorHSLA(4.0f / 6.0f, 1.0f, 0.5f);
+	}
 	else if(!str_comp_nocase(pStr, "magenta"))
+	{
 		return ColorHSLA(5.0f / 6.0f, 1.0f, 0.5f);
+	}
 	else if(!str_comp_nocase(pStr, "white"))
+	{
 		return ColorHSLA(0.0f, 0.0f, 1.0f);
+	}
 	else if(!str_comp_nocase(pStr, "gray"))
+	{
 		return ColorHSLA(0.0f, 0.0f, 0.5f);
+	}
 	else if(!str_comp_nocase(pStr, "black"))
+	{
 		return ColorHSLA(0.0f, 0.0f, 0.0f);
+	}
 
 	return std::nullopt;
 }
