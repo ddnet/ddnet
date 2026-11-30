@@ -206,10 +206,8 @@ int net_socket_type(NETSOCKET sock);
  * @ingroup Network-General
  *
  * @param sock The socket to set non-blocking mode on.
- *
- * @returns `0` on success.
  */
-int net_set_non_blocking(NETSOCKET sock);
+void net_set_non_blocking(NETSOCKET sock);
 
 /**
  * Make a socket block on operations.
@@ -217,19 +215,17 @@ int net_set_non_blocking(NETSOCKET sock);
  * @ingroup Network-General
  *
  * @param sock The socket to set blocking mode on.
- *
- * @returns `0` on success.
  */
-int net_set_blocking(NETSOCKET sock);
+void net_set_blocking(NETSOCKET sock);
 
 /**
  * Determines whether a network operation would block.
  *
  * @ingroup Network-General
  *
- * @returns `0` if wouldn't block, `1` if would block.
+ * @returns `false` if wouldn't block, `true` if would block.
  */
-int net_would_block();
+bool net_would_block();
 
 /**
  * Waits for a socket to have data available to receive up the specified timeout duration.
