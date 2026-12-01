@@ -198,6 +198,7 @@ bool str_valid_filename(const char *str)
 	// References:
 	// - https://en.wikipedia.org/w/index.php?title=Filename&oldid=1281340521#Comparison_of_filename_limitations
 	// - https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file (last update 2024-08-28)
+	// - https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew (last updated 2023-02-09)
 	if(str[0] == '\0')
 	{
 		return false; // empty name not allowed
@@ -245,7 +246,7 @@ bool str_valid_filename(const char *str)
 	}
 
 	static constexpr const char *RESERVED_NAMES[] = {
-		"CON", "PRN", "AUX", "NUL",
+		"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
 		"COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³",
 		"LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³"};
 	return std::none_of(std::begin(RESERVED_NAMES), std::end(RESERVED_NAMES), [str](const char *reserved_name) {
