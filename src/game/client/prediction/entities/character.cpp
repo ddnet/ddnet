@@ -165,13 +165,7 @@ void CCharacter::HandleNinja()
 					continue;
 
 				// make sure we haven't Hit this object before
-				bool AlreadyHit = false;
-				for(int j = 0; j < m_NumObjectsHit; j++)
-				{
-					if(m_aHitObjects[j] == ClientId)
-						AlreadyHit = true;
-				}
-				if(AlreadyHit)
+				if(m_NinjaHitClients.test(ClientId))
 					continue;
 
 				// check so we are sufficiently close
@@ -181,8 +175,7 @@ void CCharacter::HandleNinja()
 				// Hit a player, give them damage and stuffs...
 				GameWorld()->CreatePredictedSound(pChr->m_Pos, SOUND_NINJA_HIT, GetCid());
 				// set their velocity to fast upward (for now)
-				dbg_assert(m_NumObjectsHit < MAX_CLIENTS, "m_aHitObjects overflow");
-				m_aHitObjects[m_NumObjectsHit++] = ClientId;
+				m_NinjaHitClients.set(ClientId);
 
 				pChr->TakeDamage(vec2(0, -10.0f), g_pData->m_Weapons.m_Ninja.m_pBase->m_Damage, GetCid(), WEAPON_NINJA);
 			}
@@ -479,7 +472,7 @@ void CCharacter::FireWeapon()
 	case WEAPON_NINJA:
 	{
 		// reset Hit objects
-		m_NumObjectsHit = 0;
+		m_NinjaHitClients.reset();
 
 		m_Core.m_Ninja.m_ActivationDir = Direction;
 		m_Core.m_Ninja.m_CurrentMoveTime = g_pData->m_Weapons.m_Ninja.m_Movetime * GameWorld()->GameTickSpeed() / 1000;
@@ -1323,7 +1316,7 @@ CCharacter::CCharacter(CGameWorld *pGameWorld, int Id, CNetObj_Character *pChar,
 	mem_zero(&m_Core.m_Ninja, sizeof(m_Core.m_Ninja));
 	m_Core.m_LeftWall = true;
 	m_ReloadTimer = 0;
-	m_NumObjectsHit = 0;
+	m_NinjaHitClients.reset();
 	m_LastRefillJumps = false;
 	m_CanMoveInFreeze = false;
 	m_TeleCheckpoint = 0;
