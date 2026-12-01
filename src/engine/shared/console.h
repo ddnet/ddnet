@@ -76,7 +76,8 @@ class CConsole : public IConsole
 	static void ConCommandStatus(IConsole::IResult *pResult, void *pUser);
 	void PrintCommandList(EAccessLevel MinAccessLevel, int ExcludeFlagMask);
 
-	void ExecuteLineStroked(int Stroke, const char *pStr, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
+	class CResult;
+	bool ExecuteCommand(int Stroke, CCommand *pCommand, CResult *pResult);
 
 	FGetVictimsCommandCallback m_pfnGetVictimsCommandCallback = nullptr;
 	void *m_pGetVictimsCommandUserData = nullptr;
@@ -95,7 +96,7 @@ class CConsole : public IConsole
 	enum
 	{
 		CONSOLE_MAX_STR_LENGTH = 8192,
-		MAX_PARTS = (CONSOLE_MAX_STR_LENGTH + 1) / 2
+		MAX_PARTS = (CONSOLE_MAX_STR_LENGTH + 1) / 2,
 	};
 
 	class CResult : public IResult
@@ -191,6 +192,7 @@ public:
 
 	bool LineIsValid(const char *pStr) override;
 	void ExecuteLine(const char *pStr, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
+	void ExecuteLineStroked(int Stroke, const char *pStr, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
 	void ExecuteLineFlag(const char *pStr, int FlagMask, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
 	bool ExecuteFile(const char *pFilename, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool LogFailure = false, int StorageType = IStorage::TYPE_ALL) override;
 
