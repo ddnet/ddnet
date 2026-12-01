@@ -1164,6 +1164,8 @@ TEST(Str, ValidFilename)
 	EXPECT_FALSE(str_valid_filename("NUL"));
 	EXPECT_FALSE(str_valid_filename("COM4"));
 	EXPECT_FALSE(str_valid_filename("lpt²"));
+	EXPECT_FALSE(str_valid_filename("CONIN$"));
+	EXPECT_FALSE(str_valid_filename("CONOUT$"));
 	// reserved names allowed as prefix if not separated by period
 	EXPECT_TRUE(str_valid_filename("console"));
 	EXPECT_TRUE(str_valid_filename("console.log"));
