@@ -220,7 +220,7 @@ void CProjectile::Tick()
 		}
 		else
 		{
-			if(!m_Freeze)
+			if(!m_Freeze || GameLayerClipped(CurPos))
 			{
 				m_MarkedForDestroy = true;
 				return;
