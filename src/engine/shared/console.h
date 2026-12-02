@@ -77,7 +77,7 @@ class CConsole : public IConsole
 	void PrintCommandList(EAccessLevel MinAccessLevel, int ExcludeFlagMask);
 
 	class CResult;
-	bool ExecuteCommand(int Stroke, CCommand *pCommand, CResult *pResult);
+	bool ExecuteCommand(bool Stroke, CCommand *pCommand, CResult *pResult);
 
 	FGetVictimsCommandCallback m_pfnGetVictimsCommandCallback = nullptr;
 	void *m_pGetVictimsCommandUserData = nullptr;
@@ -192,7 +192,7 @@ public:
 
 	bool LineIsValid(const char *pStr) override;
 	void ExecuteLine(const char *pStr, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
-	void ExecuteLineStroked(int Stroke, const char *pStr, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
+	void ExecuteLineStroked(bool Stroke, const char *pStr, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
 	void ExecuteLineFlag(const char *pStr, int FlagMask, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool InterpretSemicolons = true) override;
 	bool ExecuteFile(const char *pFilename, int ClientId = IConsole::CLIENT_ID_UNSPECIFIED, bool LogFailure = false, int StorageType = IStorage::TYPE_ALL) override;
 
