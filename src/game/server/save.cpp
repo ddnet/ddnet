@@ -279,7 +279,7 @@ bool CSaveTee::Load(CCharacter *pChr, std::optional<int> Team)
 	return Valid;
 }
 
-char *CSaveTee::GetString(const CSaveTeam *pTeam)
+char *CSaveTee::GetString(const CSaveTeam *pTeam, char *pBuffer, int BufferSize)
 {
 	int HookedPlayer = -1;
 	if(m_HookedPlayer != -1)
@@ -294,7 +294,7 @@ char *CSaveTee::GetString(const CSaveTeam *pTeam)
 		}
 	}
 
-	str_format(m_aString, sizeof(m_aString),
+	str_format(pBuffer, BufferSize,
 		"%s\t%d\t%d\t%d\t%d\t%d\t"
 		// weapons
 		"%d\t%d\t%d\t%d\t"
@@ -363,7 +363,7 @@ char *CSaveTee::GetString(const CSaveTeam *pTeam)
 		m_TeeStarted,
 		m_LiveFrozen,
 		m_Ninja.m_ActivationDir.x, m_Ninja.m_ActivationDir.y, m_Ninja.m_ActivationTick, m_Ninja.m_CurrentMoveTime, m_Ninja.m_OldVelAmount);
-	return m_aString;
+	return pBuffer;
 }
 
 bool CSaveTee::FromString(const char *pString, int MembersCount)
@@ -735,7 +735,8 @@ const char *CSaveTeam::GetString()
 	for(int i = 0; i < m_MembersCount; i++)
 	{
 		char aBuf[1 + MAX_SAVE_TEE_STRING_LENGTH];
-		str_format(aBuf, sizeof(aBuf), "\n%s", m_pSavedTees[i].GetString(this));
+		aBuf[0] = '\n';
+		m_pSavedTees[i].GetString(this, aBuf + 1, sizeof(aBuf) - 1);
 		if(Length + str_length(aBuf) >= (int)sizeof(m_aString))
 			return nullptr;
 		str_append(m_aString, aBuf);

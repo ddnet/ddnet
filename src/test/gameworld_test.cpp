@@ -1,6 +1,7 @@
 #include "test.h"
 
 #include <base/logger.h>
+#include <base/str.h>
 #include <base/types.h>
 
 #include <engine/engine.h>
@@ -22,6 +23,7 @@
 #include <game/server/gamecontroller.h>
 #include <game/server/gameworld.h>
 #include <game/server/player.h>
+#include <game/server/save.h>
 #include <game/version.h>
 
 #include <gtest/gtest.h>
@@ -381,6 +383,38 @@ TEST_F(GameWorld, CharacterEmote)
 	// /emote angry 3 chat command and frozen
 	pChr->Freeze(10);
 	ASSERT_EQ(pChr->DetermineEyeEmote(), EMOTE_ANGRY);
+}
+
+TEST_F(GameWorld, SaveTeeStringRoundTrip)
+{
+	const int ClientId = 0;
+	GameServer()->CreatePlayer(ClientId, TEAM_GAME, false, -1);
+
+	// ClientName() only reports the real name once the client is known to the game.
+	str_copy(m_pServer->m_aClients[ClientId].m_aName, "TestTee");
+	m_pServer->m_aClients[ClientId].m_State = CServer::CClient::STATE_INGAME;
+
+	CPlayer *pPlayer = GameServer()->m_apPlayers[ClientId];
+	ASSERT_NE(pPlayer, nullptr);
+	CCharacter *pChr = pPlayer->ForceSpawn(vec2(100, 200));
+	ASSERT_NE(pChr, nullptr);
+
+	CSaveTee Saved;
+	Saved.Save(pChr);
+
+	char aSerialized[MAX_SAVE_TEE_STRING_LENGTH];
+	Saved.GetString(nullptr, aSerialized, sizeof(aSerialized));
+	ASSERT_GT(str_length(aSerialized), 0);
+
+	CSaveTee Restored;
+	ASSERT_TRUE(Restored.FromString(aSerialized, 1));
+	EXPECT_STREQ(Restored.GetName(), "TestTee");
+
+	// Re-serializing the parsed tee has to yield the exact same string,
+	// otherwise the format silently loses data on a savegame round trip.
+	char aReserialized[MAX_SAVE_TEE_STRING_LENGTH];
+	Restored.GetString(nullptr, aReserialized, sizeof(aReserialized));
+	EXPECT_STREQ(aReserialized, aSerialized);
 }
 
 TEST(Tunings, OutOfRangeBecomesIntMin)
