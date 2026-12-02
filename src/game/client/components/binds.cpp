@@ -138,7 +138,7 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 			const auto &&OnKeyPress = [&](int Mask) {
 				// Have to copy bind because it can unbind itself during ExecuteLineStroked
 				const std::string BindCopy = m_aapKeyBindings[Mask][Event.m_Key];
-				Console()->ExecuteLineStroked(1, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
+				Console()->ExecuteLineStroked(true, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
 				m_vActiveBinds.emplace_back(Event.m_Key, Mask);
 			};
 
@@ -164,7 +164,7 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 			{
 				// Have to copy bind because it can unbind itself during ExecuteLineStroked
 				const std::string BindCopy = m_aapKeyBindings[ActiveBind->m_ModifierMask][ActiveBind->m_Key];
-				Console()->ExecuteLineStroked(1, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
+				Console()->ExecuteLineStroked(true, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
 			}
 			Handled = true;
 		}
@@ -188,7 +188,7 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 			}
 			// Have to copy bind because it can unbind itself during ExecuteLineStroked
 			const std::string BindCopy = m_aapKeyBindings[Bind.m_ModifierMask][Bind.m_Key];
-			Console()->ExecuteLineStroked(0, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
+			Console()->ExecuteLineStroked(false, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
 		};
 
 		// Release active bind that uses this primary key
