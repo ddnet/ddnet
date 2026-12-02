@@ -141,7 +141,7 @@ void CProjectile::Tick()
 				GameWorld()->CreatePredictedDamageIndEvent(CurPos, -std::atan2(m_Direction.x, m_Direction.y), 10, m_StartTick);
 			m_MarkedForDestroy = true;
 		}
-		else if(!m_Freeze)
+		else if(!m_Freeze || GameLayerClipped(CurPos))
 		{
 			m_MarkedForDestroy = true;
 		}
