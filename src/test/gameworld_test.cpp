@@ -417,6 +417,45 @@ TEST_F(GameWorld, SaveTeeStringRoundTrip)
 	EXPECT_STREQ(aReserialized, aSerialized);
 }
 
+TEST_F(GameWorld, SaveTeamStringRoundTrip)
+{
+	const int ClientId = 0;
+	GameServer()->CreatePlayer(ClientId, TEAM_GAME, false, -1);
+
+	// ClientName() only reports the real name once the client is known to the game.
+	str_copy(m_pServer->m_aClients[ClientId].m_aName, "TestTee");
+	m_pServer->m_aClients[ClientId].m_State = CServer::CClient::STATE_INGAME;
+
+	CPlayer *pPlayer = GameServer()->m_apPlayers[ClientId];
+	ASSERT_NE(pPlayer, nullptr);
+	ASSERT_NE(pPlayer->ForceSpawn(vec2(100, 200)), nullptr);
+
+	// Put the player on a real DDRace team. Team 0 (TEAM_FLOCK) is also the
+	// default for every empty slot, so it would count all clients.
+	const int Team = 1;
+	GameServer()->m_pController->Teams().m_Core.Team(ClientId, Team);
+
+	CSaveTeam SavedTeam;
+	// Force to serialize the team even before it is in the started state.
+	ASSERT_EQ(SavedTeam.Save(GameServer(), Team, false, true), ESaveResult::SUCCESS);
+
+	char aSerialized[MAX_SAVE_STRING_LENGTH];
+	const char *pSerialized = SavedTeam.GetString(aSerialized, sizeof(aSerialized));
+	ASSERT_NE(pSerialized, nullptr);
+	EXPECT_GT(str_length(aSerialized), 0);
+
+	CSaveTeam RestoredTeam;
+	ASSERT_EQ(RestoredTeam.FromString(aSerialized), 0);
+	EXPECT_EQ(RestoredTeam.GetMembersCount(), 1);
+
+	// Re-serializing the parsed team has to yield the exact same string,
+	// otherwise the format silently loses data on a savegame round trip.
+	char aReserialized[MAX_SAVE_STRING_LENGTH];
+	const char *pReserialized = RestoredTeam.GetString(aReserialized, sizeof(aReserialized));
+	ASSERT_NE(pReserialized, nullptr);
+	EXPECT_STREQ(aReserialized, aSerialized);
+}
+
 TEST(Tunings, OutOfRangeBecomesIntMin)
 {
 	const float IntMin = std::numeric_limits<int>::min() / 100.0f;
