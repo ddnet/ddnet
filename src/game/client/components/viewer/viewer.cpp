@@ -692,60 +692,17 @@ int CViewer::ReadDDFileRuns(const IHttpRequest &Request)
 
 int CViewer::ReadOfficialRuns(const IHttpRequest &Request)
 {
-	const char *pMap = GameClient()->Map()->BaseName();
-	const auto *pvRuns = m_OfficialCatalog.Find(pMap);
-	if(!pvRuns)
-		return 0;
-	const std::unique_ptr<json_value, decltype(&json_value_free)> pRanks(Request.ResultJson(), json_value_free);
-	if(!pRanks)
-		return 0;
-	const json_value &Map = (*pRanks)["name"];
-	if(Map.type != json_string || std::string_view(Map.u.string.ptr, Map.u.string.length) != pMap)
-		return 0;
-
-	using CRun = COfficialReplayCatalog::CRun;
-	std::vector<std::pair<int, const CRun *>> vRanked;
-	for(const auto &Run : *pvRuns)
-	{
-		const int Rank = COfficialReplayCatalog::RankIn(Run, *pRanks);
-		if(Rank >= 0)
-			vRanked.emplace_back(Rank, &Run);
-	}
-	std::stable_sort(vRanked.begin(), vRanked.end(), [](const auto &Left, const auto &Right) { return Left.first < Right.first; });
 	int Count = 0;
-	int aBoardCounts[2]{};
-	for(const auto &[Rank, pRun] : vRanked)
+	for(const auto &Recording : m_OfficialCatalog.ReadRuns(GameClient()->Map()->BaseName(), Request, MAX_ARCHIVE_RUNS / 2))
 	{
-		int &BoardCount = aBoardCounts[pRun->m_Team];
-		if(BoardCount >= MAX_ARCHIVE_RUNS / 2)
-			continue;
-		auto Begin = m_Archive.m_Runs.begin();
-		auto Existing = std::find_if(Begin, Begin + Count, [&](const CArchiveRun &Item) { return pRun->m_Blob == Item.m_aOfficialBlob; });
-		if(Existing == Begin + Count)
-		{
-			++Count;
-			*Existing = CArchiveRun{};
-			str_copy(Existing->m_aOfficialBlob, pRun->m_Blob.c_str());
-			str_copy(Existing->m_aOfficialRevision, pRun->m_Revision.c_str());
-			Existing->m_Camera = pRun->m_Camera;
-			char aTimestamp[32]{};
-			str_timestamp_ex(static_cast<time_t>(pRun->m_Timestamp), aTimestamp, sizeof(aTimestamp), "%Y-%m-%d %H_%M");
-			std::string Players;
-			for(const auto &Player : pRun->m_vPlayers)
-			{
-				if(!Players.empty())
-					Players += " & ";
-				Players += Player;
-			}
-			str_format(Existing->m_aName, sizeof(Existing->m_aName), "%s [%.2f, %s] - %s.demo", pMap, pRun->m_Time, aTimestamp, Players.c_str());
-			str_sanitize_cc(Existing->m_aName);
-		}
-		int &Place = pRun->m_Team ? Existing->m_TeamRank : Existing->m_Rank;
-		if(Place < 0)
-		{
-			Place = Rank;
-			++BoardCount;
-		}
+		auto &Run = m_Archive.m_Runs[Count++];
+		Run = CArchiveRun{};
+		str_copy(Run.m_aName, Recording.m_Name.c_str());
+		str_copy(Run.m_aOfficialBlob, Recording.m_Blob.c_str());
+		str_copy(Run.m_aOfficialRevision, Recording.m_Revision.c_str());
+		Run.m_Camera = Recording.m_Camera;
+		Run.m_Rank = Recording.m_Rank;
+		Run.m_TeamRank = Recording.m_TeamRank;
 	}
 	return Count;
 }

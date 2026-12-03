@@ -1,6 +1,7 @@
 #include "official_catalog.h"
 
 #include <base/str.h>
+#include <base/time.h>
 
 #include <engine/http.h>
 #include <engine/map.h>
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <iterator>
 #include <string_view>
 #include <utility>
 
@@ -133,10 +135,9 @@ void COfficialReplayCatalog::Update()
 	m_NextRefresh = Now + 10min;
 }
 
-const std::vector<COfficialReplayCatalog::CRun> *COfficialReplayCatalog::Find(const char *pMap) const
+bool COfficialReplayCatalog::HasMap(const char *pMap) const
 {
-	const auto It = m_Runs.find(pMap);
-	return It == m_Runs.end() ? nullptr : &It->second;
+	return m_Runs.contains(pMap);
 }
 
 int COfficialReplayCatalog::RankIn(const CRun &Run, const json_value &MapRanks)
@@ -168,6 +169,59 @@ int COfficialReplayCatalog::RankIn(const CRun &Run, const json_value &MapRanks)
 			return Rank.u.integer;
 	}
 	return -1;
+}
+
+std::vector<COfficialReplayCatalog::CRecording> COfficialReplayCatalog::ReadRuns(const char *pMap, const IHttpRequest &RankRequest, int LimitPerBoard) const
+{
+	const auto MapRuns = m_Runs.find(pMap);
+	if(MapRuns == m_Runs.end())
+		return {};
+	const std::unique_ptr<json_value, decltype(&json_value_free)> pRanks(RankRequest.ResultJson(), json_value_free);
+	if(!pRanks || Text((*pRanks)["name"]) != pMap)
+		return {};
+
+	std::vector<std::pair<int, const CRun *>> vRanked;
+	for(const auto &Run : MapRuns->second)
+	{
+		const int Rank = RankIn(Run, *pRanks);
+		if(Rank > 0)
+			vRanked.emplace_back(Rank, &Run);
+	}
+	std::stable_sort(vRanked.begin(), vRanked.end(), [](const auto &Left, const auto &Right) { return Left.first < Right.first; });
+
+	std::vector<CRecording> vRecordings;
+	int aBoardCounts[2]{};
+	for(const auto &[Rank, pRun] : vRanked)
+	{
+		int &BoardCount = aBoardCounts[pRun->m_Team];
+		if(BoardCount >= LimitPerBoard)
+			continue;
+		auto Existing = std::find_if(vRecordings.begin(), vRecordings.end(), [&](const CRecording &Recording) { return pRun->m_Blob == Recording.m_Blob; });
+		if(Existing == vRecordings.end())
+		{
+			char aTimestamp[32]{};
+			str_timestamp_ex(static_cast<time_t>(pRun->m_Timestamp), aTimestamp, sizeof(aTimestamp), "%Y-%m-%d %H_%M");
+			std::string Players;
+			for(const auto &Player : pRun->m_vPlayers)
+			{
+				if(!Players.empty())
+					Players += " & ";
+				Players += Player;
+			}
+			char aName[512];
+			str_format(aName, sizeof(aName), "%s [%.2f, %s] - %s.demo", pMap, pRun->m_Time, aTimestamp, Players.c_str());
+			str_sanitize_cc(aName);
+			vRecordings.push_back({pRun->m_Blob, pRun->m_Revision, aName, pRun->m_Camera});
+			Existing = std::prev(vRecordings.end());
+		}
+		int &Place = pRun->m_Team ? Existing->m_TeamRank : Existing->m_Rank;
+		if(Place < 0)
+		{
+			Place = Rank;
+			++BoardCount;
+		}
+	}
+	return vRecordings;
 }
 
 std::shared_ptr<IHttpRequest> COfficialReplayCatalog::RequestRanks(const char *pMap)
