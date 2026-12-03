@@ -3,8 +3,10 @@
 #include <base/str.h>
 #include <base/time.h>
 
+#include <engine/engine.h>
 #include <engine/http.h>
 #include <engine/map.h>
+#include <engine/shared/jobs.h>
 #include <engine/shared/protocol.h>
 
 #include <algorithm>
@@ -45,9 +47,80 @@ namespace
 	}
 } // namespace
 
+class COfficialReplayCatalog::CParseJob : public IJob
+{
+	std::shared_ptr<IHttpRequest> m_pRequest;
+
+	void Run() override
+	{
+		unsigned char *pData;
+		size_t Size;
+		m_pRequest->Result(&pData, &Size);
+		if(!pData || Size == 0 || Size > MAX_CATALOG_SIZE)
+			return;
+
+		auto Remaining = std::string_view(reinterpret_cast<const char *>(pData), Size);
+		while(!Remaining.empty())
+		{
+			const size_t End = Remaining.find('\n');
+			const auto Line = Remaining.substr(0, End);
+			Remaining.remove_prefix(End == std::string_view::npos ? Remaining.size() : End + 1);
+			if(Line.empty() || Line.size() > 32 * 1024)
+				continue;
+			const std::unique_ptr<json_value, decltype(&json_value_free)> pRow(json_parse(Line.data(), Line.size()), json_value_free);
+			if(!pRow || Text((*pRow)["status"]) != "ok")
+				continue;
+			const auto &Kept = (*pRow)["kept"];
+			if((Kept.type == json_boolean && Kept.u.boolean) || (Kept.type != json_boolean && Kept.type != json_none && Kept.type != json_null))
+				continue;
+			const auto Map = Text((*pRow)["map"]);
+			const auto Kind = Text((*pRow)["kind"]);
+			const auto Blob = Text((*pRow)["demo"]);
+			const auto Revision = Text((*pRow)["rev"]);
+			const double Seconds = RunTime((*pRow)["time"]);
+			const auto &Timestamp = (*pRow)["ts"];
+			const auto &Players = (*pRow)["names"];
+			if(Map.empty() || Map.size() >= MAX_MAP_LENGTH || (Kind != "solo" && Kind != "team") || !ValidDemoName(Blob) ||
+				!std::isfinite(Seconds) || Seconds <= 0 || Timestamp.type != json_integer || Timestamp.u.integer <= 0 ||
+				Players.type != json_array || Players.u.array.length == 0 || Players.u.array.length > MAX_CLIENTS)
+				continue;
+			const auto &Camera = (*pRow)["cid"];
+			CRun Run;
+			Run.m_Blob = Blob;
+			if(Revision.size() <= 32 && Revision.find_first_not_of("0123456789abcdef") == std::string_view::npos)
+				Run.m_Revision = Revision;
+			Run.m_Time = Seconds;
+			Run.m_Timestamp = Timestamp.u.integer;
+			Run.m_Camera = Camera.type == json_integer && Camera.u.integer >= 0 && Camera.u.integer < MAX_CLIENTS ? Camera.u.integer : -1;
+			Run.m_Team = Kind == "team";
+			for(unsigned i = 0; i < Players.u.array.length; ++i)
+			{
+				const auto Player = Text(Players[i]);
+				if(Player.empty() || Player.size() >= MAX_NAME_LENGTH || Player.find('\0') != std::string_view::npos)
+					break;
+				Run.m_vPlayers.emplace_back(Player);
+			}
+			if(Run.m_vPlayers.size() != Players.u.array.length)
+				continue;
+			std::sort(Run.m_vPlayers.begin(), Run.m_vPlayers.end());
+			m_Runs[std::string(Map)].push_back(std::move(Run));
+		}
+	}
+
+public:
+	CMapRuns m_Runs;
+	std::optional<int64_t> m_LastModified;
+
+	explicit CParseJob(std::shared_ptr<IHttpRequest> pRequest) :
+		m_pRequest(std::move(pRequest)),
+		m_LastModified(m_pRequest->ResultLastModified())
+	{
+	}
+};
+
 void COfficialReplayCatalog::Refresh(IHttp &Http)
 {
-	if(m_pRequest || std::chrono::steady_clock::now() < m_NextRefresh)
+	if(Loading() || std::chrono::steady_clock::now() < m_NextRefresh)
 		return;
 	m_pRequest = HttpGet(CATALOG_URL);
 	m_pRequest->Timeout(CTimeout{4000, 15000, 1024, 5});
@@ -57,82 +130,34 @@ void COfficialReplayCatalog::Refresh(IHttp &Http)
 	Http.Run(m_pRequest);
 }
 
-void COfficialReplayCatalog::Update()
+void COfficialReplayCatalog::Update(IEngine &Engine)
 {
 	using namespace std::chrono_literals;
+	if(m_pParseJob && m_pParseJob->Done())
+	{
+		if(m_pParseJob->State() == IJob::STATE_DONE && !m_pParseJob->m_Runs.empty())
+		{
+			m_Runs = std::move(m_pParseJob->m_Runs);
+			m_LastModified = m_pParseJob->m_LastModified;
+			m_NextRefresh = std::chrono::steady_clock::now() + 10min;
+		}
+		m_pParseJob.reset();
+	}
 	if(!m_pRequest || !m_pRequest->Done())
 		return;
-	const auto pRequest = std::exchange(m_pRequest, nullptr);
+
+	auto pRequest = std::exchange(m_pRequest, nullptr);
 	const auto Now = std::chrono::steady_clock::now();
 	m_NextRefresh = Now + 15s;
 	if(pRequest->State() != EHttpState::DONE)
 		return;
-	if(pRequest->StatusCode() == 304 && Available())
-	{
+	if(pRequest->StatusCode() == 304 && !m_Runs.empty())
 		m_NextRefresh = Now + 10min;
-		return;
-	}
-	if(pRequest->StatusCode() != 200)
-		return;
-
-	unsigned char *pData;
-	size_t Size;
-	pRequest->Result(&pData, &Size);
-	if(!pData || Size == 0 || Size > MAX_CATALOG_SIZE)
-		return;
-
-	decltype(m_Runs) Runs;
-	auto Remaining = std::string_view(reinterpret_cast<const char *>(pData), Size);
-	while(!Remaining.empty())
+	else if(pRequest->StatusCode() == 200)
 	{
-		const size_t End = Remaining.find('\n');
-		const auto Line = Remaining.substr(0, End);
-		Remaining.remove_prefix(End == std::string_view::npos ? Remaining.size() : End + 1);
-		if(Line.empty() || Line.size() > 32 * 1024)
-			continue;
-		const std::unique_ptr<json_value, decltype(&json_value_free)> pRow(json_parse(Line.data(), Line.size()), json_value_free);
-		if(!pRow || Text((*pRow)["status"]) != "ok")
-			continue;
-		const auto &Kept = (*pRow)["kept"];
-		if((Kept.type == json_boolean && Kept.u.boolean) || (Kept.type != json_boolean && Kept.type != json_none && Kept.type != json_null))
-			continue;
-		const auto Map = Text((*pRow)["map"]);
-		const auto Kind = Text((*pRow)["kind"]);
-		const auto Blob = Text((*pRow)["demo"]);
-		const auto Revision = Text((*pRow)["rev"]);
-		const double Seconds = RunTime((*pRow)["time"]);
-		const auto &Timestamp = (*pRow)["ts"];
-		const auto &Players = (*pRow)["names"];
-		if(Map.empty() || Map.size() >= MAX_MAP_LENGTH || (Kind != "solo" && Kind != "team") || !ValidDemoName(Blob) ||
-			!std::isfinite(Seconds) || Seconds <= 0 || Timestamp.type != json_integer || Timestamp.u.integer <= 0 ||
-			Players.type != json_array || Players.u.array.length == 0 || Players.u.array.length > MAX_CLIENTS)
-			continue;
-		const auto &Camera = (*pRow)["cid"];
-		CRun Run;
-		Run.m_Blob = Blob;
-		if(Revision.size() <= 32 && Revision.find_first_not_of("0123456789abcdef") == std::string_view::npos)
-			Run.m_Revision = Revision;
-		Run.m_Time = Seconds;
-		Run.m_Timestamp = Timestamp.u.integer;
-		Run.m_Camera = Camera.type == json_integer && Camera.u.integer >= 0 && Camera.u.integer < MAX_CLIENTS ? Camera.u.integer : -1;
-		Run.m_Team = Kind == "team";
-		for(unsigned i = 0; i < Players.u.array.length; ++i)
-		{
-			const auto Player = Text(Players[i]);
-			if(Player.empty() || Player.size() >= MAX_NAME_LENGTH || Player.find('\0') != std::string_view::npos)
-				break;
-			Run.m_vPlayers.emplace_back(Player);
-		}
-		if(Run.m_vPlayers.size() != Players.u.array.length)
-			continue;
-		std::sort(Run.m_vPlayers.begin(), Run.m_vPlayers.end());
-		Runs[std::string(Map)].push_back(std::move(Run));
+		m_pParseJob = std::make_shared<CParseJob>(std::move(pRequest));
+		Engine.AddJob(m_pParseJob);
 	}
-	if(Runs.empty())
-		return;
-	m_Runs = std::move(Runs);
-	m_LastModified = pRequest->ResultLastModified();
-	m_NextRefresh = Now + 10min;
 }
 
 int COfficialReplayCatalog::RankIn(const CRun &Run, const json_value &MapRanks)
@@ -166,14 +191,21 @@ int COfficialReplayCatalog::RankIn(const CRun &Run, const json_value &MapRanks)
 	return -1;
 }
 
-std::vector<COfficialReplayCatalog::CRecording> COfficialReplayCatalog::ReadRuns(const char *pMap, const IHttpRequest &RankRequest, int LimitPerBoard) const
+std::optional<std::vector<COfficialReplayCatalog::CRecording>> COfficialReplayCatalog::ReadRuns(const char *pMap, const IHttpRequest &RankRequest, int LimitPerBoard) const
 {
-	const auto MapRuns = m_Runs.find(pMap);
-	if(MapRuns == m_Runs.end())
-		return {};
+	if(m_Runs.empty())
+		return std::nullopt;
 	const std::unique_ptr<json_value, decltype(&json_value_free)> pRanks(RankRequest.ResultJson(), json_value_free);
-	if(!pRanks || Text((*pRanks)["name"]) != pMap)
-		return {};
+	if(!pRanks)
+		return std::nullopt;
+	const auto MapRuns = m_Runs.find(pMap);
+	// DDNet returns an empty JSON array for an unknown map.
+	if(pRanks->type == json_array && pRanks->u.array.length == 0 && MapRuns == m_Runs.end())
+		return std::vector<CRecording>{};
+	if(Text((*pRanks)["name"]) != pMap || (*pRanks)["ranks"].type != json_array || (*pRanks)["team_ranks"].type != json_array)
+		return std::nullopt;
+	if(MapRuns == m_Runs.end())
+		return std::vector<CRecording>{};
 
 	std::vector<std::pair<int, const CRun *>> vRanked;
 	for(const auto &Run : MapRuns->second)

@@ -223,7 +223,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	static CBoardRuns BoardRuns(const CArchiveSelection &Archive, bool Team);
 	int OtherBoardRun() const;
 	int ReadDDFileRuns(const IHttpRequest &Request);
-	int ReadOfficialRuns(const IHttpRequest &Request);
+	std::optional<int> ReadOfficialRuns(const IHttpRequest &Request);
 	void StartDownload(int RunIndex);
 	void UpdateArchive();
 	void FinishDownload(int Status, bool Ready);

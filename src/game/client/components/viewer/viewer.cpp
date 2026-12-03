@@ -366,7 +366,7 @@ const char *CViewer::Open()
 	m_FallBackToDDNet = !m_DDNetHasNoReplay && PreferDDFile;
 	m_ArchiveOpen = true;
 	m_WaitingInMenu = true;
-	SelectArchive(m_DDNetHasNoReplay || PreferDDFile ? 1 : 0);
+	SelectArchive(PreferDDFile ? 1 : 0);
 	return nullptr;
 }
 
@@ -696,10 +696,14 @@ int CViewer::ReadDDFileRuns(const IHttpRequest &Request)
 	return Count;
 }
 
-int CViewer::ReadOfficialRuns(const IHttpRequest &Request)
+std::optional<int> CViewer::ReadOfficialRuns(const IHttpRequest &Request)
 {
+	const auto Recordings = m_OfficialCatalog.ReadRuns(GameClient()->Map()->BaseName(), Request, MAX_ARCHIVE_RUNS / 2);
+	if(!Recordings)
+		return std::nullopt;
+
 	int Count = 0;
-	for(const auto &Recording : m_OfficialCatalog.ReadRuns(GameClient()->Map()->BaseName(), Request, MAX_ARCHIVE_RUNS / 2))
+	for(const auto &Recording : *Recordings)
 	{
 		auto &Run = m_Archive.m_Runs[Count++];
 		Run = CArchiveRun{};
@@ -847,26 +851,35 @@ void CViewer::UpdateArchive()
 	}
 	if(m_Archive.m_Index == -1)
 	{
-		if(Status == 200)
+		if(Status == 200 && m_Archive.m_Source == 0)
 		{
-			m_Archive.m_Count = m_Archive.m_Source == 0 ? ReadOfficialRuns(*pRequest) : ReadDDFileRuns(*pRequest);
-			if(m_Archive.m_Source == 1)
-				m_DDFileAvailable = m_Archive.m_Count > 0;
+			const auto Count = ReadOfficialRuns(*pRequest);
+			if(!Count)
+			{
+				ShowArchiveError(Localize("The DDNet archive is temporarily unavailable."));
+				return;
+			}
+			m_Archive.m_Count = *Count;
+			if(m_Archive.m_Count == 0)
+			{
+				m_DDNetHasNoReplay = true;
+				if(m_ArchiveBehindPicker)
+					ReturnFromArchive();
+				else
+					ShowArchiveError(Localize("DDNet has no public demo for this map."));
+				return;
+			}
 		}
-		if(m_Archive.m_Source == 0 && Status == 200 && m_OfficialCatalog.Available() && m_Archive.m_Count == 0)
+		else if(Status == 200)
 		{
-			m_DDNetHasNoReplay = true;
-			if(m_ArchiveBehindPicker)
-				ReturnFromArchive();
-			else
-				SelectArchive(1);
-			return;
-		}
-		if(m_Archive.m_Source == 1 && Status == 200 && m_Archive.m_Count == 0)
-		{
-			if(!TryPublicFallback())
-				ShowArchiveError(Localize("DDFile has no player demos for this map."));
-			return;
+			m_Archive.m_Count = ReadDDFileRuns(*pRequest);
+			m_DDFileAvailable = m_Archive.m_Count > 0;
+			if(!m_DDFileAvailable)
+			{
+				if(!TryPublicFallback())
+					ShowArchiveError(Localize("DDFile has no player demos for this map."));
+				return;
+			}
 		}
 		if(m_Archive.m_Count > 0)
 		{
@@ -1041,7 +1054,9 @@ void CViewer::Close()
 
 void CViewer::OnUpdate()
 {
-	m_OfficialCatalog.Update();
+	m_OfficialCatalog.Update(*Engine());
+	if(GameClient()->m_GameConsole.IsActive())
+		m_ReplaySelectorKey = KEY_UNKNOWN;
 	UpdateLogin();
 	if(!m_ArchiveOpen && !m_pPlayer && !m_pPendingPlayer)
 		return;
@@ -1646,13 +1661,8 @@ void CViewer::FindStartPosition()
 		const char *pError = ActivateReplay(std::move(pPlayer), std::move(m_pPendingReplayMap), WantedTick);
 		if(pError)
 		{
-			if(m_ArchiveOpen)
-			{
-				RemoveTemporaryDemo();
-				ShowArchiveError(pError);
-			}
-			else
-				GameClient()->m_Menus.PopupWarning(Localize("Viewer", "DDFile"), pError, Localize("Ok"), std::chrono::nanoseconds::zero());
+			RemoveTemporaryDemo();
+			ShowArchiveError(pError);
 			return;
 		}
 		m_ReplayCheckpoint = m_BestPositionCheckpoint;
@@ -1660,8 +1670,7 @@ void CViewer::FindStartPosition()
 		log_info("ddfile/viewer", "position search finished: matched=%d, start offset=%d ticks, distance=%.1f, path=%d tiles, samples=%d, timeout=%d",
 			Matched, WantedTick - FirstTick, Matched ? std::sqrt(m_BestPositionDistance) : -1.0f,
 			Matched ? m_BestPositionSteps : -1, m_PositionSamples, TimedOut);
-		if(m_ArchiveOpen)
-			CompleteArchivePlayback();
+		CompleteArchivePlayback();
 		return;
 	} while(Clock::now() < SliceEnd);
 }
@@ -2020,7 +2029,7 @@ void CViewer::RenderArchivePicker(CUIRect Screen)
 
 	const bool SigningIn = m_Archive.m_Source == 1 && m_aLoginCode[0];
 	const bool ShowSignIn = m_Archive.m_Source == 1 && !SigningIn && m_DDFileAvailable && m_LoginTicket.empty() && m_DeviceProof.empty();
-	const bool ShowDDFile = m_Archive.m_Source == 0 && !m_ArchiveBehindPicker && m_Archive.m_Index < 0;
+	const bool ShowDDFile = m_Archive.m_Source == 0 && m_DDNetHasNoReplay && !m_ArchiveBehindPicker;
 	const bool ShowRetry = !ShowDDFile && m_pArchiveError && !SigningIn && !ShowSignIn;
 	const float Width = std::min(ShowSignIn || SigningIn ? 270.0f : 345.0f, Screen.w - 24.0f);
 	const float Height = 75.0f;
