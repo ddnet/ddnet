@@ -847,7 +847,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		int Position;
 		const int Count = Viewer.ReplaySeries(Position);
 		char aBoard[128];
-		Viewer.FormatCurrentBoard(aBoard, sizeof(aBoard), Position, Count);
+		Viewer.FormatCurrentBoard(aBoard, sizeof(aBoard));
 		if(aBoard[0])
 		{
 			CUIRect Board;

@@ -599,7 +599,8 @@ void CViewer::FetchArchive()
 			return;
 		}
 		m_OfficialCatalog.Refresh(*Http());
-		m_pArchiveRequest = COfficialReplayCatalog::RequestRanks(GameClient()->Map()->BaseName());
+		m_pArchiveRequest = m_OfficialCatalog.RequestRanks(*Http(), GameClient()->Map()->BaseName());
+		return;
 	}
 	else
 	{
@@ -612,7 +613,7 @@ void CViewer::FetchArchive()
 
 void CViewer::CancelArchiveRequest()
 {
-	if(m_pArchiveRequest)
+	if(m_pArchiveRequest && !m_OfficialCatalog.IsRanksRequest(m_pArchiveRequest.get()))
 		m_pArchiveRequest->Abort();
 	m_pArchiveRequest.reset();
 	m_pUnpackJob.reset();
@@ -676,6 +677,7 @@ int CViewer::ReadDDFileRuns(const IHttpRequest &Request)
 		Runs.type != json_array || !pProject || (m_pArchiveProject && str_comp(pProject, m_pArchiveProject) != 0))
 		return 0;
 	m_pArchiveProject = pProject;
+	m_Archive.m_DDNetPlayerDemos = str_comp(pProject, "DDNet") == 0;
 
 	int Count = 0;
 	for(unsigned i = 0; i < Runs.u.array.length && Count < (int)m_Archive.m_Runs.size(); ++i)
@@ -875,6 +877,8 @@ void CViewer::UpdateArchive()
 		else if(Status == 200)
 		{
 			m_Archive.m_Count = ReadDDFileRuns(*pRequest);
+			if(m_Archive.m_Count > 0 && m_Archive.m_DDNetPlayerDemos)
+				m_OfficialCatalog.RequestRanks(*Http(), GameClient()->Map()->BaseName());
 			m_DDFileAvailable = m_Archive.m_Count > 0;
 			if(!m_DDFileAvailable)
 			{
@@ -2104,7 +2108,7 @@ CViewer::CBoardRuns CViewer::BoardRuns(const CArchiveSelection &Archive, bool Te
 	return Result;
 }
 
-void CViewer::FormatCurrentBoard(char *pBuffer, int BufferSize, int Position, int Count) const
+void CViewer::FormatCurrentBoard(char *pBuffer, int BufferSize) const
 {
 	const auto &Archive = DisplayedArchive();
 	if(Archive.m_Index < 0)
@@ -2117,21 +2121,55 @@ void CViewer::FormatCurrentBoard(char *pBuffer, int BufferSize, int Position, in
 	const auto Rank = BoardRuns(Archive, false);
 	const auto Team = BoardRuns(Archive, true);
 	const bool Shared = Rank.m_Count == 1 && Team.m_Count == 1 && Rank.m_aIndices[0] == Team.m_aIndices[0];
-	if(Shared && Run.m_Rank > 0 && Run.m_TeamRank > 0 && Run.m_Rank != Run.m_TeamRank)
+	const auto VisiblePlace = [](int Place) {
+		return Place > 0 && Place <= COfficialReplayCatalog::DISPLAY_RANK_LIMIT ? Place : -1;
+	};
+	int RankPlace = VisiblePlace(Run.m_Rank);
+	int TeamPlace = VisiblePlace(Run.m_TeamRank);
+
+	if(Archive.m_Source == 1 && Archive.m_DDNetPlayerDemos && m_Current.m_LocalId >= 0 &&
+		m_Current.m_aPlayerInfos[m_Current.m_LocalId])
 	{
-		str_format(pBuffer, BufferSize, "%s %d / %s %d", BoardName(Run.m_Rank, -1), Run.m_Rank,
-			BoardName(-1, Run.m_TeamRank), Run.m_TeamRank);
-		return;
+		const int LocalId = m_Current.m_LocalId;
+		const char *pMap = GameClient()->Map()->BaseName();
+		const std::string_view Player = m_Current.m_aAppearance[LocalId].m_aName;
+		if(Run.m_Rank >= 0 && (Shared || !Archive.m_TeamBoard))
+			RankPlace = m_OfficialCatalog.PlayerDemoRank(pMap, Run.m_aName, Player);
+		if(Run.m_TeamRank >= 0 && (Shared || Archive.m_TeamBoard) &&
+			m_aReplayTeams[LocalId] > TEAM_FLOCK && m_aReplayTeams[LocalId] < TEAM_SUPER)
+		{
+			std::array<std::string_view, MAX_CLIENTS> aPlayers;
+			int Count = 0;
+			for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+			{
+				if(m_aReplayTeams[Id] != m_aReplayTeams[LocalId])
+					continue;
+				const auto &Info = m_Current.m_aPlayerInfos[Id];
+				aPlayers[Count++] = Info && Info->m_Team != TEAM_SPECTATORS ? m_Current.m_aAppearance[Id].m_aName : "";
+			}
+			std::sort(aPlayers.begin(), aPlayers.begin() + Count);
+			if(Count > 1 && !aPlayers.front().empty())
+				TeamPlace = m_OfficialCatalog.PlayerDemoRank(pMap, Run.m_aName, Player, std::span(aPlayers.data(), Count));
+		}
 	}
 
+	const auto Format = [](char *pLabel, int Size, const char *pBoard, int Place) {
+		if(Place > 0)
+			str_format(pLabel, Size, "%s %d", pBoard, Place);
+		else
+			str_copy(pLabel, pBoard, Size);
+	};
+	if(Shared && (RankPlace > 0 || TeamPlace > 0))
+	{
+		char aRank[64], aTeam[64];
+		Format(aRank, sizeof(aRank), BoardName(0, -1), RankPlace);
+		Format(aTeam, sizeof(aTeam), BoardName(-1, 0), TeamPlace);
+		str_format(pBuffer, BufferSize, "%s / %s", aRank, aTeam);
+		return;
+	}
 	const char *pBoard = BoardName(Shared || !Archive.m_TeamBoard ? Run.m_Rank : -1,
 		Shared || Archive.m_TeamBoard ? Run.m_TeamRank : -1);
-	const int Place = Archive.m_TeamBoard ? Run.m_TeamRank : Run.m_Rank;
-	// The series can skip ranks when the corresponding recording is unavailable.
-	if(Place > 0 && (Count == 1 || Place != Position))
-		str_format(pBuffer, BufferSize, "%s %d", pBoard, Place);
-	else
-		str_copy(pBuffer, pBoard, BufferSize);
+	Format(pBuffer, BufferSize, pBoard, Archive.m_TeamBoard ? TeamPlace : RankPlace);
 }
 
 int CViewer::ReplaySeries(int &Position) const

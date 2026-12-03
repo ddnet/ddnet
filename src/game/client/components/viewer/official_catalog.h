@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -32,7 +34,11 @@ public:
 	void Update(IEngine &Engine);
 	bool Loading() const { return m_pRequest || m_pParseJob; }
 	std::optional<std::vector<CRecording>> ReadRuns(const char *pMap, const IHttpRequest &RankRequest, int LimitPerBoard) const;
-	static std::shared_ptr<IHttpRequest> RequestRanks(const char *pMap);
+	static constexpr int DISPLAY_RANK_LIMIT = 20;
+	std::shared_ptr<IHttpRequest> RequestRanks(IHttp &Http, const char *pMap);
+	bool IsRanksRequest(const IHttpRequest *pRequest) const { return pRequest == m_pRanksRequest.get(); }
+	int PlayerDemoRank(const char *pMap, std::string_view DemoName, std::string_view RecordedPlayer,
+		std::span<const std::string_view> Team = {}) const;
 	static constexpr const char *DEMO_URL = "https://ddnet.org/watch/demos/";
 
 private:
@@ -47,7 +53,12 @@ private:
 		bool m_Team;
 	};
 
-	static int RankIn(const CRun &Run, const json_value &MapRanks);
+	static int RankIn(const json_value &MapRanks, double Time, bool Team, std::span<const std::string_view> vPlayers);
+	std::shared_ptr<IHttpRequest> m_pRanksRequest;
+	std::unique_ptr<json_value, decltype(&json_value_free)> m_pRanks{nullptr, json_value_free};
+	std::string m_RanksMap;
+	std::chrono::steady_clock::time_point m_RanksExpire{};
+	bool m_RanksRead = false;
 
 	using CMapRuns = std::unordered_map<std::string, std::vector<CRun>>;
 	class CParseJob;

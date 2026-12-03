@@ -133,6 +133,17 @@ void COfficialReplayCatalog::Refresh(IHttp &Http)
 void COfficialReplayCatalog::Update(IEngine &Engine)
 {
 	using namespace std::chrono_literals;
+	if(m_pRanksRequest && !m_RanksRead && m_pRanksRequest->Done())
+	{
+		m_RanksRead = true;
+		if(m_pRanksRequest->State() == EHttpState::DONE && m_pRanksRequest->StatusCode() == 200)
+			m_pRanks.reset(m_pRanksRequest->ResultJson());
+		if(!m_pRanks || Text((*m_pRanks)["name"]) != m_RanksMap)
+		{
+			m_pRanks.reset();
+			m_RanksExpire = std::chrono::steady_clock::now() + 15s;
+		}
+	}
 	if(m_pParseJob && m_pParseJob->Done())
 	{
 		if(m_pParseJob->State() == IJob::STATE_DONE && !m_pParseJob->m_Runs.empty())
@@ -160,9 +171,9 @@ void COfficialReplayCatalog::Update(IEngine &Engine)
 	}
 }
 
-int COfficialReplayCatalog::RankIn(const CRun &Run, const json_value &MapRanks)
+int COfficialReplayCatalog::RankIn(const json_value &MapRanks, double Time, bool Team, std::span<const std::string_view> vPlayers)
 {
-	const auto &Board = MapRanks[Run.m_Team ? "team_ranks" : "ranks"];
+	const auto &Board = MapRanks[Team ? "team_ranks" : "ranks"];
 	if(Board.type != json_array)
 		return -1;
 	for(unsigned i = 0; i < Board.u.array.length; ++i)
@@ -170,22 +181,22 @@ int COfficialReplayCatalog::RankIn(const CRun &Run, const json_value &MapRanks)
 		const auto &Entry = Board[i];
 		const auto &Rank = Entry["rank"];
 		if(Rank.type != json_integer || Rank.u.integer < 1 || Rank.u.integer > 1000000000 ||
-			!(std::abs(RunTime(Entry["time"]) - Run.m_Time) < 0.005))
+			!(std::abs(RunTime(Entry["time"]) - Time) < 0.005))
 			continue;
-		if(!Run.m_Team)
+		if(!Team)
 		{
-			if(Run.m_vPlayers.size() == 1 && Text(Entry["player"]) == Run.m_vPlayers.front())
+			if(vPlayers.size() == 1 && Text(Entry["player"]) == vPlayers.front())
 				return Rank.u.integer;
 			continue;
 		}
 		const auto &Players = Entry["players"];
-		if(Players.type != json_array || Players.u.array.length != Run.m_vPlayers.size())
+		if(Players.type != json_array || Players.u.array.length != vPlayers.size())
 			continue;
 		std::vector<std::string_view> vNames;
 		for(unsigned j = 0; j < Players.u.array.length; ++j)
 			vNames.push_back(Text(Players[j]));
 		std::sort(vNames.begin(), vNames.end());
-		if(std::equal(vNames.begin(), vNames.end(), Run.m_vPlayers.begin()))
+		if(std::equal(vNames.begin(), vNames.end(), vPlayers.begin()))
 			return Rank.u.integer;
 	}
 	return -1;
@@ -210,7 +221,8 @@ std::optional<std::vector<COfficialReplayCatalog::CRecording>> COfficialReplayCa
 	std::vector<std::pair<int, const CRun *>> vRanked;
 	for(const auto &Run : MapRuns->second)
 	{
-		const int Rank = RankIn(Run, *pRanks);
+		const std::vector<std::string_view> vPlayers(Run.m_vPlayers.begin(), Run.m_vPlayers.end());
+		const int Rank = RankIn(*pRanks, Run.m_Time, Run.m_Team, vPlayers);
 		if(Rank > 0)
 			vRanked.emplace_back(Rank, &Run);
 	}
@@ -251,14 +263,50 @@ std::optional<std::vector<COfficialReplayCatalog::CRecording>> COfficialReplayCa
 	return vRecordings;
 }
 
-std::shared_ptr<IHttpRequest> COfficialReplayCatalog::RequestRanks(const char *pMap)
+int COfficialReplayCatalog::PlayerDemoRank(const char *pMap, std::string_view DemoName, std::string_view RecordedPlayer,
+	std::span<const std::string_view> Team) const
 {
+	const std::string_view Map(pMap);
+	if(!m_pRanks || m_RanksMap != Map || RecordedPlayer.empty() || !DemoName.starts_with(Map) ||
+		DemoName.size() <= Map.size() + 6 || DemoName[Map.size()] != '_' ||
+		str_comp_nocase_num(DemoName.data() + DemoName.size() - 5, ".demo", 5) != 0)
+		return -1;
+
+	const auto Result = DemoName.substr(Map.size() + 1, DemoName.size() - Map.size() - 6);
+	const auto Separator = Result.find('_');
+	if(Separator == std::string_view::npos || Result.substr(Separator + 1) != RecordedPlayer)
+		return -1;
+	const auto Seconds = Result.substr(0, Separator);
+	double Time;
+	const auto [pEnd, Error] = std::from_chars(Seconds.data(), Seconds.data() + Seconds.size(), Time, std::chars_format::fixed);
+	if(Error != std::errc{} || pEnd != Seconds.data() + Seconds.size() || !std::isfinite(Time) || Time <= 0)
+		return -1;
+
+	if(!Team.empty() && std::find(Team.begin(), Team.end(), RecordedPlayer) == Team.end())
+		return -1;
+	const auto Players = Team.empty() ? std::span(&RecordedPlayer, 1) : Team;
+	const int Place = RankIn(*m_pRanks, Time, !Team.empty(), Players);
+	return Place <= DISPLAY_RANK_LIMIT ? Place : -1;
+}
+
+std::shared_ptr<IHttpRequest> COfficialReplayCatalog::RequestRanks(IHttp &Http, const char *pMap)
+{
+	const auto Now = std::chrono::steady_clock::now();
+	if(m_pRanksRequest && m_RanksMap == pMap && Now < m_RanksExpire)
+		return m_pRanksRequest;
+	if(m_pRanksRequest && !m_pRanksRequest->Done())
+		m_pRanksRequest->Abort();
+	m_RanksMap = pMap;
+	m_RanksExpire = Now + std::chrono::minutes(5);
+	m_RanksRead = false;
+	m_pRanks.reset();
 	char aMap[MAX_MAP_LENGTH * 3 + 1];
 	EscapeUrl(aMap, pMap);
 	char aUrl[sizeof(aMap) + 40];
 	str_format(aUrl, sizeof(aUrl), "https://ddnet.org/maps/?json=%s", aMap);
-	auto pRequest = HttpGet(aUrl);
-	pRequest->Timeout(CTimeout{4000, 12000, 0, 0});
-	pRequest->MaxResponseSize(64 * 1024);
-	return pRequest;
+	m_pRanksRequest = HttpGet(aUrl);
+	m_pRanksRequest->Timeout(CTimeout{4000, 12000, 0, 0});
+	m_pRanksRequest->MaxResponseSize(64 * 1024);
+	Http.Run(m_pRanksRequest);
+	return m_pRanksRequest;
 }
