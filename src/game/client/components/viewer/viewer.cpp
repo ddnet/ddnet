@@ -948,6 +948,7 @@ void CViewer::FinishDownload(int Status, bool Ready)
 
 void CViewer::CompleteArchivePlayback()
 {
+	m_ReplaySpectatorId = -1;
 	if(m_aPlayingDemo[0])
 		Storage()->RemoveFile(m_aPlayingDemo, IStorage::TYPE_SAVE);
 	str_copy(m_aPlayingDemo, m_aTemporaryDemo);
@@ -1014,6 +1015,8 @@ void CViewer::Close()
 	m_NextSource = -1;
 	m_ArchivePickerOpen = false;
 	m_ControlsVisible = true;
+	m_ReplaySpectatorId = -1;
+	m_ReplaySelectorKey = KEY_UNKNOWN;
 	m_WaitingInMenu = false;
 	m_FallBackToDDNet = false;
 	m_SaveArchiveSource = false;
@@ -1110,6 +1113,59 @@ void CViewer::OnUpdate()
 	}
 }
 
+bool CViewer::HandleReplaySpectating(const IInput::CEvent &Event)
+{
+	if(ReplaySelectorOpen())
+	{
+		if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
+			m_ReplaySelectorKey = KEY_UNKNOWN;
+		else if(Event.m_Flags & IInput::FLAG_RELEASE && Event.m_Key == m_ReplaySelectorKey)
+		{
+			if(m_ReplaySelectorHover != NO_REPLAY_SELECTION)
+				m_ReplaySpectatorId = m_ReplaySelectorHover;
+			m_ReplaySelectorKey = KEY_UNKNOWN;
+		}
+		return true;
+	}
+
+	if(!(Event.m_Flags & IInput::FLAG_PRESS) || Event.m_Flags & IInput::FLAG_REPEAT || Event.m_Key == KEY_UNKNOWN ||
+		!PlaybackVisible() || m_ArchivePickerOpen || Ui()->IsPopupOpen() ||
+		GameClient()->m_GameConsole.IsActive() || GameClient()->m_Menus.ViewerCutPopupOpen())
+		return false;
+
+	const int Modifiers = CBinds::GetModifierMask(Input()) & ~CBinds::GetModifierMaskOfKey(Event.m_Key);
+	const auto &Binds = GameClient()->m_Binds;
+	const char *pBind = Binds.Get(Event.m_Key, Modifiers);
+	if(!*pBind && Modifiers)
+		pBind = Binds.Get(Event.m_Key, KeyModifier::NONE);
+	if(str_comp(pBind, "+spectate") == 0 || str_comp(pBind, "toggle_scoreboard_cursor; +spectate") == 0)
+	{
+		m_ReplaySelectorKey = Event.m_Key;
+		m_ReplaySelectorHover = NO_REPLAY_SELECTION;
+		Ui()->SetActiveItem(nullptr);
+		return true;
+	}
+
+	const bool Previous = str_comp(pBind, "spectate_previous") == 0;
+	if(!Previous && str_comp(pBind, "spectate_next") != 0)
+		return false;
+	// The demo controls also use the left and right arrows by default.
+	if(g_Config.m_ClDemoKeyboardShortcuts && (Event.m_Key == KEY_LEFT || Event.m_Key == KEY_RIGHT))
+		return false;
+	const int Focus = ReplayFocus();
+	const int Direction = Previous ? -1 : 1;
+	for(int Step = 1; Step <= MAX_CLIENTS; ++Step)
+	{
+		const int Id = (Focus + Step * Direction + 2 * MAX_CLIENTS) % MAX_CLIENTS;
+		if(m_Current.m_aCharacters[Id])
+		{
+			m_ReplaySpectatorId = Id;
+			break;
+		}
+	}
+	return true;
+}
+
 bool CViewer::OnInput(const IInput::CEvent &Event)
 {
 	if(!Active())
@@ -1131,6 +1187,8 @@ bool CViewer::OnInput(const IInput::CEvent &Event)
 		return true;
 	}
 #endif
+	if(HandleReplaySpectating(Event))
+		return true;
 	if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
 	{
 		if(Ui()->IsPopupOpen())
@@ -1225,6 +1283,8 @@ void CViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 			case NETOBJTYPE_CLIENTINFO:
 			{
 				const auto &Info = *static_cast<const CNetObj_ClientInfo *>(pObject);
+				IntsToStr(Info.m_aName, std::size(Info.m_aName), Appearance.m_aName, sizeof(Appearance.m_aName));
+				IntsToStr(Info.m_aClan, std::size(Info.m_aClan), Appearance.m_aClan, sizeof(Appearance.m_aClan));
 				IntsToStr(Info.m_aSkin, std::size(Info.m_aSkin), Appearance.m_aSkin, sizeof(Appearance.m_aSkin));
 				if(!CSkin::IsValidName(Appearance.m_aSkin))
 					str_copy(Appearance.m_aSkin, "default");
@@ -1478,6 +1538,8 @@ int CViewer::RecordedPlayer() const
 
 int CViewer::ReplayFocus() const
 {
+	if(m_ReplaySpectatorId >= 0 && m_Current.m_aCharacters[m_ReplaySpectatorId])
+		return m_ReplaySpectatorId;
 	const int Recorded = RecordedPlayer();
 	if(Recorded >= 0 && m_Current.m_aCharacters[Recorded])
 		return Recorded;
@@ -1705,8 +1767,67 @@ void CViewer::RenderDemoScene()
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXPLOSIONS);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXTRA);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_GENERAL);
+	const vec2 Aim = Focus >= 0 ? CharacterPosition(Focus) + m_Current.m_aAimTargets[Focus] : Center;
+	for(const auto &[Id, RenderInfo] : vTees)
+	{
+		const vec2 Position = CharacterPosition(Id);
+		if(!Screen.Inside(Position))
+			continue;
+		const auto &Appearance = m_Current.m_aAppearance[Id];
+		const float Alpha = g_Config.m_ClNamePlatesAlways ? 1.0f :
+			std::clamp(1.0f - std::pow(distance(Aim, Position) / 200.0f, 16.0f), 0.0f, 1.0f);
+		GameClient()->m_NamePlates.RenderRecordedNamePlate(Id, Position, Appearance.m_aName, Appearance.m_aClan, Id == m_Current.m_LocalId, Alpha);
+	}
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	Graphics()->QuadsSetRotation(0);
+}
+
+void CViewer::RenderReplaySelector(CUIRect Screen)
+{
+	std::vector<int> vPlayers{-1};
+	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+	{
+		if(m_Current.m_aCharacters[Id])
+			vPlayers.push_back(Id);
+	}
+	std::sort(vPlayers.begin() + 1, vPlayers.end(), [&](int A, int B) {
+		return str_comp(m_Current.m_aAppearance[A].m_aName, m_Current.m_aAppearance[B].m_aName) < 0;
+	});
+
+	const int Count = vPlayers.size();
+	const int Columns = (Count + 15) / 16;
+	const int Rows = (Count + Columns - 1) / Columns;
+	const float Width = std::min(Screen.w - 24.0f, 155.0f * Columns + 16.0f);
+	constexpr float RowHeight = 23.0f;
+	const float Height = 36.0f + Rows * RowHeight;
+	CUIRect Panel{Screen.x + (Screen.w - Width) / 2.0f, Screen.y + (Screen.h - Height) / 2.0f, Width, Height};
+	Panel.Draw(ColorRGBA(0.10f, 0.11f, 0.13f, 0.97f), IGraphics::CORNER_ALL, 7.0f);
+	Panel.Margin(8.0f, &Panel);
+	CUIRect Title;
+	Panel.HSplitTop(20.0f, &Title, &Panel);
+	Ui()->DoLabel(&Title, Localize("Spectate"), 12.0f, TEXTALIGN_MC);
+	const float ColumnWidth = Panel.w / Columns;
+	m_ReplaySelectorHover = NO_REPLAY_SELECTION;
+	for(int Index = 0; Index < Count; ++Index)
+	{
+		const int Id = vPlayers[Index];
+		CUIRect Row{Panel.x + Index / Rows * ColumnWidth + 2.0f, Panel.y + Index % Rows * RowHeight,
+			ColumnWidth - 4.0f, RowHeight - 2.0f};
+		const bool Hovered = Ui()->MouseHovered(&Row);
+		if(Hovered)
+			m_ReplaySelectorHover = Id;
+		if(Hovered || Id == m_ReplaySpectatorId)
+			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.25f : 0.12f), IGraphics::CORNER_ALL, 4.0f);
+		Row.VMargin(5.0f, &Row);
+		char aId[16];
+		str_format(aId, sizeof(aId), "#%d", Id);
+		const char *pName = Id < 0 ? Localize("Follow") : m_Current.m_aAppearance[Id].m_aName;
+		SLabelProperties Props;
+		Props.m_MaxWidth = Row.w;
+		Props.m_EllipsisAtEnd = true;
+		Props.m_EnableWidthCheck = false;
+		Ui()->DoLabel(&Row, *pName ? pName : aId, 10.0f, TEXTALIGN_ML, Props);
+	}
 }
 
 void CViewer::RenderPlaybackUi()
@@ -1729,8 +1850,10 @@ void CViewer::RenderPlaybackUi()
 	{
 		RenderArchivePicker(Screen);
 	}
+	else if(ReplaySelectorOpen())
+		RenderReplaySelector(Screen);
 	Ui()->RenderPopupMenus();
-	if((!PlaybackVisible() || ControlsVisible())
+	if((!PlaybackVisible() || ControlsVisible() || ReplaySelectorOpen())
 #if defined(CONF_VIDEORECORDER)
 		&& !RenderingVideo()
 #endif
@@ -1784,9 +1907,10 @@ void CViewer::KeepReplayBehindPicker()
 {
 	if(!m_ArchiveBehindPicker && PlaybackVisible())
 	{
-		const int Id = RecordedPlayer();
+		const int Id = ReplayFocus();
+		const int Checkpoint = Id == RecordedPlayer() ? m_ReplayCheckpoint : -1;
 		m_ViewerPosition = Id >= 0 && m_Current.m_aCharacters[Id] ?
-					   std::optional<CReplayAnchor>(CReplayAnchor{CharacterPosition(Id), m_ReplayCheckpoint}) :
+					   std::optional<CReplayAnchor>(CReplayAnchor{CharacterPosition(Id), Checkpoint}) :
 					   std::nullopt;
 		m_ArchiveBehindPicker = m_Archive;
 		Ui()->ClosePopupMenus();

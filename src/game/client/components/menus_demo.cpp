@@ -111,7 +111,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 	auto &Viewer = GameClient()->m_Viewer;
 	const bool MenuActive = InGameViewer ? Viewer.ControlsVisible() : m_MenuActive;
 	const bool DemoPopupOpen = m_DemoPlayerState != DEMOPLAYER_NONE;
-	const bool BlockPlaybackInput = !pPlayer || (InGameViewer && Viewer.ArchivePickerOpen());
+	const bool BlockPlaybackInput = !pPlayer || (InGameViewer && (Viewer.ArchivePickerOpen() || Viewer.ReplaySelectorOpen()));
 	const unsigned PlaybackClick = BlockPlaybackInput ? 0 : BUTTONFLAG_LEFT;
 	const unsigned SliceClick = BlockPlaybackInput ? 0 : (BUTTONFLAG_LEFT | BUTTONFLAG_RIGHT);
 	int &SliceBegin = InGameViewer ? Viewer.SliceBegin() : g_Config.m_ClDemoSliceBegin;
@@ -824,27 +824,24 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		else
 			str_copy(aDemoName, GameClient()->Map()->BaseName());
 		const float FontSize = ButtonbarHeight * 0.5f;
-		const auto DrawLink = [&](const CUIRect &Rect, const char *pLabel, const char *pTooltip, CButtonContainer &Id, bool ShowFullLabel = false) {
+		const auto DrawLink = [&](const CUIRect &Rect, const char *pLabel, bool Clickable, CButtonContainer &Id, bool ShowFullLabel = false) {
 			SLabelProperties Props;
 			Props.m_MaxWidth = Rect.w;
 			Props.m_EllipsisAtEnd = true;
 			Props.m_EnableWidthCheck = false;
 			const bool Truncated = Ui()->DoLabel(&Rect, pLabel, FontSize, TEXTALIGN_ML, Props).m_Truncated;
-			if(ShowFullLabel && Truncated)
+			if(!Clickable && ShowFullLabel && Truncated)
 			{
 				Ui()->DoToolTip(&Id, &Rect, pLabel, std::min(350.0f, MainView.w - 20.0f));
-				if(!pTooltip)
-					Ui()->DoButtonLogic(&Id, -1, &Rect, 0);
+				Ui()->DoButtonLogic(&Id, -1, &Rect, 0);
 			}
-			if(!pTooltip)
+			if(!Clickable)
 				return false;
 			CUIRect Underline = Rect;
 			Underline.w = std::min(Rect.w, TextRender()->TextWidth(FontSize, pLabel));
 			Underline.y += (Rect.h + FontSize) / 2.0f;
 			Underline.h = 1.0f;
 			Underline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Ui()->HotItem() == &Id ? 0.9f : 0.45f), IGraphics::CORNER_NONE, 0.0f);
-			if(!ShowFullLabel || !Truncated)
-				Ui()->DoToolTip(&Id, &Rect, pTooltip);
 			return !BlockPlaybackInput && !DemoPopupOpen && !Ui()->IsPopupOpen() && Ui()->DoButtonLogic(&Id, 0, &Rect, PlaybackClick);
 		};
 		int Position;
@@ -866,15 +863,14 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			NameBar.VSplitRight(TextRender()->TextWidth(FontSize, aBoard) + 1.0f, &NameBar, &Board);
 			NameBar.VSplitRight(8.0f, &NameBar, nullptr);
 			static CButtonContainer s_BoardButton;
-			if(DrawLink(Board, aBoard, Viewer.CanSwitchBoard() ? Localize("Switch between Rank and TeamRank") : nullptr, s_BoardButton))
+			if(DrawLink(Board, aBoard, Viewer.CanSwitchBoard(), s_BoardButton))
 				Viewer.SwitchBoard();
 		}
 		const char *pSource = Viewer.HasArchive() ? (Viewer.UsingDDFile() ? "DDFile" : "DDNet") : Localize("Viewer", "DDFile");
 		CUIRect Source;
 		NameBar.VSplitLeft(TextRender()->TextWidth(FontSize, pSource), &Source, &NameBar);
 		static CButtonContainer s_SourceButton;
-		const char *pSwitchSource = Viewer.CanSwitchArchive() ? (Viewer.UsingDDFile() ? Localize("Switch to DDNet") : Localize("Switch to DDFile")) : nullptr;
-		if(DrawLink(Source, pSource, pSwitchSource, s_SourceButton))
+		if(DrawLink(Source, pSource, Viewer.CanSwitchArchive(), s_SourceButton))
 			Viewer.SwitchArchive();
 		CUIRect Separator;
 		NameBar.VSplitLeft(TextRender()->TextWidth(FontSize, ": "), &Separator, &NameBar);
@@ -883,7 +879,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		CUIRect Name;
 		NameBar.VSplitLeft(std::min(NameBar.w, TextRender()->TextWidth(FontSize, pName)), &Name, nullptr);
 		static CButtonContainer s_ReplayNameButton;
-		if(DrawLink(Name, pName, Position && Count > 1 ? Localize("Next demo") : nullptr, s_ReplayNameButton, pName != aDemoName))
+		if(DrawLink(Name, pName, Position && Count > 1, s_ReplayNameButton, pName != aDemoName))
 			Viewer.SwitchRun();
 	}
 	else

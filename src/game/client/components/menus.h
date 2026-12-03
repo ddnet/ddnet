@@ -486,6 +486,14 @@ protected:
 	void RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer, int SliceBegin, int SliceEnd);
 public:
 	bool CloseViewerCutPopup();
+	bool ViewerCutPopupOpen() const
+	{
+#if defined(CONF_VIDEORECORDER)
+		if(m_aViewerCutPath[0])
+			return true;
+#endif
+		return m_DemoPlayerState == DEMOPLAYER_SLICE_SAVE;
+	}
 #if defined(CONF_VIDEORECORDER)
 	bool RenderViewerVideoPopup(CUIRect Screen);
 #endif
