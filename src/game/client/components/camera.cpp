@@ -673,3 +673,12 @@ void CCamera::UpdateAutoSpecCameraTooltip()
 	else
 		str_format(m_aAutoSpecCameraTooltip, sizeof(m_aAutoSpecCameraTooltip), "%s: %s", pFeatureText, Localize("Active", "Auto camera"));
 }
+
+float CCamera::MultiViewBaseZoom(float Aspect, vec2 Extent, float Speed)
+{
+	const float ZoomX = Aspect == 1.0f ? 0.0f : (0.001309f - 0.000328f * Aspect) * Extent.x + (0.741413f - 0.032959f * Aspect);
+	const float ZoomY = 0.001309f * Extent.y + 0.741413f;
+	const float Zoom = std::max(ZoomX, ZoomY);
+	const float SpeedOffset = std::clamp((Speed - 15.0f) / 55.0f, 0.0f, 1.0f) * Zoom * 0.10f;
+	return std::max(ZoomStepsToValue(g_Config.m_ClDefaultZoom - 10), std::clamp(Zoom + SpeedOffset, 1.1f, 20.0f));
+}

@@ -68,6 +68,7 @@ public:
 	 * @param Steps - Zoom steps, 0.0f converts to default zoom (returns 1.0f)
 	 * @return converted zoom value
 	 **/
+	static float MultiViewBaseZoom(float Aspect, vec2 Extent, float Speed);
 	static float ZoomStepsToValue(float Steps) { return std::pow(CCamera::ZOOM_STEP, Steps); }
 
 	vec2 m_Center;

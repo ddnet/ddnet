@@ -8,6 +8,7 @@
 
 #include <engine/keys.h>
 #include <engine/shared/demo.h>
+#include <engine/shared/protocol.h>
 #include <engine/shared/uuid_manager.h>
 #include <engine/sound.h>
 
@@ -46,6 +47,8 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		char m_aSkin[MAX_SKIN_LENGTH] = "default";
 		bool m_CustomColors = false;
 		int m_Country = -1;
+		int m_FinishTimeSeconds = FinishTime::UNSET;
+		int m_FinishTimeMillis = 0;
 		int m_BodyColor = 0;
 		int m_FeetColor = 0;
 		bool m_Frozen = false;
@@ -58,6 +61,8 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		std::array<CAppearance, MAX_CLIENTS> m_aAppearance;
 		std::array<std::optional<CNetObj_PlayerInfo>, MAX_CLIENTS> m_aPlayerInfos;
 		bool m_TimeScore = true;
+		std::optional<CNetObj_SpectatorInfo> m_SpectatorInfo;
+		std::optional<CNetObj_MapBestTime> m_MapBestTime;
 		std::array<std::optional<CNetObj_DDNetSpectatorInfo>, MAX_CLIENTS> m_aCameraInfo;
 		std::array<vec2, MAX_CLIENTS> m_aAimTargets{};
 		std::vector<std::pair<int, CProjectileData>> m_vProjectiles;
@@ -234,7 +239,13 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
-	int m_ReplaySpectatorId = -1;
+	int m_ReplaySpectatorId = SPEC_FOLLOW;
+	std::array<int, MAX_CLIENTS> m_aReplayTeams{};
+	std::array<bool, MAX_CLIENTS> m_aReplayViewed{};
+	vec2 m_ReplayCameraCenter{};
+	float m_ReplayCameraZoom = 1.0f;
+	void SelectReplayCamera(int Id, bool Click);
+	void UpdateReplayMultiView(vec2 &Center, float &Zoom);
 	int m_ReplaySelectorKey = KEY_UNKNOWN;
 	int m_ReplayScoreboardKey = KEY_UNKNOWN;
 	int m_ReplaySelectorHover = -1;

@@ -275,7 +275,7 @@ void CScoreboard::RenderTitleScore(CUIRect ScoreLabel, int Team, float TitleFont
 	}
 }
 
-void CScoreboard::RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle, bool Replay)
+void CScoreboard::RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle, const CReplayRows *pReplay)
 {
 	dbg_assert(Team == TEAM_RED || Team == TEAM_BLUE, "Team invalid");
 
@@ -298,12 +298,16 @@ void CScoreboard::RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle,
 		TitleLabel.VSplitRight(std::min(TitleTextWidth + 2.0f, TitleLabel.w), nullptr, &TitleLabel);
 	}
 
-	if(Replay)
+	if(pReplay)
 	{
 		SLabelProperties Props;
 		Props.m_MaxWidth = TitleLabel.w;
 		Props.m_EllipsisAtEnd = true;
 		Ui()->DoLabel(&TitleLabel, pTitle, TitleFontSize, TEXTALIGN_ML, Props);
+		const auto *pBest = pReplay->m_pMapBestTime;
+		if(pBest && pBest->m_MapBestTimeSeconds != FinishTime::UNSET)
+			Ui()->RenderTime(ScoreLabel, TitleFontSize, pBest->m_MapBestTimeSeconds, pBest->m_MapBestTimeSeconds == FinishTime::NOT_FINISHED_MILLIS,
+				pBest->m_MapBestTimeMillis, pReplay->m_HasMillisecondTimes, m_TitleScore, m_TitleScoreMillis, TextRender()->DefaultTextColor());
 	}
 	else
 	{
@@ -512,8 +516,8 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 	const CNetObj_GameInfo *pGameInfoObj = pReplay ? nullptr : GameClient()->m_Snap.m_pGameInfoObj;
 	const CNetObj_GameData *pGameDataObj = pReplay ? nullptr : GameClient()->m_Snap.m_pGameDataObj;
 	const bool TimeScore = pReplay ? pReplay->m_TimeScore : GameClient()->m_GameInfo.m_TimeScore;
-	const bool MillisecondScore = !pReplay && GameClient()->m_ReceivedDDNetPlayerFinishTimes;
-	const bool TrueMilliseconds = GameClient()->m_ReceivedDDNetPlayerFinishTimesMillis;
+	const bool MillisecondScore = pReplay ? pReplay->m_HasFinishTimes : GameClient()->m_ReceivedDDNetPlayerFinishTimes;
+	const bool TrueMilliseconds = pReplay ? pReplay->m_HasMillisecondTimes : GameClient()->m_ReceivedDDNetPlayerFinishTimesMillis;
 	const int NumPlayers = NumPlayersForSize >= 0 ? NumPlayersForSize : (CountEnd - CountStart);
 	const bool LowScoreboardWidth = Scoreboard.w < 350.0f;
 
@@ -799,11 +803,13 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 			}
 			else if(MillisecondScore)
 			{
-				Ui()->RenderTime(ScorePosition, FontSize, ClientData.m_FinishTimeSeconds, ClientData.m_FinishTimeSeconds == FinishTime::NOT_FINISHED_MILLIS, ClientData.m_FinishTimeMillis, TrueMilliseconds,
+				const int Seconds = pReplayPlayer ? pReplayPlayer->m_FinishTimeSeconds : ClientData.m_FinishTimeSeconds;
+				const int Millis = pReplayPlayer ? pReplayPlayer->m_FinishTimeMillis : ClientData.m_FinishTimeMillis;
+				Ui()->RenderTime(ScorePosition, FontSize, Seconds, Seconds == FinishTime::NOT_FINISHED_MILLIS, Millis, TrueMilliseconds,
 					Player.m_Score, Player.m_ScoreMillis, TextColor);
-				if(ClientData.m_FinishTimeSeconds >= SecondsPerHour)
+				if(Seconds >= SecondsPerHour)
 				{
-					DoMillisecondTooltip(&ScorePosition, static_cast<int64_t>(ClientData.m_FinishTimeSeconds) * 1000 + ClientData.m_FinishTimeMillis, Player.m_Score.Width());
+					DoMillisecondTooltip(&ScorePosition, static_cast<int64_t>(Seconds) * 1000 + Millis, Player.m_Score.Width());
 				}
 			}
 			else if(TimeScore)
@@ -1023,27 +1029,44 @@ void CScoreboard::RenderRecordingNotification(float x)
 	Ui()->DoLabel(&Rect, aBuf, FontSize, TEXTALIGN_ML);
 }
 
-void CScoreboard::RenderReplay(const char *pMapName, const std::array<CReplayPlayer, MAX_CLIENTS> &aPlayers, int FocusId, bool TimeScore)
+void CScoreboard::RenderReplay(const char *pMapName, const std::array<CReplayPlayer, MAX_CLIENTS> &aPlayers, int FocusId, bool TimeScore, const CNetObj_MapBestTime *pMapBestTime)
 {
-	CReplayRows Replay{aPlayers, {}, FocusId, TimeScore};
+	CReplayRows Replay{aPlayers, {}, FocusId, TimeScore, pMapBestTime};
 	int Count = 0;
 	int NumPlayers = 0;
+	bool MissingFinishTime = false;
 	for(const auto &Player : aPlayers)
 	{
 		if(!Player.m_pInfo)
 			continue;
 		Replay.m_apInfos[Count++] = Player.m_pInfo;
-		NumPlayers += Player.m_pInfo->m_Team != TEAM_SPECTATORS;
+		if(Player.m_pInfo->m_Team == TEAM_SPECTATORS)
+			continue;
+		++NumPlayers;
+		MissingFinishTime |= Player.m_FinishTimeSeconds == FinishTime::UNSET;
+		Replay.m_HasMillisecondTimes |= Player.m_FinishTimeSeconds >= 0 && Player.m_FinishTimeSeconds < 60 * 60 && Player.m_FinishTimeMillis % 10 != 0;
 	}
-	const auto Score = [TimeScore](int Value) {
-		return TimeScore && Value == FinishTime::NOT_FINISHED_TIMESCORE ? std::numeric_limits<int>::min() : Value;
+	Replay.m_HasFinishTimes = NumPlayers > 0 && !MissingFinishTime;
+	const auto Score = [&](const auto *pInfo) -> int64_t {
+		if(TimeScore && Replay.m_HasFinishTimes)
+		{
+			const auto &Player = aPlayers[pInfo->m_ClientId];
+			if(Player.m_FinishTimeSeconds == FinishTime::NOT_FINISHED_MILLIS)
+				return std::numeric_limits<int64_t>::min();
+			return -(static_cast<int64_t>(Player.m_FinishTimeSeconds) * 1000 + Player.m_FinishTimeMillis);
+		}
+		return TimeScore && pInfo->m_Score == FinishTime::NOT_FINISHED_TIMESCORE ? std::numeric_limits<int64_t>::min() : pInfo->m_Score;
 	};
 	std::stable_sort(Replay.m_apInfos.begin(), Replay.m_apInfos.begin() + Count, [&](const auto *pA, const auto *pB) {
 		if(pA->m_Team == TEAM_SPECTATORS && pB->m_Team == TEAM_SPECTATORS)
 			return str_comp_nocase(aPlayers[pA->m_ClientId].m_pName, aPlayers[pB->m_ClientId].m_pName) < 0;
 		if((pA->m_Team == TEAM_SPECTATORS) != (pB->m_Team == TEAM_SPECTATORS))
 			return pB->m_Team == TEAM_SPECTATORS;
-		return Score(pA->m_Score) > Score(pB->m_Score);
+		const int64_t ScoreA = Score(pA);
+		const int64_t ScoreB = Score(pB);
+		if(ScoreA == ScoreB)
+			return str_comp_nocase(aPlayers[pA->m_ClientId].m_pName, aPlayers[pB->m_ClientId].m_pName) < 0;
+		return ScoreA > ScoreB;
 	});
 
 	const CUIRect Screen = *Ui()->Screen();
@@ -1053,7 +1076,7 @@ void CScoreboard::RenderReplay(const char *pMapName, const std::array<CReplayPla
 	Scoreboard.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 7.5f);
 	CUIRect Title;
 	Scoreboard.HSplitTop(TitleHeight, &Title, &Scoreboard);
-	RenderTitleBar(Title, TEAM_GAME, pMapName, true);
+	RenderTitleBar(Title, TEAM_GAME, pMapName, &Replay);
 	CScoreboardRenderState State{};
 	RenderPlayerColumns(Scoreboard, NumPlayers, State, &Replay);
 	const CUIRect Spectators = {(Screen.w - SCOREBOARD_SMALL_WIDTH) / 2.0f, Scoreboard.y + Scoreboard.h + 5.0f, SCOREBOARD_SMALL_WIDTH, 100.0f};

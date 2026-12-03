@@ -14,12 +14,14 @@
 
 class CSpectator : public CComponent
 {
+public:
 	enum
 	{
 		MULTI_VIEW = -4,
 		NO_SELECTION = -3,
 	};
 
+private:
 	bool m_Active;
 	bool m_WasActive;
 
@@ -46,11 +48,14 @@ public:
 		CNetObj_PlayerInfo m_Info{};
 		CTeeRenderInfo m_Tee;
 		const char *m_pName = nullptr;
+		int m_Team = 0;
+		bool m_Active = false;
+		bool m_Viewed = false;
 	};
-	void RenderReplaySelector(const CReplayPlayer *pPlayers, int CurrentId, vec2 &Mouse, int &Selection);
+	void RenderReplaySelector(const CReplayPlayer *pPlayers, int CurrentId, vec2 &Mouse, int &Selection, bool HasFollow);
 
 private:
-	void RenderSelector(const CNetObj_PlayerInfo *const *ppPlayers, int CurrentId, vec2 &SelectorMouse, int &Selection, const CReplayPlayer *pReplayPlayers = nullptr);
+	void RenderSelector(const CNetObj_PlayerInfo *const *ppPlayers, int CurrentId, vec2 &SelectorMouse, int &Selection, const CReplayPlayer *pReplayPlayers = nullptr, bool ReplayHasFollow = false);
 
 public:
 	CSpectator();

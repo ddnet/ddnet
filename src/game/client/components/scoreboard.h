@@ -5,6 +5,7 @@
 
 #include <engine/console.h>
 #include <engine/graphics.h>
+#include <engine/shared/protocol.h>
 
 #include <game/client/component.h>
 #include <game/client/render.h>
@@ -13,6 +14,7 @@
 
 #include <array>
 
+struct CNetObj_MapBestTime;
 struct CNetObj_PlayerInfo;
 
 class CScoreboard : public CComponent
@@ -24,9 +26,11 @@ public:
 		const char *m_pName = nullptr;
 		const char *m_pClan = nullptr;
 		int m_Country = -1;
+		int m_FinishTimeSeconds = FinishTime::UNSET;
+		int m_FinishTimeMillis = 0;
 		CTeeRenderInfo m_Tee;
 	};
-	void RenderReplay(const char *pMapName, const std::array<CReplayPlayer, MAX_CLIENTS> &aPlayers, int FocusId, bool TimeScore);
+	void RenderReplay(const char *pMapName, const std::array<CReplayPlayer, MAX_CLIENTS> &aPlayers, int FocusId, bool TimeScore, const CNetObj_MapBestTime *pMapBestTime);
 
 private:
 	struct CReplayRows
@@ -35,6 +39,9 @@ private:
 		std::array<const CNetObj_PlayerInfo *, MAX_CLIENTS> m_apInfos{};
 		int m_FocusId;
 		bool m_TimeScore;
+		const CNetObj_MapBestTime *m_pMapBestTime;
+		bool m_HasFinishTimes = false;
+		bool m_HasMillisecondTimes = false;
 	};
 
 	struct CScoreboardRenderState
@@ -49,7 +56,7 @@ private:
 
 	void RenderTitleScore(CUIRect ScoreLabel, int Team, float TitleFontSize);
 	void RenderTitle(CUIRect TitleLabel, int Team, const char *pTitle, float TitleFontSize);
-	void RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle, bool Replay = false);
+	void RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle, const CReplayRows *pReplay = nullptr);
 	void RenderGoals(CUIRect Goals);
 	void RenderSpectators(CUIRect Spectators, const CReplayRows *pReplay = nullptr);
 	void RenderMouseHint(CUIRect MouseHint);
