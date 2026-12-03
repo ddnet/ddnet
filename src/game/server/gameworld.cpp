@@ -300,7 +300,7 @@ void CGameWorld::Tick()
 	RemoveEntities();
 
 	// find the characters' strong/weak id
-	int StrongWeakId = 0;
+	uint8_t StrongWeakId = 0;
 	CEntityIterator Iterator(this, m_apFirstEntityTypes[ENTTYPE_CHARACTER]);
 	while(CCharacter *pChar = static_cast<CCharacter *>(Iterator.Next()))
 	{
