@@ -5,6 +5,19 @@ pub use self::ffi::CreateConsole;
 pub use self::ffi::IConsole;
 pub use self::ffi::IConsole_IResult;
 
+/// Result of executing a console command, line or file.
+///
+/// This is a transparent mirror of the C++ `::EConExecResult` enum. It is
+/// passed by value across the C++/Rust boundary as a trivial type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct EConExecResult(u8);
+
+unsafe impl cxx::ExternType for EConExecResult {
+    type Id = cxx::type_id!("EConExecResult");
+    type Kind = cxx::kind::Trivial;
+}
+
 /// Command callback for `IConsole`.
 ///
 /// See [`IConsole::Register`] for an example.
@@ -29,6 +42,7 @@ mod ffi {
         type StrRef<'a> = ddnet_base::StrRef<'a>;
         type UserPtr = ddnet_base::UserPtr;
         type IConsole_FCommandCallback = super::IConsole_FCommandCallback;
+        type EConExecResult = super::EConExecResult;
 
         /// Represents the arguments to a console command for [`IConsole`].
         ///
@@ -306,7 +320,7 @@ mod ffi {
             pStr: StrRef<'_>,
             ClientId: i32,
             InterpretSemicolons: bool,
-        );
+        ) -> EConExecResult;
 
         /// Log a message.
         ///

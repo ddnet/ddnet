@@ -34,7 +34,8 @@ TEST(Console, CreateAndExecuteEcho)
 		*pUser->m_pExecuted = true;
 	};
 	pConsole->Register("test_echo", "", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_echo", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_echo", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
 	EXPECT_TRUE(Executed);
 }
 
@@ -60,7 +61,8 @@ TEST(Console, ArgumentParsingStrings)
 		}
 	};
 	pConsole->Register("test_str", "sss", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine(R"(test_str "I'm in space" '' "\"\\Escapes\?\"\n")", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine(R"(test_str "I'm in space" '' "\"\\Escapes\?\"\n")", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
 	EXPECT_EQ(User.m_NumArgs, 3);
 	EXPECT_STREQ(User.m_Str[0].c_str(), "I'm in space");
 	EXPECT_STREQ(User.m_Str[1].c_str(), "''");
@@ -86,7 +88,8 @@ TEST(Console, ArgumentParsingIntegers)
 		}
 	};
 	pConsole->Register("test_int", "sss", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_int \"1337\" abc -7331def", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_int \"1337\" abc -7331def", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
 	EXPECT_EQ(User.m_Int[0], 1337);
 	EXPECT_EQ(User.m_Int[1], 0);
 	EXPECT_EQ(User.m_Int[2], 0);
@@ -111,7 +114,8 @@ TEST(Console, ArgumentParsingFloats)
 		}
 	};
 	pConsole->Register("test_float", "sss", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_float \"13.37\" abc -73.31def", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_float \"13.37\" abc -73.31def", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
 	EXPECT_FLOAT_EQ(User.m_Float[0], 13.37f);
 	EXPECT_FLOAT_EQ(User.m_Float[1], 0.0f);
 	EXPECT_FLOAT_EQ(User.m_Float[2], 0.0f);
@@ -136,7 +140,8 @@ TEST(Console, ArgumentParsingColors)
 		}
 	};
 	pConsole->Register("test_color", "ssssssss", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_color \"$f00\" $ffa500 $12345 shiny cyan -16777216 $f008 $00ffff80 extra", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_color \"$f00\" $ffa500 $12345 shiny cyan -16777216 $f008 $00ffff80 extra", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
 	EXPECT_FLOAT_EQ(User.m_Color[0].h, 0.0f);
 	EXPECT_FLOAT_EQ(User.m_Color[0].s, 1.0f);
 	EXPECT_FLOAT_EQ(User.m_Color[0].l, 0.5f);
@@ -167,8 +172,12 @@ TEST(Console, ArgumentParsingNumArgumentsOptional)
 		pUser->m_Count++;
 	};
 	pConsole->Register("test_opt", "s?ss", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_opt one two three", IConsole::CLIENT_ID_UNSPECIFIED, true);
-	pConsole->ExecuteLine("test_opt \"one two\" \"three four\"", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_opt one two three", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
+	Result = pConsole->ExecuteLine("test_opt \"one two\" \"three four\"", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 2);
 	EXPECT_EQ(User.m_NumArgs, 3);
 }
@@ -188,7 +197,9 @@ TEST(Console, SemicolonsAndComments)
 		static_cast<CTestUser *>(pUserData)->m_Count++;
 	};
 	pConsole->Register("test_cmd", "", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_cmd; test_cmd # comment", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_cmd; test_cmd # comment", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 2);
 }
 
@@ -207,7 +218,9 @@ TEST(Console, InterpretSemicolonsFalse)
 		static_cast<CTestUser *>(pUserData)->m_Count++;
 	};
 	pConsole->Register("test_cmd2", "", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_cmd2", IConsole::CLIENT_ID_UNSPECIFIED, false);
+	auto Result = pConsole->ExecuteLine("test_cmd2", IConsole::CLIENT_ID_UNSPECIFIED, false);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 1);
 }
 
@@ -234,7 +247,9 @@ TEST(Console, ChainCommand)
 	};
 	pConsole->Register("test_chain", "", CFGFLAG_SERVER, Original, &User, "test");
 	pConsole->Chain("test_chain", Chained, &User);
-	pConsole->ExecuteLine("test_chain", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_chain", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(User.m_Order[0], 0);
 	EXPECT_EQ(User.m_Order[1], 1);
 }
@@ -302,7 +317,9 @@ TEST(Console, UnknownCommandCallback)
 		return true;
 	};
 	pConsole->SetUnknownCommandCallback(UnknownCb, &UnknownCount);
-	pConsole->ExecuteLine("doesnotexist", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("doesnotexist", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::NOT_EXECUTED);
+
 	EXPECT_EQ(UnknownCount, 1);
 }
 
@@ -335,12 +352,16 @@ TEST(Console, TestCommandDisabledStopsLine)
 	g_Config.m_SvTestingCommands = 0;
 
 	// a disallowed test command must abort the whole line, so the command after the semicolon never runs
-	pConsole->ExecuteLine("test_stop_test; test_stop_after", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_stop_test; test_stop_after", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::NOT_EXECUTED);
+
 	EXPECT_EQ(TestCount, 0);
 	EXPECT_EQ(SecondCount, 0);
 
 	// a command followed by a test command still executes
-	pConsole->ExecuteLine("test_stop_after; test_stop_test", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	Result = pConsole->ExecuteLine("test_stop_after; test_stop_test", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::PARTIALLY_EXECUTED);
+
 	EXPECT_EQ(TestCount, 0);
 	EXPECT_EQ(SecondCount, 1);
 
@@ -360,11 +381,15 @@ TEST(Console, GameContextBlocksNonGameCommand)
 	pConsole->Register("test_non_game", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
 
 	// an embedded map config (CLIENT_ID_GAME) may only run CFGFLAG_GAME commands
-	pConsole->ExecuteLine("test_non_game", IConsole::CLIENT_ID_GAME, true);
+	auto Result = pConsole->ExecuteLine("test_non_game", IConsole::CLIENT_ID_GAME, true);
+	EXPECT_EQ(Result, EConExecResult::NOT_EXECUTED);
+
 	EXPECT_EQ(Count, 0);
 
 	// a game command is allowed in that context
-	pConsole->ExecuteLine("test_game_only", IConsole::CLIENT_ID_GAME, true);
+	Result = pConsole->ExecuteLine("test_game_only", IConsole::CLIENT_ID_GAME, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(Count, 1);
 }
 
@@ -408,14 +433,15 @@ TEST(Console, ExecuteFile)
 	io_close(File);
 
 	// missing storage
-	bool Success = pConsole->ExecuteFile(aFilename, IConsole::CLIENT_ID_UNSPECIFIED, true, IStorage::TYPE_ALL);
-	EXPECT_FALSE(Success);
+	auto Result = pConsole->ExecuteFile(aFilename, IConsole::CLIENT_ID_UNSPECIFIED, true, IStorage::TYPE_ALL);
+	EXPECT_EQ(Result, EConExecResult::NOT_EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 0);
 
 	pEngine->Init();
 	pConsole->Init();
-	Success = pConsole->ExecuteFile(aFilename, IConsole::CLIENT_ID_UNSPECIFIED, true, IStorage::TYPE_ALL);
-	EXPECT_TRUE(Success);
+	Result = pConsole->ExecuteFile(aFilename, IConsole::CLIENT_ID_UNSPECIFIED, true, IStorage::TYPE_ALL);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
 
 	EXPECT_EQ(User.m_Count, 2);
 }
@@ -465,7 +491,9 @@ TEST(Console, RemoveArgument)
 		}
 	};
 	pConsole->Register("test_rem", "sss", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_rem a b c", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	auto Result = pConsole->ExecuteLine("test_rem a b c", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(User.m_NumArgs, 2);
 	EXPECT_STREQ(User.m_Str[0].c_str(), "a");
 	EXPECT_STREQ(User.m_Str[1].c_str(), "c");
@@ -510,7 +538,9 @@ TEST(Console, VictimSingle)
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
 	pConsole->Register("test_victim", "v", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_victim me", 5, true);
+	auto Result = pConsole->ExecuteLine("test_victim me", 5, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 1);
 	EXPECT_EQ(User.m_ClientId, 5);
 	EXPECT_EQ(User.m_Victim, 7);
@@ -540,7 +570,9 @@ TEST(Console, VictimFanOut)
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
 	pConsole->Register("test_victim_all", "v", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_victim_all all", 5, true);
+	auto Result = pConsole->ExecuteLine("test_victim_all all", 5, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	ASSERT_EQ(User.m_aVictims.size(), 3u);
 	EXPECT_EQ(User.m_aVictims[0], 1);
 	EXPECT_EQ(User.m_aVictims[1], 2);
@@ -574,7 +606,9 @@ TEST(Console, VictimOptionalDefaultsToMe)
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
 	pConsole->Register("test_victim_opt", "?v", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_victim_opt", 5, true);
+	auto Result = pConsole->ExecuteLine("test_victim_opt", 5, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 1);
 	EXPECT_STREQ(User.m_VictimArg.c_str(), "me");
 	EXPECT_EQ(User.m_Victim, 7);
@@ -602,7 +636,9 @@ TEST(Console, VictimInvalid)
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
 	pConsole->Register("test_victim_invalid", "v", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_victim_invalid nobody", 5, true);
+	auto Result = pConsole->ExecuteLine("test_victim_invalid nobody", 5, true);
+	EXPECT_EQ(Result, EConExecResult::NOT_EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 0);
 }
 
@@ -629,7 +665,9 @@ TEST(Console, VictimTwoFanOuts)
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
 	pConsole->Register("test_victim_two", "vv", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_victim_two all all", 5, true);
+	auto Result = pConsole->ExecuteLine("test_victim_two all all", 5, true);
+	EXPECT_EQ(Result, EConExecResult::NOT_EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 0);
 }
 
@@ -655,7 +693,9 @@ TEST(Console, VictimEmptyRejected)
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
 	pConsole->Register("test_victim_empty", "v", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine(R"(test_victim_empty "")", 5, true);
+	auto Result = pConsole->ExecuteLine(R"(test_victim_empty "")", 5, true);
+	EXPECT_EQ(Result, EConExecResult::NOT_EXECUTED);
+
 	EXPECT_EQ(User.m_Count, 0);
 }
 
@@ -684,10 +724,214 @@ TEST(Console, VictimSinglePlusFanOut)
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
 	pConsole->Register("test_victim_mixed", "vv", CFGFLAG_SERVER, Callback, &User, "test");
-	pConsole->ExecuteLine("test_victim_mixed me all", 5, true);
+	auto Result = pConsole->ExecuteLine("test_victim_mixed me all", 5, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+
 	ASSERT_EQ(User.m_aVictims.size(), 2u);
 	EXPECT_EQ(User.m_aVictims[0].first, 7);
 	EXPECT_EQ(User.m_aVictims[0].second, 1);
 	EXPECT_EQ(User.m_aVictims[1].first, 7);
 	EXPECT_EQ(User.m_aVictims[1].second, 2);
+}
+
+TEST(Console, ExecResultNothingToExecute)
+{
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+
+	// a completely empty line has nothing to execute, which is not a failure
+	auto Result = pConsole->ExecuteLine("", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::NOTHING_TO_EXECUTE);
+
+	// a line that is only whitespaces
+	Result = pConsole->ExecuteLine("   ", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::NOTHING_TO_EXECUTE);
+
+	// a plain (non '+') command does nothing on the release stroke
+	int Count = 0;
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	pConsole->Register("test_plain", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	Result = pConsole->ExecuteLineStroked(false, "test_plain", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::NOTHING_TO_EXECUTE);
+	EXPECT_EQ(Count, 0);
+}
+
+TEST(Console, ExecResultReleaseOfPlusCommand)
+{
+	// a '+' command is executed on both the press and the release stroke
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	int Count = 0;
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	pConsole->Register("+test_stroke", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	auto Result = pConsole->ExecuteLineStroked(false, "+test_stroke", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+	EXPECT_EQ(Count, 1);
+}
+
+TEST(Console, ExecResultTrailingSeparator)
+{
+	// a trailing separator/whitespace after a valid command is not a second command, the line fully executed
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	int Count = 0;
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	pConsole->Register("test_ok", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	auto Result = pConsole->ExecuteLine("test_ok; ", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::EXECUTED);
+	EXPECT_EQ(Count, 1);
+}
+
+TEST(Console, ExecResultChainedUnknownCommands)
+{
+	// a known command that runs followed by an unknown one is a partial execution
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	int Count = 0;
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	pConsole->Register("test_ok", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	// unknown after command
+	auto Result = pConsole->ExecuteLine("test_ok; doesnotexist", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::PARTIALLY_EXECUTED);
+	EXPECT_EQ(Count, 1);
+
+	// command after unknown
+	Count = 0;
+	Result = pConsole->ExecuteLine("doesnotexist; test_ok", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::PARTIALLY_EXECUTED);
+	EXPECT_EQ(Count, 1);
+}
+
+TEST(Console, ExecResultInvalidArgsAfterKnown)
+{
+	// a known command that runs followed by one whose arguments fail to parse is a partial execution
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	int Count = 0;
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	pConsole->Register("test_ok", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+	pConsole->Register("test_int", "i", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	// "notanint" is not a valid integer, so test_int never runs
+	auto Result = pConsole->ExecuteLine("test_ok; test_int notanint", IConsole::CLIENT_ID_UNSPECIFIED, true);
+	EXPECT_EQ(Result, EConExecResult::PARTIALLY_EXECUTED);
+	EXPECT_EQ(Count, 1);
+}
+
+TEST(Console, ExecResultVictimFailureAfterKnown)
+{
+	// a known command that runs followed by one whose victim cannot be resolved is a partial execution
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	int Count = 0;
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+
+	auto Resolve = [](int ClientId, const char *pVictim, void *pUserData) -> std::optional<std::vector<int>> {
+		(void)ClientId;
+		(void)pVictim;
+		(void)pUserData;
+		return std::nullopt;
+	};
+	pConsole->SetGetVictimsCommandCallback(Resolve, nullptr);
+	pConsole->Register("test_ok", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+	pConsole->Register("test_victim", "v", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	auto Result = pConsole->ExecuteLine("test_ok; test_victim nobody", 5, true);
+	EXPECT_EQ(Result, EConExecResult::PARTIALLY_EXECUTED);
+	EXPECT_EQ(Count, 1);
+}
+
+TEST(Console, ExecResultEmptyFile)
+{
+	// executing an empty config file opened successfully but had nothing to execute
+	CTestInfo InfoStorage;
+	InfoStorage.m_DeleteTestStorageFilesOnSuccess = true;
+	std::unique_ptr<IStorage> pStorage = InfoStorage.CreateTestStorage();
+	ASSERT_NE(pStorage, nullptr);
+
+	auto pKernel = std::unique_ptr<IKernel>(IKernel::Create());
+	IEngine *pEngine = CreateTestEngine(GAME_NAME);
+	pKernel->RegisterInterface(pEngine);
+	pKernel->RegisterInterface(pStorage.get(), false);
+
+	IConsole *pConsole = CreateConsole(CFGFLAG_SERVER).release();
+	pKernel->RegisterInterface(pConsole);
+
+	char aFilename[IO_MAX_PATH_LENGTH];
+	str_format(aFilename, sizeof(aFilename), "%s/test_empty_file.cfg", InfoStorage.m_aFilename);
+
+	// create a zero-length file
+	IOHANDLE File = io_open(aFilename, IOFLAG_WRITE);
+	ASSERT_TRUE(File != nullptr);
+	io_close(File);
+
+	pEngine->Init();
+	pConsole->Init();
+
+	auto Result = pConsole->ExecuteFile(aFilename, IConsole::CLIENT_ID_UNSPECIFIED, true, IStorage::TYPE_ALL);
+	EXPECT_EQ(Result, EConExecResult::NOTHING_TO_EXECUTE);
+}
+
+TEST(Console, ExecResultMixedFile)
+{
+	// a file whose first line runs and whose second line fails to execute is a partial execution
+	CTestInfo InfoStorage;
+	InfoStorage.m_DeleteTestStorageFilesOnSuccess = true;
+	std::unique_ptr<IStorage> pStorage = InfoStorage.CreateTestStorage();
+	ASSERT_NE(pStorage, nullptr);
+
+	auto pKernel = std::unique_ptr<IKernel>(IKernel::Create());
+	IEngine *pEngine = CreateTestEngine(GAME_NAME);
+	pKernel->RegisterInterface(pEngine);
+	pKernel->RegisterInterface(pStorage.get(), false);
+
+	IConsole *pConsole = CreateConsole(CFGFLAG_SERVER).release();
+	pKernel->RegisterInterface(pConsole);
+
+	char aFilename[IO_MAX_PATH_LENGTH];
+	str_format(aFilename, sizeof(aFilename), "%s/test_mixed_file.cfg", InfoStorage.m_aFilename);
+
+	int Count = 0;
+	auto CountCallback = [](IConsole::IResult *pResult, void *pUserData) {
+		(void)pResult;
+		int *pCounter = static_cast<int *>(pUserData);
+		(*pCounter)++;
+	};
+	pConsole->Register("file_test_cmd", "", CFGFLAG_SERVER, CountCallback, &Count, "test");
+
+	IOHANDLE File = io_open(aFilename, IOFLAG_WRITE);
+	ASSERT_TRUE(File != nullptr);
+	const char *pContent = "file_test_cmd\nunknown_cmd\n";
+	unsigned int Size = io_write(File, pContent, str_length(pContent));
+	ASSERT_TRUE(Size > 0);
+	io_close(File);
+
+	pEngine->Init();
+	pConsole->Init();
+
+	auto Result = pConsole->ExecuteFile(aFilename, IConsole::CLIENT_ID_UNSPECIFIED, true, IStorage::TYPE_ALL);
+	EXPECT_EQ(Result, EConExecResult::PARTIALLY_EXECUTED);
+	EXPECT_EQ(Count, 1);
 }
