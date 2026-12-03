@@ -231,12 +231,12 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
-	static constexpr int NO_REPLAY_SELECTION = -2;
 	int m_ReplaySpectatorId = -1;
 	int m_ReplaySelectorKey = KEY_UNKNOWN;
-	int m_ReplaySelectorHover = NO_REPLAY_SELECTION;
+	int m_ReplaySelectorHover = -1;
+	vec2 m_ReplaySelectorMouse = vec2(0, 0);
 	bool HandleReplaySpectating(const IInput::CEvent &Event);
-	void RenderReplaySelector(CUIRect Screen);
+	void RenderReplaySelector();
 	void FindStartPosition();
 	void ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick);
 	void RenderDemoScene();

@@ -7,6 +7,8 @@
 #include <engine/console.h>
 
 #include <game/client/component.h>
+#include <game/client/render.h>
+#include <generated/protocol.h>
 #include <game/client/ui.h>
 
 class CSpectator : public CComponent
@@ -36,6 +38,18 @@ class CSpectator : public CComponent
 	static void ConSpectatePrevious(IConsole::IResult *pResult, void *pUserData);
 	static void ConSpectateClosest(IConsole::IResult *pResult, void *pUserData);
 	static void ConMultiView(IConsole::IResult *pResult, void *pUserData);
+
+public:
+	struct CReplayPlayer
+	{
+		CNetObj_PlayerInfo m_Info{};
+		CTeeRenderInfo m_Tee;
+		const char *m_pName = nullptr;
+	};
+	void RenderReplaySelector(const CReplayPlayer *pPlayers, int CurrentId, vec2 &Mouse, int &Selection);
+
+private:
+	void RenderSelector(const CNetObj_PlayerInfo *const *ppPlayers, int CurrentId, vec2 &SelectorMouse, int &Selection, const CReplayPlayer *pReplayPlayers = nullptr);
 
 public:
 	CSpectator();

@@ -266,7 +266,31 @@ void CSpectator::OnRender()
 	}
 
 	m_WasActive = true;
-	m_SelectedSpectatorId = NO_SELECTION;
+	const int CurrentId = Client()->State() == IClient::STATE_DEMOPLAYBACK ?
+			      GameClient()->m_DemoSpecId : GameClient()->m_Snap.m_SpecInfo.m_SpectatorId;
+	RenderSelector(GameClient()->m_Snap.m_apInfoByDDTeamName, CurrentId, m_SelectorMouse, m_SelectedSpectatorId);
+}
+
+void CSpectator::RenderReplaySelector(const CReplayPlayer *pPlayers, int CurrentId, vec2 &Mouse, int &Selection)
+{
+	std::array<const CNetObj_PlayerInfo *, MAX_CLIENTS> apPlayers = {};
+	int Count = 0;
+	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+	{
+		if(pPlayers[Id].m_pName)
+			apPlayers[Count++] = &pPlayers[Id].m_Info;
+	}
+	std::sort(apPlayers.begin(), apPlayers.begin() + Count, [&](const auto *pA, const auto *pB) {
+		return str_comp(pPlayers[pA->m_ClientId].m_pName, pPlayers[pB->m_ClientId].m_pName) < 0;
+	});
+	RenderSelector(apPlayers.data(), CurrentId, Mouse, Selection, pPlayers);
+}
+
+void CSpectator::RenderSelector(const CNetObj_PlayerInfo *const *ppPlayers, int CurrentId, vec2 &SelectorMouse, int &Selection, const CReplayPlayer *pReplayPlayers)
+{
+	Selection = NO_SELECTION;
+	const bool Replay = pReplayPlayers != nullptr;
+	const auto Team = [&](int Id) { return Replay ? TEAM_FLOCK : GameClient()->m_Teams.Team(Id); };
 
 	// draw background
 	float Width = 400 * 3.0f * Graphics()->ScreenAspect();
@@ -284,8 +308,9 @@ void CSpectator::OnRender()
 	float BoxMove = -10.0f;
 	float BoxOffset = 0.0f;
 
-	for(const auto &pInfo : GameClient()->m_Snap.m_apInfoByDDTeamName)
+	for(int Index = 0; Index < MAX_CLIENTS; ++Index)
 	{
+		const auto *pInfo = ppPlayers[Index];
 		if(!pInfo || pInfo->m_Team == TEAM_SPECTATORS)
 			continue;
 
@@ -333,23 +358,26 @@ void CSpectator::OnRender()
 	CUIRect SpectatorMouseRect;
 	SpectatorRect.Margin(20.0f, &SpectatorMouseRect);
 
-	const bool WasTouchPressed = m_TouchState.m_AnyPressed;
-	Ui()->UpdateTouchState(m_TouchState);
-	if(m_TouchState.m_AnyPressed)
+	if(!Replay)
 	{
-		const vec2 TouchPos = (m_TouchState.m_PrimaryPosition - vec2(0.5f, 0.5f)) * ScreenSize;
-		if(SpectatorMouseRect.Inside(ScreenCenter + TouchPos))
+		const bool WasTouchPressed = m_TouchState.m_AnyPressed;
+		Ui()->UpdateTouchState(m_TouchState);
+		if(m_TouchState.m_AnyPressed)
 		{
-			m_SelectorMouse = TouchPos;
+			const vec2 TouchPos = (m_TouchState.m_PrimaryPosition - vec2(0.5f, 0.5f)) * ScreenSize;
+			if(SpectatorMouseRect.Inside(ScreenCenter + TouchPos))
+			{
+				SelectorMouse = TouchPos;
+			}
 		}
-	}
-	else if(WasTouchPressed)
-	{
-		const vec2 TouchPos = (m_TouchState.m_PrimaryPosition - vec2(0.5f, 0.5f)) * ScreenSize;
-		if(!SpectatorRect.Inside(ScreenCenter + TouchPos))
+		else if(WasTouchPressed)
 		{
-			OnRelease();
-			return;
+			const vec2 TouchPos = (m_TouchState.m_PrimaryPosition - vec2(0.5f, 0.5f)) * ScreenSize;
+			if(!SpectatorRect.Inside(ScreenCenter + TouchPos))
+			{
+				OnRelease();
+				return;
+			}
 		}
 	}
 
@@ -358,72 +386,75 @@ void CSpectator::OnRender()
 	SpectatorRect.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f), IGraphics::CORNER_ALL, 20.0f);
 
 	// clamp mouse position to selector area
-	m_SelectorMouse.x = std::clamp(m_SelectorMouse.x, -(ObjWidth - 20.0f), ObjWidth - 20.0f);
-	m_SelectorMouse.y = std::clamp(m_SelectorMouse.y, -280.0f, 280.0f);
+	SelectorMouse.x = std::clamp(SelectorMouse.x, -(ObjWidth - 20.0f), ObjWidth - 20.0f);
+	SelectorMouse.y = std::clamp(SelectorMouse.y, -280.0f, 280.0f);
 
-	const bool MousePressed = Input()->KeyPress(KEY_MOUSE_1) || m_TouchState.m_PrimaryPressed;
+	const bool MousePressed = !Replay && (Input()->KeyPress(KEY_MOUSE_1) || m_TouchState.m_PrimaryPressed);
 
-	// draw selections
-	if((Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_DemoSpecId == SPEC_FREEVIEW) ||
-		(Client()->State() != IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW))
+	if(!Replay)
 	{
-		Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
-	}
-
-	if(GameClient()->m_MultiView.IsActivated())
-	{
-		Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f) + (ObjWidth * 2.0f / 3.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
-	}
-
-	if(Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_LocalClientId >= 0 && GameClient()->m_DemoSpecId == SPEC_FOLLOW)
-	{
-		Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
-	}
-
-	bool FreeViewSelected = false;
-	if(m_SelectorMouse.x >= -(ObjWidth - 20.0f) && m_SelectorMouse.x <= -(ObjWidth - 20.0f) + ((ObjWidth * 2.0f) / 3.0f) - 40.0f &&
-		m_SelectorMouse.y >= -280.0f && m_SelectorMouse.y <= -220.0f)
-	{
-		m_SelectedSpectatorId = SPEC_FREEVIEW;
-		FreeViewSelected = true;
-		if(MousePressed)
+		// draw selections
+		if((Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_DemoSpecId == SPEC_FREEVIEW) ||
+			(Client()->State() != IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW))
 		{
-			GameClient()->m_MultiView.SetActivated(false);
-			Spectate(m_SelectedSpectatorId);
+			Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
 		}
-	}
-	TextRender()->TextColor(1.0f, 1.0f, 1.0f, FreeViewSelected ? 1.0f : 0.5f);
-	TextRender()->Text(Width / 2.0f - (ObjWidth - 40.0f), Height / 2.0f - 280.f + (60.f - BigFontSize) / 2.f, BigFontSize, Localize("Free-View"), -1.0f);
 
-	if(m_SelectorMouse.x >= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f / 3.0f) && m_SelectorMouse.x <= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f / 3.0f) + ((ObjWidth * 2.0f) / 3.0f) - 40.0f &&
-		m_SelectorMouse.y >= -280.0f && m_SelectorMouse.y <= -220.0f)
-	{
-		m_SelectedSpectatorId = MULTI_VIEW;
-		MultiViewSelected = true;
-		if(MousePressed)
+		if(!Replay && GameClient()->m_MultiView.IsActivated())
 		{
-			GameClient()->m_MultiView.SetActivated(true);
+			Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f) + (ObjWidth * 2.0f / 3.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
 		}
-	}
-	TextRender()->TextColor(1.0f, 1.0f, 1.0f, MultiViewSelected ? 1.0f : 0.5f);
-	TextRender()->Text(Width / 2.0f - (ObjWidth - 40.0f) + (ObjWidth * 2.0f / 3.0f), Height / 2.0f - 280.f + (60.f - BigFontSize) / 2.f, BigFontSize, Localize("Multi-View"), -1.0f);
 
-	if(Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_LocalClientId >= 0)
-	{
-		bool FollowSelected = false;
-		if(m_SelectorMouse.x >= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f) && m_SelectorMouse.x <= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f) + ((ObjWidth * 2.0f) / 3.0f) - 40.0f &&
-			m_SelectorMouse.y >= -280.0f && m_SelectorMouse.y <= -220.0f)
+		if(Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_LocalClientId >= 0 && GameClient()->m_DemoSpecId == SPEC_FOLLOW)
 		{
-			m_SelectedSpectatorId = SPEC_FOLLOW;
-			FollowSelected = true;
+			Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
+		}
+
+		bool FreeViewSelected = false;
+		if(SelectorMouse.x >= -(ObjWidth - 20.0f) && SelectorMouse.x <= -(ObjWidth - 20.0f) + ((ObjWidth * 2.0f) / 3.0f) - 40.0f &&
+			SelectorMouse.y >= -280.0f && SelectorMouse.y <= -220.0f)
+		{
+			Selection = SPEC_FREEVIEW;
+			FreeViewSelected = true;
 			if(MousePressed)
 			{
 				GameClient()->m_MultiView.SetActivated(false);
-				Spectate(m_SelectedSpectatorId);
+				Spectate(Selection);
 			}
 		}
-		TextRender()->TextColor(1.0f, 1.0f, 1.0f, FollowSelected ? 1.0f : 0.5f);
-		TextRender()->Text(Width / 2.0f - (ObjWidth - 40.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f), Height / 2.0f - 280.0f + (60.f - BigFontSize) / 2.f, BigFontSize, Localize("Follow"), -1.0f);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, FreeViewSelected ? 1.0f : 0.5f);
+		TextRender()->Text(Width / 2.0f - (ObjWidth - 40.0f), Height / 2.0f - 280.f + (60.f - BigFontSize) / 2.f, BigFontSize, Localize("Free-View"), -1.0f);
+
+		if(SelectorMouse.x >= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f / 3.0f) && SelectorMouse.x <= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f / 3.0f) + ((ObjWidth * 2.0f) / 3.0f) - 40.0f &&
+			SelectorMouse.y >= -280.0f && SelectorMouse.y <= -220.0f)
+		{
+			Selection = MULTI_VIEW;
+			MultiViewSelected = true;
+			if(MousePressed)
+			{
+				GameClient()->m_MultiView.SetActivated(true);
+			}
+		}
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, MultiViewSelected ? 1.0f : 0.5f);
+		TextRender()->Text(Width / 2.0f - (ObjWidth - 40.0f) + (ObjWidth * 2.0f / 3.0f), Height / 2.0f - 280.f + (60.f - BigFontSize) / 2.f, BigFontSize, Localize("Multi-View"), -1.0f);
+
+		if(Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_LocalClientId >= 0)
+		{
+			bool FollowSelected = false;
+			if(SelectorMouse.x >= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f) && SelectorMouse.x <= -(ObjWidth - 20.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f) + ((ObjWidth * 2.0f) / 3.0f) - 40.0f &&
+				SelectorMouse.y >= -280.0f && SelectorMouse.y <= -220.0f)
+			{
+				Selection = SPEC_FOLLOW;
+				FollowSelected = true;
+				if(MousePressed)
+				{
+					GameClient()->m_MultiView.SetActivated(false);
+					Spectate(Selection);
+				}
+			}
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, FollowSelected ? 1.0f : 0.5f);
+			TextRender()->Text(Width / 2.0f - (ObjWidth - 40.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f), Height / 2.0f - 280.0f + (60.f - BigFontSize) / 2.f, BigFontSize, Localize("Follow"), -1.0f);
+		}
 	}
 
 	float x = -(ObjWidth - 35.0f), y = StartY;
@@ -432,7 +463,7 @@ void CSpectator::OnRender()
 
 	for(int i = 0, Count = 0; i < MAX_CLIENTS; ++i)
 	{
-		if(!GameClient()->m_Snap.m_apInfoByDDTeamName[i] || GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_Team == TEAM_SPECTATORS)
+		if(!ppPlayers[i] || ppPlayers[i]->m_Team == TEAM_SPECTATORS)
 			continue;
 
 		++Count;
@@ -443,18 +474,18 @@ void CSpectator::OnRender()
 			y = StartY;
 		}
 
-		const CNetObj_PlayerInfo *pInfo = GameClient()->m_Snap.m_apInfoByDDTeamName[i];
-		int DDTeam = GameClient()->m_Teams.Team(pInfo->m_ClientId);
+		const CNetObj_PlayerInfo *pInfo = ppPlayers[i];
+		int DDTeam = Team(pInfo->m_ClientId);
 		int NextDDTeam = 0;
 
 		for(int j = i + 1; j < MAX_CLIENTS; j++)
 		{
-			const CNetObj_PlayerInfo *pInfo2 = GameClient()->m_Snap.m_apInfoByDDTeamName[j];
+			const CNetObj_PlayerInfo *pInfo2 = ppPlayers[j];
 
 			if(!pInfo2 || pInfo2->m_Team == TEAM_SPECTATORS)
 				continue;
 
-			NextDDTeam = GameClient()->m_Teams.Team(pInfo2->m_ClientId);
+			NextDDTeam = Team(pInfo2->m_ClientId);
 			break;
 		}
 
@@ -462,12 +493,12 @@ void CSpectator::OnRender()
 		{
 			for(int j = i - 1; j >= 0; j--)
 			{
-				const CNetObj_PlayerInfo *pInfo2 = GameClient()->m_Snap.m_apInfoByDDTeamName[j];
+				const CNetObj_PlayerInfo *pInfo2 = ppPlayers[j];
 
 				if(!pInfo2 || pInfo2->m_Team == TEAM_SPECTATORS)
 					continue;
 
-				OldDDTeam = GameClient()->m_Teams.Team(pInfo2->m_ClientId);
+				OldDDTeam = Team(pInfo2->m_ClientId);
 				break;
 			}
 		}
@@ -485,24 +516,24 @@ void CSpectator::OnRender()
 
 		OldDDTeam = DDTeam;
 
-		if((Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_DemoSpecId == GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId) || (Client()->State() != IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId))
+		if(CurrentId == pInfo->m_ClientId)
 		{
 			Graphics()->DrawRect(Width / 2.0f + x - 10.0f + BoxOffset, Height / 2.0f + y + BoxMove, 270.0f - BoxOffset, LineHeight, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, RoundRadius);
 		}
 
 		bool PlayerSelected = false;
-		if(m_SelectorMouse.x >= x - 10.0f && m_SelectorMouse.x < x + 260.0f &&
-			m_SelectorMouse.y >= y - (LineHeight / 6.0f) && m_SelectorMouse.y < y + (LineHeight * 5.0f / 6.0f))
+		if(SelectorMouse.x >= x - 10.0f && SelectorMouse.x < x + 260.0f &&
+			SelectorMouse.y >= y - (LineHeight / 6.0f) && SelectorMouse.y < y + (LineHeight * 5.0f / 6.0f))
 		{
-			m_SelectedSpectatorId = GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId;
+			Selection = ppPlayers[i]->m_ClientId;
 			PlayerSelected = true;
 			if(MousePressed)
 			{
-				if(GameClient()->m_MultiView.IsActivated())
+				if(!Replay && GameClient()->m_MultiView.IsActivated())
 				{
 					if(GameClient()->m_MultiView.Team() == DDTeam)
 					{
-						GameClient()->m_MultiView.ToggleView(m_SelectedSpectatorId);
+						GameClient()->m_MultiView.ToggleView(Selection);
 						const int SpectatorId = GameClient()->m_Snap.m_SpecInfo.m_SpectatorId;
 
 						if(SpectatorId < 0 || !GameClient()->m_MultiView.IsViewed(SpectatorId))
@@ -519,19 +550,19 @@ void CSpectator::OnRender()
 					else
 					{
 						GameClient()->m_MultiView.Reset();
-						Spectate(m_SelectedSpectatorId);
+						Spectate(Selection);
 						m_MultiViewActivateDelay = Client()->LocalTime() + 0.3f;
 					}
 				}
 				else
 				{
-					Spectate(m_SelectedSpectatorId);
+					Spectate(Selection);
 				}
 			}
 		}
 		float TeeAlpha;
-		if(Client()->State() == IClient::STATE_DEMOPLAYBACK &&
-			!GameClient()->m_Snap.m_aCharacters[GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId].m_Active)
+		if(!Replay && Client()->State() == IClient::STATE_DEMOPLAYBACK &&
+			!GameClient()->m_Snap.m_aCharacters[ppPlayers[i]->m_ClientId].m_Active)
 		{
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.25f);
 			TeeAlpha = 0.5f;
@@ -549,14 +580,14 @@ void CSpectator::OnRender()
 		if(g_Config.m_ClShowIds)
 		{
 			char aClientId[16];
-			GameClient()->FormatClientId(GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId, aClientId, EClientIdFormat::INDENT_AUTO);
+			GameClient()->FormatClientId(ppPlayers[i]->m_ClientId, aClientId, EClientIdFormat::INDENT_AUTO);
 			TextRender()->TextEx(&NameCursor, aClientId);
 		}
-		TextRender()->TextEx(&NameCursor, GameClient()->m_aClients[GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId].m_aName);
+		TextRender()->TextEx(&NameCursor, Replay ? pReplayPlayers[pInfo->m_ClientId].m_pName : GameClient()->m_aClients[ppPlayers[i]->m_ClientId].m_aName);
 
-		if(GameClient()->m_MultiView.IsActivated())
+		if(!Replay && GameClient()->m_MultiView.IsActivated())
 		{
-			if(GameClient()->m_MultiView.IsViewed(GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId))
+			if(GameClient()->m_MultiView.IsViewed(ppPlayers[i]->m_ClientId))
 			{
 				TextRender()->TextColor(0.1f, 1.0f, 0.1f, PlayerSelected ? 1.0f : 0.5f);
 				TextRender()->Text(Width / 2.0f + x + 50.0f + 180.0f, Height / 2.0f + y + BoxMove + (LineHeight - FontSize) / 2.f, FontSize - 3, "⬤", 220.0f);
@@ -569,10 +600,10 @@ void CSpectator::OnRender()
 		}
 
 		// flag
-		if(GameClient()->m_Snap.m_pGameInfoObj && (GameClient()->m_Snap.m_pGameInfoObj->m_GameFlags & GAMEFLAG_FLAGS) &&
-			GameClient()->m_Snap.m_pGameDataObj && (GameClient()->m_Snap.m_pGameDataObj->m_FlagCarrierRed == GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId || GameClient()->m_Snap.m_pGameDataObj->m_FlagCarrierBlue == GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId))
+		if(!Replay && GameClient()->m_Snap.m_pGameInfoObj && (GameClient()->m_Snap.m_pGameInfoObj->m_GameFlags & GAMEFLAG_FLAGS) &&
+			GameClient()->m_Snap.m_pGameDataObj && (GameClient()->m_Snap.m_pGameDataObj->m_FlagCarrierRed == ppPlayers[i]->m_ClientId || GameClient()->m_Snap.m_pGameDataObj->m_FlagCarrierBlue == ppPlayers[i]->m_ClientId))
 		{
-			if(GameClient()->m_Snap.m_pGameDataObj->m_FlagCarrierBlue == GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId)
+			if(GameClient()->m_Snap.m_pGameDataObj->m_FlagCarrierBlue == ppPlayers[i]->m_ClientId)
 				Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteFlagBlue);
 			else
 				Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteFlagRed);
@@ -586,12 +617,12 @@ void CSpectator::OnRender()
 			Graphics()->QuadsEnd();
 		}
 
-		CTeeRenderInfo TeeInfo = GameClient()->m_aClients[GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId].m_RenderInfo;
+		CTeeRenderInfo TeeInfo = Replay ? pReplayPlayers[pInfo->m_ClientId].m_Tee : GameClient()->m_aClients[ppPlayers[i]->m_ClientId].m_RenderInfo;
 		TeeInfo.m_Size *= TeeSizeMod;
 
 		RenderTools()->RenderIdleTeeAtCenter(&TeeInfo, vec2(Width / 2.0f + x + 20.0f, Height / 2.0f + y + BoxMove + LineHeight / 2.0f), EMOTE_NORMAL, vec2(1.0f, 0.0f), TeeAlpha);
 
-		if(GameClient()->m_aClients[GameClient()->m_Snap.m_apInfoByDDTeamName[i]->m_ClientId].m_Friend)
+		if(!Replay && GameClient()->m_aClients[ppPlayers[i]->m_ClientId].m_Friend)
 		{
 			TextRender()->TextColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClMessageFriendColor)));
 			TextRender()->Text(Width / 2.0f + x - TeeInfo.m_Size / 2.0f, Height / 2.0f + y + BoxMove + (LineHeight - FontSize) / 2.f, FontSize, "♥", 220.0f);
@@ -602,7 +633,7 @@ void CSpectator::OnRender()
 	}
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-	RenderTools()->RenderCursor(ScreenCenter + m_SelectorMouse, 48.0f);
+	RenderTools()->RenderCursor(ScreenCenter + SelectorMouse, 48.0f);
 }
 
 void CSpectator::OnReset()
