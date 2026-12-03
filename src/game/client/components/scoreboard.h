@@ -7,11 +7,36 @@
 #include <engine/graphics.h>
 
 #include <game/client/component.h>
+#include <game/client/render.h>
 #include <game/client/ui.h>
 #include <game/client/ui_rect.h>
 
+#include <array>
+
+struct CNetObj_PlayerInfo;
+
 class CScoreboard : public CComponent
 {
+public:
+	struct CReplayPlayer
+	{
+		const CNetObj_PlayerInfo *m_pInfo = nullptr;
+		const char *m_pName = nullptr;
+		const char *m_pClan = nullptr;
+		int m_Country = -1;
+		CTeeRenderInfo m_Tee;
+	};
+	void RenderReplay(const char *pMapName, const std::array<CReplayPlayer, MAX_CLIENTS> &aPlayers, int FocusId, bool TimeScore);
+
+private:
+	struct CReplayRows
+	{
+		const std::array<CReplayPlayer, MAX_CLIENTS> &m_aPlayers;
+		std::array<const CNetObj_PlayerInfo *, MAX_CLIENTS> m_apInfos{};
+		int m_FocusId;
+		bool m_TimeScore;
+	};
+
 	struct CScoreboardRenderState
 	{
 		float m_TeamStartX;
@@ -24,11 +49,12 @@ class CScoreboard : public CComponent
 
 	void RenderTitleScore(CUIRect ScoreLabel, int Team, float TitleFontSize);
 	void RenderTitle(CUIRect TitleLabel, int Team, const char *pTitle, float TitleFontSize);
-	void RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle);
+	void RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle, bool Replay = false);
 	void RenderGoals(CUIRect Goals);
-	void RenderSpectators(CUIRect Spectators);
+	void RenderSpectators(CUIRect Spectators, const CReplayRows *pReplay = nullptr);
 	void RenderMouseHint(CUIRect MouseHint);
-	void RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart, int CountEnd, CScoreboardRenderState &State, int NumPlayersForSize = -1);
+	void RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart, int CountEnd, CScoreboardRenderState &State, int NumPlayersForSize = -1, const CReplayRows *pReplay = nullptr);
+	void RenderPlayerColumns(CUIRect Scoreboard, int NumPlayers, CScoreboardRenderState &State, const CReplayRows *pReplay = nullptr);
 	void RenderRecordingNotification(float x);
 
 	static void ConKeyScoreboard(IConsole::IResult *pResult, void *pUserData);

@@ -1038,6 +1038,7 @@ void CViewer::Close()
 	m_ControlsVisible = true;
 	m_ReplaySpectatorId = -1;
 	m_ReplaySelectorKey = KEY_UNKNOWN;
+	m_ReplayScoreboardKey = KEY_UNKNOWN;
 	m_WaitingInMenu = false;
 	m_FallBackToDDNet = false;
 	m_SaveArchiveSource = false;
@@ -1056,7 +1057,10 @@ void CViewer::OnUpdate()
 {
 	m_OfficialCatalog.Update(*Engine());
 	if(GameClient()->m_GameConsole.IsActive())
+	{
 		m_ReplaySelectorKey = KEY_UNKNOWN;
+		m_ReplayScoreboardKey = KEY_UNKNOWN;
+	}
 	UpdateLogin();
 	if(!m_ArchiveOpen && !m_pPlayer && !m_pPendingPlayer)
 		return;
@@ -1136,31 +1140,49 @@ void CViewer::OnUpdate()
 	}
 }
 
-bool CViewer::HandleReplaySpectating(const IInput::CEvent &Event)
+bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 {
+	if((Event.m_Flags & IInput::FLAG_RELEASE) && Event.m_Key == m_ReplayScoreboardKey)
+	{
+		m_ReplayScoreboardKey = KEY_UNKNOWN;
+		return true;
+	}
+
 	if(ReplaySelectorOpen())
 	{
-		if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
+		if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
+		{
 			m_ReplaySelectorKey = KEY_UNKNOWN;
+			return true;
+		}
 		else if(Event.m_Flags & IInput::FLAG_RELEASE && Event.m_Key == m_ReplaySelectorKey)
 		{
 			if(m_ReplaySelectorHover >= 0)
 				m_ReplaySpectatorId = m_ReplaySelectorHover;
 			m_ReplaySelectorKey = KEY_UNKNOWN;
+			return true;
 		}
-		return true;
 	}
 
 	if(!(Event.m_Flags & IInput::FLAG_PRESS) || Event.m_Flags & IInput::FLAG_REPEAT || Event.m_Key == KEY_UNKNOWN ||
 		!PlaybackVisible() || m_ArchivePickerOpen || Ui()->IsPopupOpen() ||
 		GameClient()->m_GameConsole.IsActive() || GameClient()->m_Menus.ViewerCutPopupOpen())
-		return false;
+		return ReplaySelectorOpen();
 
 	const int Modifiers = CBinds::GetModifierMask(Input()) & ~CBinds::GetModifierMaskOfKey(Event.m_Key);
 	const auto &Binds = GameClient()->m_Binds;
 	const char *pBind = Binds.Get(Event.m_Key, Modifiers);
 	if(!*pBind && Modifiers)
 		pBind = Binds.Get(Event.m_Key, KeyModifier::NONE);
+	if(!ControlsVisible() && str_comp(pBind, "+scoreboard") == 0)
+	{
+		m_ReplaySelectorKey = KEY_UNKNOWN;
+		m_ReplayScoreboardKey = Event.m_Key;
+		return true;
+	}
+	if(ReplaySelectorOpen() || (m_ReplayScoreboardKey != KEY_UNKNOWN && Event.m_Key != KEY_ESCAPE))
+		return true;
+
 	if(str_comp(pBind, "+spectate") == 0 || str_comp(pBind, "toggle_scoreboard_cursor; +spectate") == 0)
 	{
 		if(ControlsVisible())
@@ -1212,7 +1234,7 @@ bool CViewer::OnInput(const IInput::CEvent &Event)
 		return true;
 	}
 #endif
-	if(HandleReplaySpectating(Event))
+	if(HandleReplayPlayerKeys(Event))
 		return true;
 	if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
 	{
@@ -1225,6 +1247,7 @@ bool CViewer::OnInput(const IInput::CEvent &Event)
 		else if(PlaybackVisible())
 		{
 			m_ControlsVisible = !m_ControlsVisible;
+			m_ReplayScoreboardKey = KEY_UNKNOWN;
 			Ui()->SetHotItem(nullptr);
 			Ui()->SetActiveItem(nullptr);
 		}
@@ -1269,6 +1292,8 @@ void CViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 	std::swap(m_Previous, m_Current);
 	m_Current.m_aCharacters = {};
 	m_Current.m_aAppearance = {};
+	m_Current.m_aPlayerInfos = {};
+	m_Current.m_TimeScore = true;
 	m_Current.m_aCameraInfo = {};
 	m_Current.m_aAimTargets = {};
 	m_Current.m_vProjectiles.clear();
@@ -1305,9 +1330,13 @@ void CViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 				break;
 			}
 			case NETOBJTYPE_PLAYERINFO:
-				if(static_cast<const CNetObj_PlayerInfo *>(pObject)->m_Local)
+			{
+				auto &Info = m_Current.m_aPlayerInfos[Id].emplace(*static_cast<const CNetObj_PlayerInfo *>(pObject));
+				Info.m_ClientId = Id;
+				if(Info.m_Local)
 					m_Current.m_LocalId = Id;
 				break;
+			}
 			case NETOBJTYPE_CLIENTINFO:
 			{
 				const auto &Info = *static_cast<const CNetObj_ClientInfo *>(pObject);
@@ -1316,6 +1345,7 @@ void CViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 				IntsToStr(Info.m_aSkin, std::size(Info.m_aSkin), Appearance.m_aSkin, sizeof(Appearance.m_aSkin));
 				if(!CSkin::IsValidName(Appearance.m_aSkin))
 					str_copy(Appearance.m_aSkin, "default");
+				Appearance.m_Country = Info.m_Country;
 				Appearance.m_CustomColors = Info.m_UseCustomColor != 0;
 				Appearance.m_BodyColor = Info.m_ColorBody;
 				Appearance.m_FeetColor = Info.m_ColorFeet;
@@ -1345,6 +1375,9 @@ void CViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 		{
 		case NETOBJTYPE_GAMEINFO:
 			m_Current.m_RoundStartTick = static_cast<const CNetObj_GameInfo *>(pObject)->m_RoundStartTick;
+			break;
+		case NETOBJTYPE_GAMEINFOEX:
+			m_Current.m_TimeScore = (static_cast<const CNetObj_GameInfoEx *>(pObject)->m_Flags & GAMEINFOFLAG_TIMESCORE) != 0;
 			break;
 		case NETOBJTYPE_PROJECTILE:
 		case NETOBJTYPE_DDRACEPROJECTILE:
@@ -1824,6 +1857,26 @@ void CViewer::RenderReplaySelector()
 		m_ReplaySpectatorId = m_ReplaySelectorHover;
 }
 
+void CViewer::RenderReplayScoreboard()
+{
+	std::array<CScoreboard::CReplayPlayer, MAX_CLIENTS> aPlayers{};
+	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+	{
+		if(!m_Current.m_aPlayerInfos[Id])
+			continue;
+		const auto &Appearance = m_Current.m_aAppearance[Id];
+		auto &Player = aPlayers[Id];
+		Player.m_pInfo = &*m_Current.m_aPlayerInfos[Id];
+		Player.m_pName = Appearance.m_aName;
+		Player.m_pClan = Appearance.m_aClan;
+		Player.m_Country = Appearance.m_Country;
+		Player.m_Tee.Apply(GameClient()->m_Skins.Find(Appearance.m_aSkin));
+		Player.m_Tee.ApplyColors(Appearance.m_CustomColors, Appearance.m_BodyColor, Appearance.m_FeetColor);
+		Player.m_Tee.m_Size = 64.0f;
+	}
+	GameClient()->m_Scoreboard.RenderReplay(m_pPlayer->GetMapInfo()->m_aName, aPlayers, ReplayFocus(), m_Current.m_TimeScore);
+}
+
 void CViewer::RenderPlaybackUi()
 {
 	Ui()->MapScreen();
@@ -1833,6 +1886,8 @@ void CViewer::RenderPlaybackUi()
 	CUIRect Screen = *Ui()->Screen();
 	auto &Menus = GameClient()->m_Menus;
 	bool Return = false;
+	if(PlaybackVisible() && m_ReplayScoreboardKey != KEY_UNKNOWN && !m_ArchivePickerOpen)
+		RenderReplayScoreboard();
 	if(PlaybackVisible() || ShowWaitingControls())
 	{
 #if defined(CONF_VIDEORECORDER)

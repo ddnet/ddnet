@@ -45,6 +45,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		char m_aClan[MAX_CLAN_LENGTH] = "";
 		char m_aSkin[MAX_SKIN_LENGTH] = "default";
 		bool m_CustomColors = false;
+		int m_Country = -1;
 		int m_BodyColor = 0;
 		int m_FeetColor = 0;
 		bool m_Frozen = false;
@@ -55,6 +56,8 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	{
 		std::array<std::optional<CNetObj_Character>, MAX_CLIENTS> m_aCharacters;
 		std::array<CAppearance, MAX_CLIENTS> m_aAppearance;
+		std::array<std::optional<CNetObj_PlayerInfo>, MAX_CLIENTS> m_aPlayerInfos;
+		bool m_TimeScore = true;
 		std::array<std::optional<CNetObj_DDNetSpectatorInfo>, MAX_CLIENTS> m_aCameraInfo;
 		std::array<vec2, MAX_CLIENTS> m_aAimTargets{};
 		std::vector<std::pair<int, CProjectileData>> m_vProjectiles;
@@ -233,10 +236,12 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	int ReplayFocus() const;
 	int m_ReplaySpectatorId = -1;
 	int m_ReplaySelectorKey = KEY_UNKNOWN;
+	int m_ReplayScoreboardKey = KEY_UNKNOWN;
 	int m_ReplaySelectorHover = -1;
 	vec2 m_ReplaySelectorMouse = vec2(0, 0);
-	bool HandleReplaySpectating(const IInput::CEvent &Event);
+	bool HandleReplayPlayerKeys(const IInput::CEvent &Event);
 	void RenderReplaySelector();
+	void RenderReplayScoreboard();
 	void FindStartPosition();
 	void ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick);
 	void RenderDemoScene();
