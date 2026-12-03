@@ -41,25 +41,17 @@ void IHttpRequest::WriteToMemory()
 
 void IHttpRequest::WriteToFile(IStorage *pStorage, const char *pDest, int StorageType)
 {
-	char aAbsolute[IO_MAX_PATH_LENGTH];
+	m_WriteToMemory = false;
+	m_WriteToFile = true;
+	str_copy(m_aDest, pDest);
 	if(StorageType == -2)
 	{
-		pStorage->GetBinaryPath(pDest, aAbsolute, sizeof(aAbsolute));
+		pStorage->GetBinaryPath(m_aDest, m_aDestAbsolute, sizeof(m_aDestAbsolute));
 	}
 	else
 	{
-		pStorage->GetCompletePath(StorageType, pDest, aAbsolute, sizeof(aAbsolute));
+		pStorage->GetCompletePath(StorageType, m_aDest, m_aDestAbsolute, sizeof(m_aDestAbsolute));
 	}
-	WriteToFileAbsolute(aAbsolute);
-	str_copy(m_aDest, pDest);
-}
-
-void IHttpRequest::WriteToFileAbsolute(const char *pAbsoluteDest)
-{
-	m_WriteToMemory = false;
-	m_WriteToFile = true;
-	str_copy(m_aDest, pAbsoluteDest);
-	str_copy(m_aDestAbsolute, pAbsoluteDest);
 	IStorage::FormatTmpPath(m_aDestAbsoluteTmp, sizeof(m_aDestAbsoluteTmp), m_aDestAbsolute);
 }
 

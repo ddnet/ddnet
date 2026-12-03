@@ -12,7 +12,8 @@
 #include <game/localization.h>
 
 #if defined(CONF_FAMILY_WINDOWS)
-#include <windows.h> // Windows types required by wincrypt.h.
+#include <windows.h>
+// wincrypt.h requires Windows types from windows.h.
 #include <wincrypt.h>
 #endif
 

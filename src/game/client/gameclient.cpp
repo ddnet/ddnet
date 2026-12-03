@@ -415,48 +415,6 @@ void CGameClient::OnInit()
 			LoadHudSkin(g_Config.m_ClAssetHud);
 		else if(i == IMAGE_EXTRAS)
 			LoadExtrasSkin(g_Config.m_ClAssetExtras);
-		else if(i == IMAGE_BANNER)
-		{
-			auto &Banner = g_pData->m_aImages[i];
-			CImageInfo Image;
-			if(Graphics()->LoadPng(Image, Banner.m_pFilename, IStorage::TYPE_ALL))
-			{
-				// Filter the full-resolution logo with alpha coverage before the GPU
-				// builds mipmaps. Transparent pixels must not tint the rounded edges.
-				if(Image.m_Format == CImageInfo::FORMAT_RGBA && Image.m_Width == 1024 && Image.m_Height == 1024)
-				{
-					constexpr size_t Factor = 4;
-					CImageInfo Filtered;
-					Filtered.m_Width = Image.m_Width / Factor;
-					Filtered.m_Height = Image.m_Height / Factor;
-					Filtered.m_Format = CImageInfo::FORMAT_RGBA;
-					Filtered.m_pData = static_cast<uint8_t *>(malloc(Filtered.DataSize()));
-					if(Filtered.m_pData)
-					{
-						for(size_t Y = 0; Y < Filtered.m_Height; ++Y)
-							for(size_t X = 0; X < Filtered.m_Width; ++X)
-							{
-								unsigned aPremultiplied[3] = {};
-								unsigned Alpha = 0;
-								for(size_t Dy = 0; Dy < Factor; ++Dy)
-									for(size_t Dx = 0; Dx < Factor; ++Dx)
-									{
-										const uint8_t *pSample = Image.m_pData + ((Y * Factor + Dy) * Image.m_Width + X * Factor + Dx) * 4;
-										for(size_t Channel = 0; Channel < 3; ++Channel)
-											aPremultiplied[Channel] += pSample[Channel] * pSample[3];
-										Alpha += pSample[3];
-									}
-								uint8_t *pPixel = Filtered.m_pData + (Y * Filtered.m_Width + X) * 4;
-								for(size_t Channel = 0; Channel < 3; ++Channel)
-									pPixel[Channel] = Alpha ? (aPremultiplied[Channel] + Alpha / 2) / Alpha : 0;
-								pPixel[3] = (Alpha + Factor * Factor / 2) / (Factor * Factor);
-							}
-						Image = std::move(Filtered);
-					}
-				}
-				Banner.m_Id = Graphics()->LoadTextureRawMove(Image, 0, Banner.m_pFilename);
-			}
-		}
 		else if(g_pData->m_aImages[i].m_pFilename[0] == '\0') // handle special null image without filename
 			g_pData->m_aImages[i].m_Id = IGraphics::CTextureHandle();
 		else

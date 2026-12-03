@@ -189,7 +189,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void RestoreAfterVideo();
 #endif
 
-	const char *PlayLocal(const char *pPath, int StorageType, bool UseVideo = false, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
+	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
 	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick);
 	void ClearPendingReplay();
 	void CompleteArchivePlayback();
@@ -262,8 +262,7 @@ public:
 	bool PlaybackVisible() const { return m_pPlayer != nullptr; }
 	bool Opening() const { return (m_ArchiveOpen || m_pPendingPlayer) && !Active(); }
 	bool ShowOpeningIndicator() const;
-	bool ShowViewerButton();
-	bool HasArchive() const { return m_ArchiveOpen; }
+	bool ShowViewerButton() const;
 	bool ControlsVisible() const { return m_ControlsVisible; }
 	bool ReplaySelectorOpen() const { return m_ReplaySelectorKey != KEY_UNKNOWN; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
@@ -282,7 +281,6 @@ public:
 	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }
 	int &SliceEnd() { return m_SliceEnd; }
-	bool CanExport() const { return m_pPlayer != nullptr; }
 	bool ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser);
 #if defined(CONF_VIDEORECORDER)
 	bool RenderingVideo() const { return m_VideoReturn.has_value(); }

@@ -71,7 +71,6 @@ public:
 	void WriteToFileAndMemory(IStorage *pStorage, const char *pDest, int StorageType);
 	// Download to the filesystem only.
 	void WriteToFile(IStorage *pStorage, const char *pDest, int StorageType);
-	void WriteToFileAbsolute(const char *pAbsoluteDest);
 	// Don't place the file in the specified location until
 	// `OnValidation(true)` has been called.
 	void ValidateBeforeOverwrite(bool ValidateBeforeOverwrite) { m_ValidateBeforeOverwrite = ValidateBeforeOverwrite; }

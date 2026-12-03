@@ -135,11 +135,6 @@ void COfficialReplayCatalog::Update()
 	m_NextRefresh = Now + 10min;
 }
 
-bool COfficialReplayCatalog::HasMap(const char *pMap) const
-{
-	return m_Runs.contains(pMap);
-}
-
 int COfficialReplayCatalog::RankIn(const CRun &Run, const json_value &MapRanks)
 {
 	const auto &Board = MapRanks[Run.m_Team ? "team_ranks" : "ranks"];

@@ -38,7 +38,6 @@
 #include "components/controls.h"
 #include "components/countryflags.h"
 #include "components/damageind.h"
-#include "components/viewer/viewer.h"
 #include "components/debughud.h"
 #include "components/effects.h"
 #include "components/emoticon.h"
@@ -69,6 +68,7 @@
 #include "components/spectator.h"
 #include "components/statboard.h"
 #include "components/touch_controls.h"
+#include "components/viewer/viewer.h"
 #include "components/voting.h"
 
 #include <memory>

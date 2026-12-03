@@ -827,15 +827,15 @@ void CPlayers::RenderPlayer(
 						AlphaMuzzle = mix(2.0f, 0.0f, std::clamp(t, 0.0f, 1.0f));
 					}
 
-				const int NumMuzzles = g_pData->m_Weapons.m_aId[CurrentWeapon].m_NumSpriteMuzzles;
-				int IteX = pRecording ? (unsigned)Player.m_AttackTick % NumMuzzles : rand() % NumMuzzles;
-				if(!pRecording)
+					const int NumMuzzles = g_pData->m_Weapons.m_aId[CurrentWeapon].m_NumSpriteMuzzles;
+					int IteX = pRecording ? (unsigned)Player.m_AttackTick % NumMuzzles : rand() % NumMuzzles;
+					if(!pRecording)
 					{
-					static int s_LastIteX = IteX;
-					if(Paused)
-						IteX = s_LastIteX;
-					else
-						s_LastIteX = IteX;
+						static int s_LastIteX = IteX;
+						if(Paused)
+							IteX = s_LastIteX;
+						else
+							s_LastIteX = IteX;
 					}
 					if(AlphaMuzzle > 0.0f && g_pData->m_Weapons.m_aId[CurrentWeapon].m_aSpriteMuzzles[IteX])
 					{

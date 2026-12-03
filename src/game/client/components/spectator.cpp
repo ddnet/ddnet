@@ -267,7 +267,8 @@ void CSpectator::OnRender()
 
 	m_WasActive = true;
 	const int CurrentId = Client()->State() == IClient::STATE_DEMOPLAYBACK ?
-			      GameClient()->m_DemoSpecId : GameClient()->m_Snap.m_SpecInfo.m_SpectatorId;
+				      GameClient()->m_DemoSpecId :
+				      GameClient()->m_Snap.m_SpecInfo.m_SpectatorId;
 	RenderSelector(GameClient()->m_Snap.m_apInfoByDDTeamName, CurrentId, m_SelectorMouse, m_SelectedSpectatorId);
 }
 
@@ -394,18 +395,17 @@ void CSpectator::RenderSelector(const CNetObj_PlayerInfo *const *ppPlayers, int 
 	if(!Replay)
 	{
 		// draw selections
-		if((Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_DemoSpecId == SPEC_FREEVIEW) ||
-			(Client()->State() != IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW))
+		if(CurrentId == SPEC_FREEVIEW)
 		{
 			Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
 		}
 
-		if(!Replay && GameClient()->m_MultiView.IsActivated())
+		if(GameClient()->m_MultiView.IsActivated())
 		{
 			Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f) + (ObjWidth * 2.0f / 3.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
 		}
 
-		if(Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_LocalClientId >= 0 && GameClient()->m_DemoSpecId == SPEC_FOLLOW)
+		if(Client()->State() == IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_LocalClientId >= 0 && CurrentId == SPEC_FOLLOW)
 		{
 			Graphics()->DrawRect(Width / 2.0f - (ObjWidth - 20.0f) + (ObjWidth * 2.0f * 2.0f / 3.0f), Height / 2.0f - 280.0f, ((ObjWidth * 2.0f) / 3.0f) - 40.0f, 60.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 20.0f);
 		}

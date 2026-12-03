@@ -5,11 +5,11 @@
 
 #include <base/color.h>
 
-#include <optional>
-
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+
+#include <optional>
 
 class CProjectileData;
 class CLaserData;

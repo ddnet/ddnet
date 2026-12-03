@@ -6,9 +6,10 @@
 
 #include <engine/console.h>
 
+#include <generated/protocol.h>
+
 #include <game/client/component.h>
 #include <game/client/render.h>
-#include <generated/protocol.h>
 #include <game/client/ui.h>
 
 class CSpectator : public CComponent

@@ -616,11 +616,6 @@ void CCharacterCore::Move()
 
 void CCharacterCore::EvolveSnapshot(CNetObj_Character &Character, int Tick, CCollision *pCollision)
 {
-	// The server can send an older character core if its later position can be reconstructed.
-	const int64_t TicksToEvolve = static_cast<int64_t>(Tick) - Character.m_Tick;
-	if(Character.m_Tick <= 0 || TicksToEvolve <= 0 || TicksToEvolve > 3 * SERVER_TICK_SPEED)
-		return;
-
 	CWorldCore World;
 	CCharacterCore Core{};
 	CTeamsCore Teams{};

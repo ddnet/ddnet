@@ -484,6 +484,7 @@ protected:
 	void HandleDemoSeeking(IDemoPlayer &Player, float PositionToSeek, float TimeToSeek);
 	void StepDemoTick(IDemoPlayer &Player, IDemoPlayer::ETickOffset TickOffset);
 	void RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer, int SliceBegin, int SliceEnd);
+
 public:
 	bool CloseViewerCutPopup();
 	bool ViewerCutPopupOpen() const

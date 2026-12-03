@@ -756,7 +756,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 #else
 		const bool VideoRenderingBlocksCut = false;
 #endif
-		const bool ExportAllowed = !InGameViewer || Viewer.CanExport();
+		const bool ExportAllowed = pPlayer != nullptr;
 		const bool SliceEnabled = ExportAllowed && !VideoRenderingBlocksCut;
 		ButtonBar.VSplitLeft(Margins, nullptr, &ButtonBar);
 		ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
@@ -772,8 +772,8 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			Ui()->SetActiveItem(&m_DemoSliceInput);
 			m_DemoPlayerState = DEMOPLAYER_SLICE_SAVE;
 		}
-		Ui()->DoToolTip(&s_SliceSaveButton, &Button, ExportAllowed ?
-			Localize("Export cut as a separate demo") : Localize("Loading replay…"));
+		if(ExportAllowed)
+			Ui()->DoToolTip(&s_SliceSaveButton, &Button, Localize("Export cut as a separate demo"));
 	}
 
 	// close button
@@ -866,7 +866,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			if(DrawLink(Board, aBoard, Viewer.CanSwitchBoard(), s_BoardButton))
 				Viewer.SwitchBoard();
 		}
-		const char *pSource = Viewer.HasArchive() ? (Viewer.UsingDDFile() ? "DDFile" : "DDNet") : Localize("Viewer", "DDFile");
+		const char *pSource = Viewer.UsingDDFile() ? "DDFile" : "DDNet";
 		CUIRect Source;
 		NameBar.VSplitLeft(TextRender()->TextWidth(FontSize, pSource), &Source, &NameBar);
 		static CButtonContainer s_SourceButton;
