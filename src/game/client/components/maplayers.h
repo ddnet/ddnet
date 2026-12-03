@@ -28,6 +28,7 @@ public:
 	void OnInit() override;
 	void OnRender() override;
 	void OnMapLoad() override;
+	void RenderAt(vec2 Center, float Zoom, std::optional<std::chrono::nanoseconds> RecordedTime = std::nullopt);
 
 	virtual CCamera *GetCurCamera();
 

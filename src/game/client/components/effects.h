@@ -7,9 +7,14 @@
 
 #include <game/client/component.h>
 
+class CParticles;
+class ColorRGBA;
+
 class CEffects : public CComponent
 {
 private:
+	CParticles *m_pReplayParticles;
+	CParticles &Particles();
 	bool m_Add5hz;
 	int64_t m_LastUpdate5hz = 0;
 
@@ -22,7 +27,7 @@ private:
 	int64_t m_SkidSoundTimer = 0;
 
 public:
-	CEffects();
+	explicit CEffects(CParticles *pReplayParticles = nullptr);
 	int Sizeof() const override { return sizeof(*this); }
 
 	void OnRender() override;
@@ -36,10 +41,12 @@ public:
 	void DamageIndicator(vec2 Pos, vec2 Dir, float Alpha);
 	void PlayerSpawn(vec2 Pos, float Alpha, float Volume);
 	void PlayerDeath(vec2 Pos, int ClientId, float Alpha);
+	void PlayerDeath(vec2 Pos, ColorRGBA BloodColor, float Alpha);
 	void PowerupShine(vec2 Pos, vec2 Size, float Alpha);
 	void FreezingFlakes(vec2 Pos, vec2 Size, float Alpha);
 	void SparkleTrail(vec2 Pos, float Alpha);
 	void Confetti(vec2 Pos, float Alpha);
+	void SetReplayClock(double PreviousTick, double Tick);
 
 	void Update();
 };

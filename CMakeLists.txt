@@ -2756,6 +2756,11 @@ if(CLIENT)
     components/statboard.h
     components/touch_controls.cpp
     components/touch_controls.h
+    components/viewer/ddfile_access.cpp
+    components/viewer/official_catalog.cpp
+    components/viewer/official_catalog.h
+    components/viewer/viewer.cpp
+    components/viewer/viewer.h
     components/voting.cpp
     components/voting.h
     gameclient.cpp
@@ -3031,6 +3036,9 @@ if(CLIENT)
       PROPERTY OUTPUT_NAME ${CLIENT_EXECUTABLE}
   )
   target_link_libraries(game-client ${LIBS_CLIENT})
+  if(TARGET_OS STREQUAL "windows")
+    target_link_libraries(game-client crypt32)
+  endif()
 
   if(TARGET_OS STREQUAL "ios")
     set(IOS_INFO_PLIST "${PROJECT_BINARY_DIR}/ios-Info.plist")

@@ -162,13 +162,15 @@ void CGameClient::OnConsoleInit()
 					      &m_Scoreboard,
 					      &m_Statboard,
 					      &m_Motd,
+					      &m_Viewer,
 					      &m_Menus,
 					      &m_KeyBinder,
 					      &m_GameConsole,
 					      &m_MenuBackground});
 
 	// build the input stack
-	m_vpInput.insert(m_vpInput.end(), {&m_KeyBinder, // this will take over all input when we want to bind a key
+	m_vpInput.insert(m_vpInput.end(), {&m_Viewer,
+						  &m_KeyBinder, // this will take over all input when we want to bind a key
 						  &m_Binds.m_SpecialBinds,
 						  &m_GameConsole,
 						  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
@@ -413,6 +415,48 @@ void CGameClient::OnInit()
 			LoadHudSkin(g_Config.m_ClAssetHud);
 		else if(i == IMAGE_EXTRAS)
 			LoadExtrasSkin(g_Config.m_ClAssetExtras);
+		else if(i == IMAGE_BANNER)
+		{
+			auto &Banner = g_pData->m_aImages[i];
+			CImageInfo Image;
+			if(Graphics()->LoadPng(Image, Banner.m_pFilename, IStorage::TYPE_ALL))
+			{
+				// Filter the full-resolution logo with alpha coverage before the GPU
+				// builds mipmaps. Transparent pixels must not tint the rounded edges.
+				if(Image.m_Format == CImageInfo::FORMAT_RGBA && Image.m_Width == 1024 && Image.m_Height == 1024)
+				{
+					constexpr size_t Factor = 4;
+					CImageInfo Filtered;
+					Filtered.m_Width = Image.m_Width / Factor;
+					Filtered.m_Height = Image.m_Height / Factor;
+					Filtered.m_Format = CImageInfo::FORMAT_RGBA;
+					Filtered.m_pData = static_cast<uint8_t *>(malloc(Filtered.DataSize()));
+					if(Filtered.m_pData)
+					{
+						for(size_t Y = 0; Y < Filtered.m_Height; ++Y)
+							for(size_t X = 0; X < Filtered.m_Width; ++X)
+							{
+								unsigned aPremultiplied[3] = {};
+								unsigned Alpha = 0;
+								for(size_t Dy = 0; Dy < Factor; ++Dy)
+									for(size_t Dx = 0; Dx < Factor; ++Dx)
+									{
+										const uint8_t *pSample = Image.m_pData + ((Y * Factor + Dy) * Image.m_Width + X * Factor + Dx) * 4;
+										for(size_t Channel = 0; Channel < 3; ++Channel)
+											aPremultiplied[Channel] += pSample[Channel] * pSample[3];
+										Alpha += pSample[3];
+									}
+								uint8_t *pPixel = Filtered.m_pData + (Y * Filtered.m_Width + X) * 4;
+								for(size_t Channel = 0; Channel < 3; ++Channel)
+									pPixel[Channel] = Alpha ? (aPremultiplied[Channel] + Alpha / 2) / Alpha : 0;
+								pPixel[3] = (Alpha + Factor * Factor / 2) / (Factor * Factor);
+							}
+						Image = std::move(Filtered);
+					}
+				}
+				Banner.m_Id = Graphics()->LoadTextureRawMove(Image, 0, Banner.m_pFilename);
+			}
+		}
 		else if(g_pData->m_aImages[i].m_pFilename[0] == '\0') // handle special null image without filename
 			g_pData->m_aImages[i].m_Id = IGraphics::CTextureHandle();
 		else
@@ -798,8 +842,19 @@ void CGameClient::OnRender()
 	UpdateSpectatorCursor();
 
 	// render all systems
-	for(auto &pComponent : m_vpAll)
-		pComponent->OnRender();
+	if(m_Viewer.PlaybackVisible())
+	{
+		m_Effects.OnRender();
+		m_Particles.OnRender();
+		m_Viewer.OnRender();
+	}
+	else
+	{
+		for(auto &pComponent : m_vpAll)
+			if(pComponent != &m_Viewer)
+				pComponent->OnRender();
+		m_Viewer.OnRender();
+	}
 	Ui()->OnRenderTooltip();
 
 	// clear all events/input for this frame
@@ -1691,25 +1746,6 @@ void CGameClient::InvalidateSnapshot()
 
 void CGameClient::OnNewSnapshot(bool DummySwapped)
 {
-	auto &&Evolve = [this](CNetObj_Character *pCharacter, int Tick) {
-		CWorldCore TempWorld;
-		CCharacterCore TempCore = CCharacterCore();
-		CTeamsCore TempTeams = CTeamsCore();
-		TempCore.Init(&TempWorld, Collision(), &TempTeams);
-		TempCore.Read(pCharacter);
-		TempCore.m_ActiveWeapon = pCharacter->m_Weapon;
-
-		while(pCharacter->m_Tick < Tick)
-		{
-			pCharacter->m_Tick++;
-			TempCore.Tick(false);
-			TempCore.Move();
-			TempCore.Quantize();
-		}
-
-		TempCore.Write(pCharacter);
-	};
-
 	InvalidateSnapshot();
 
 	m_NewTick = true;
@@ -1871,9 +1907,9 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 						}
 
 						if(EvolvePrev && m_Snap.m_aCharacters[Item.m_Id].m_Prev.m_Tick)
-							Evolve(&m_Snap.m_aCharacters[Item.m_Id].m_Prev, Client()->PrevGameTick(g_Config.m_ClDummy));
+							CCharacterCore::EvolveSnapshot(m_Snap.m_aCharacters[Item.m_Id].m_Prev, Client()->PrevGameTick(g_Config.m_ClDummy), Collision());
 						if(EvolveCur && m_Snap.m_aCharacters[Item.m_Id].m_Cur.m_Tick)
-							Evolve(&m_Snap.m_aCharacters[Item.m_Id].m_Cur, Client()->GameTick(g_Config.m_ClDummy));
+							CCharacterCore::EvolveSnapshot(m_Snap.m_aCharacters[Item.m_Id].m_Cur, Client()->GameTick(g_Config.m_ClDummy), Collision());
 
 						m_aClients[Item.m_Id].m_Snapped = *((const CNetObj_Character *)Item.m_pData);
 						m_aClients[Item.m_Id].m_Evolved = m_Snap.m_aCharacters[Item.m_Id].m_Cur;

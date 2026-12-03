@@ -5,21 +5,27 @@
 
 #include <base/color.h>
 
+#include <optional>
+
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
 
 class CProjectileData;
 class CLaserData;
+class CPickupData;
+class CEffects;
 class CScreenRect;
 
 class CItems : public CComponent
 {
 	void RenderProjectile(const CProjectileData *pCurrent, int ItemId, const CScreenRect &ScreenRect);
+	void DrawProjectile(int Weapon, vec2 Position, float Alpha);
 	void RenderPickup(const CNetObj_Pickup *pPrev, const CNetObj_Pickup *pCurrent, bool IsPredicted, int Flags);
+	void DrawPickup(int Type, int Subtype, vec2 Pos, int Flags, float Time, bool EmitParticles);
 	void RenderFlags();
 	void RenderFlag(const CNetObj_Flag *pPrev, const CNetObj_Flag *pCurrent, const CNetObj_GameData *pPrevGameData, const CNetObj_GameData *pCurGameData);
-	void RenderLaser(const CLaserData *pCurrent, bool IsPredicted = false);
+	void RenderLaser(const CLaserData *pCurrent, bool IsPredicted = false, std::optional<float> RecordedTick = std::nullopt);
 
 	int m_ItemsQuadContainerIndex;
 
@@ -27,9 +33,12 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 	void OnRender() override;
 	void OnInit() override;
+	void RenderRecordedProjectile(const CProjectileData &Projectile, int ItemId, const CScreenRect &ScreenRect, float Tick, CEffects &Effects);
+	void RenderRecordedPickup(const CPickupData &Pickup, vec2 Position, float Time);
+	void RenderRecordedLaser(const CLaserData &Laser, const CScreenRect &Screen, float Tick);
 
 	void ReconstructSmokeTrail(const CProjectileData *pCurrent, int DestroyTick);
-	void RenderLaser(vec2 From, vec2 Pos, ColorRGBA OuterColor, ColorRGBA InnerColor, float TicksBody, float TicksHead, int Type) const;
+	void RenderLaser(vec2 From, vec2 Pos, ColorRGBA OuterColor, ColorRGBA InnerColor, float TicksBody, float TicksHead, int Type, bool Recorded = false) const;
 
 private:
 	int m_BlueFlagOffset;

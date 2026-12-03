@@ -56,7 +56,7 @@ void CMapImages::Unload()
 	}
 }
 
-void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
+void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap, bool LogTileResize)
 {
 	Unload();
 
@@ -167,7 +167,7 @@ void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
 			{
 				char aTexName[IO_MAX_PATH_LENGTH];
 				str_format(aTexName, sizeof(aTexName), "embedded: %s", pName);
-				m_aTextures[i] = Graphics()->LoadTextureRaw(ImageInfo, LoadFlag, aTexName);
+				m_aTextures[i] = Graphics()->LoadTextureRaw(ImageInfo, LoadFlag | (LogTileResize ? IGraphics::TEXLOAD_LOG_TILE_RESIZE : 0), aTexName);
 				pMap->UnloadData(pImg->m_ImageData);
 			}
 			else
@@ -189,12 +189,12 @@ void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
 
 void CMapImages::OnMapLoad()
 {
-	OnMapLoadImpl(GameClient()->Layers(), GameClient()->Map());
+	OnMapLoadImpl(GameClient()->Layers(), GameClient()->Map(), false);
 }
 
-void CMapImages::LoadBackground(class CLayers *pLayers, class IMap *pMap)
+void CMapImages::LoadBackground(class CLayers *pLayers, class IMap *pMap, bool LogTileResize)
 {
-	OnMapLoadImpl(pLayers, pMap);
+	OnMapLoadImpl(pLayers, pMap, LogTileResize);
 }
 
 static EMapImageModType GetEntitiesModType(const CGameInfo &GameInfo)

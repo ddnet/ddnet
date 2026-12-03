@@ -38,6 +38,7 @@
 #include "components/controls.h"
 #include "components/countryflags.h"
 #include "components/damageind.h"
+#include "components/viewer/viewer.h"
 #include "components/debughud.h"
 #include "components/effects.h"
 #include "components/emoticon.h"
@@ -186,6 +187,7 @@ public:
 	CFreezeBars m_FreezeBars;
 	CItems m_Items;
 	CMapImages m_MapImages;
+	CViewer m_Viewer;
 
 	CMapLayers m_MapLayersBackground = CMapLayers{ERenderType::RENDERTYPE_BACKGROUND};
 	CMapLayers m_MapLayersForeground = CMapLayers{ERenderType::RENDERTYPE_FOREGROUND};

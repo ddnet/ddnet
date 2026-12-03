@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <memory>
+#include <optional>
 
 class CEnvelopeState : public CComponent, public IEnvelopeEval
 {
@@ -15,7 +16,7 @@ public:
 		m_pEnvelopePoints(nullptr) {}
 	CEnvelopeState(IMap *pMap, bool OnlineOnly);
 
-	void Update();
+	void Update(std::optional<std::chrono::nanoseconds> RecordedTime = std::nullopt);
 	void EnvelopeEval(int TimeOffsetMillis, int EnvelopeIndex, ColorRGBA &Result, size_t Channels) const override;
 
 	int Sizeof() const override { return sizeof(*this); }
@@ -23,7 +24,7 @@ public:
 private:
 	std::shared_ptr<CMapBasedEnvelopePointAccess> m_pEnvelopePoints;
 	bool m_OnlineOnly;
-	std::chrono::nanoseconds m_CachedTime;
+	std::chrono::nanoseconds m_CachedTime{};
 };
 
 #endif

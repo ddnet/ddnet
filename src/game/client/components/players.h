@@ -10,6 +10,11 @@
 class CPlayers : public CComponent
 {
 	friend class CGhost;
+	struct CRecordedTee
+	{
+		float m_AttackTime;
+		bool m_Inactive;
+	};
 
 	void RenderHand6(const CTeeRenderInfo *pInfo, vec2 HandPos, float HandAngle, float Alpha);
 	void RenderHand7(const CTeeRenderInfo *pInfo, vec2 HandPos, float HandAngle, float Alpha);
@@ -21,7 +26,8 @@ class CPlayers : public CComponent
 		const CNetObj_Character *pPlayerChar,
 		const CTeeRenderInfo *pRenderInfo,
 		int ClientId,
-		float Intra = 0.f);
+		float Intra = 0.0f,
+		const CRecordedTee *pRecording = nullptr);
 	void RenderHook(
 		const CScreenRect &ScreenRect,
 		const CNetObj_Character *pPrevChar,
@@ -29,6 +35,7 @@ class CPlayers : public CComponent
 		const CTeeRenderInfo *pRenderInfo,
 		int ClientId,
 		float Intra = 0.f);
+	void DrawHook(const CScreenRect &ScreenRect, const CTeeRenderInfo &RenderInfo, vec2 Position, vec2 HookPos, ColorRGBA ChainColor, ColorRGBA HandColor);
 	void RenderHookCollLine(
 		const CScreenRect &ScreenRect,
 		const CNetObj_Character *pPrevChar,
@@ -46,6 +53,9 @@ class CPlayers : public CComponent
 	std::shared_ptr<CManagedTeeRenderInfo> m_pSpectatorTeeRenderInfo;
 
 public:
+	void RenderRecordedTee(const CScreenRect &ScreenRect, const CNetObj_Character &Previous, const CNetObj_Character &Current,
+		const CTeeRenderInfo &RenderInfo, float Intra, float AttackTime, bool Inactive);
+	void RenderRecordedHook(const CScreenRect &ScreenRect, const CTeeRenderInfo &RenderInfo, vec2 Position, vec2 HookPos);
 	float GetPlayerTargetAngle(
 		const CNetObj_Character *pPrevChar,
 		const CNetObj_Character *pPlayerChar,

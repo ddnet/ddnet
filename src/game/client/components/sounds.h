@@ -38,13 +38,15 @@ class CSounds : public CComponent
 	std::shared_ptr<CSoundLoading> m_pSoundJob;
 	bool m_WaitForSoundJob;
 
-	void UpdateChannels();
+	void UpdateChannels(bool Force = false);
+	bool SoundsReady();
 	int GetSampleId(int SetId);
 
 	float m_GuiSoundVolume = -1.0f;
 	float m_GameSoundVolume = -1.0f;
 	float m_MapSoundVolume = -1.0f;
 	float m_BackgroundMusicVolume = -1.0f;
+	bool m_ViewerAudioActive = false;
 
 public:
 	// sound channels
@@ -55,6 +57,9 @@ public:
 		CHN_WORLD,
 		CHN_GLOBAL,
 		CHN_MAPSOUND,
+		CHN_VIEWER_WORLD,
+		CHN_VIEWER_GLOBAL,
+		CHN_VIEWER_MAP,
 	};
 
 	int Sizeof() const override { return sizeof(*this); }
@@ -62,11 +67,13 @@ public:
 	void OnReset() override;
 	void OnStateChange(int NewState, int OldState) override;
 	void OnRender() override;
+	void SetViewerAudioActive(bool Active);
+	void UpdateViewerAudio(vec2 Listener);
 
 	void ClearQueue();
 	void Enqueue(int Channel, int SetId);
-	void Play(int Channel, int SetId, float Volume);
-	void PlayAt(int Channel, int SetId, float Volume, vec2 Position);
+	ISound::CVoiceHandle Play(int Channel, int SetId, float Volume);
+	ISound::CVoiceHandle PlayAt(int Channel, int SetId, float Volume, vec2 Position);
 	void PlayAndRecord(int Channel, int SetId, float Volume, vec2 Position);
 	void Stop(int SetId);
 	bool IsPlaying(int SetId);
