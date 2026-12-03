@@ -349,11 +349,19 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 
 	CUIRect DemoControls;
 	MainView.HSplitBottom(TotalHeight, nullptr, &DemoControls);
-	DemoControls.VSplitLeft(std::clamp(DemoControls.w - 600.0f, 0.0f, 50.0f), nullptr, &DemoControls);
+	const float SpareWidth = std::max(0.0f, DemoControls.w - 600.0f);
+	DemoControls.VSplitLeft(InGameViewer ? SpareWidth / 2.0f : std::min(SpareWidth, 50.0f), nullptr, &DemoControls);
 	DemoControls.VSplitLeft(std::min(600.0f, DemoControls.w), &DemoControls, nullptr);
 	const CUIRect DemoControlsOriginal = DemoControls;
-	DemoControls.x += m_DemoControlsPositionOffset.x;
-	DemoControls.y += m_DemoControlsPositionOffset.y;
+	vec2 &ControlsOffset = InGameViewer ? m_ViewerControlsPositionOffset : m_DemoControlsPositionOffset;
+	const float Left = DemoControlsOriginal.x - MainView.x;
+	const float Top = DemoControlsOriginal.y - MainView.y;
+	const float MaxOffsetX = std::max(0.0f, MainView.w - DemoControlsOriginal.w) - Left;
+	const float MaxOffsetY = std::max(0.0f, MainView.h - DemoControlsOriginal.h) - Top;
+	ControlsOffset.x = std::clamp(ControlsOffset.x, -Left, MaxOffsetX);
+	ControlsOffset.y = std::clamp(ControlsOffset.y, -Top, MaxOffsetY);
+	DemoControls.x += ControlsOffset.x;
+	DemoControls.y += ControlsOffset.y;
 	int Corners = IGraphics::CORNER_NONE;
 	if(DemoControls.x > 0.0f && DemoControls.y > 0.0f)
 		Corners |= IGraphics::CORNER_TL;
@@ -400,14 +408,14 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			if(s_Operation == OP_CLICKED && length(Ui()->MousePos() - s_InitialMouse) > 5.0f)
 			{
 				s_Operation = OP_DRAGGING;
-				s_InitialMouse -= m_DemoControlsPositionOffset;
+				s_InitialMouse -= ControlsOffset;
 			}
 
 			if(s_Operation == OP_DRAGGING)
 			{
-				m_DemoControlsPositionOffset = Ui()->MousePos() - s_InitialMouse;
-				m_DemoControlsPositionOffset.x = std::clamp(m_DemoControlsPositionOffset.x, -DemoControlsOriginal.x, MainView.w - DemoControlsDragRect.w - DemoControlsOriginal.x);
-				m_DemoControlsPositionOffset.y = std::clamp(m_DemoControlsPositionOffset.y, -DemoControlsOriginal.y, MainView.h - DemoControlsDragRect.h - DemoControlsOriginal.y);
+				ControlsOffset = Ui()->MousePos() - s_InitialMouse;
+				ControlsOffset.x = std::clamp(ControlsOffset.x, -Left, MaxOffsetX);
+				ControlsOffset.y = std::clamp(ControlsOffset.y, -Top, MaxOffsetY);
 			}
 		}
 	}
@@ -816,12 +824,18 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		else
 			str_copy(aDemoName, GameClient()->Map()->BaseName());
 		const float FontSize = ButtonbarHeight * 0.5f;
-		const auto DrawLink = [&](const CUIRect &Rect, const char *pLabel, const char *pTooltip, CButtonContainer &Id) {
+		const auto DrawLink = [&](const CUIRect &Rect, const char *pLabel, const char *pTooltip, CButtonContainer &Id, bool ShowFullLabel = false) {
 			SLabelProperties Props;
 			Props.m_MaxWidth = Rect.w;
 			Props.m_EllipsisAtEnd = true;
 			Props.m_EnableWidthCheck = false;
-			Ui()->DoLabel(&Rect, pLabel, FontSize, TEXTALIGN_ML, Props);
+			const bool Truncated = Ui()->DoLabel(&Rect, pLabel, FontSize, TEXTALIGN_ML, Props).m_Truncated;
+			if(ShowFullLabel && Truncated)
+			{
+				Ui()->DoToolTip(&Id, &Rect, pLabel, std::min(350.0f, MainView.w - 20.0f));
+				if(!pTooltip)
+					Ui()->DoButtonLogic(&Id, -1, &Rect, 0);
+			}
 			if(!pTooltip)
 				return false;
 			CUIRect Underline = Rect;
@@ -829,7 +843,8 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			Underline.y += (Rect.h + FontSize) / 2.0f;
 			Underline.h = 1.0f;
 			Underline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Ui()->HotItem() == &Id ? 0.9f : 0.45f), IGraphics::CORNER_NONE, 0.0f);
-			Ui()->DoToolTip(&Id, &Rect, pTooltip);
+			if(!ShowFullLabel || !Truncated)
+				Ui()->DoToolTip(&Id, &Rect, pTooltip);
 			return !BlockPlaybackInput && !DemoPopupOpen && !Ui()->IsPopupOpen() && Ui()->DoButtonLogic(&Id, 0, &Rect, PlaybackClick);
 		};
 		int Position;
@@ -868,7 +883,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		CUIRect Name;
 		NameBar.VSplitLeft(std::min(NameBar.w, TextRender()->TextWidth(FontSize, pName)), &Name, nullptr);
 		static CButtonContainer s_ReplayNameButton;
-		if(DrawLink(Name, pName, Position && Count > 1 ? Localize("Next demo") : nullptr, s_ReplayNameButton))
+		if(DrawLink(Name, pName, Position && Count > 1 ? Localize("Next demo") : nullptr, s_ReplayNameButton, pName != aDemoName))
 			Viewer.SwitchRun();
 	}
 	else
