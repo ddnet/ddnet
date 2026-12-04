@@ -55,7 +55,7 @@ mod ffi {
         /// #
         /// # let mut console = CreateConsole(CFGFLAG_SERVER);
         /// # let mut executed = false;
-        /// # console.pin_mut().Register(s!("command"), s!("sss"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
+        /// # console.pin_mut().Register(s!("command"), s!("s s s"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
         /// # console.pin_mut().ExecuteLine(s!(r#"command "1337" abc -7331def"#), -1, true);
         /// # extern "C" fn callback(result_param: &IConsole_IResult, mut user: UserPtr) {
         /// # unsafe { *user.cast_mut::<bool>() = true; }
@@ -89,7 +89,7 @@ mod ffi {
         /// #
         /// # let mut console = CreateConsole(CFGFLAG_SERVER);
         /// # let mut executed = false;
-        /// # console.pin_mut().Register(s!("command"), s!("sss"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
+        /// # console.pin_mut().Register(s!("command"), s!("s s s"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
         /// # console.pin_mut().ExecuteLine(s!(r#"command "13.37" abc -73.31def"#), -1, true);
         /// # extern "C" fn callback(result_param: &IConsole_IResult, mut user: UserPtr) {
         /// # unsafe { *user.cast_mut::<bool>() = true; }
@@ -122,7 +122,7 @@ mod ffi {
         /// #
         /// # let mut console = CreateConsole(CFGFLAG_SERVER);
         /// # let mut executed = false;
-        /// # console.pin_mut().Register(s!("command"), s!("sss"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
+        /// # console.pin_mut().Register(s!("command"), s!("s s s"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
         /// # console.pin_mut().ExecuteLine(s!(r#"command "I'm in space" '' "\"\\Escapes\?\"\n""#), -1, true);
         /// # extern "C" fn callback(result_param: &IConsole_IResult, mut user: UserPtr) {
         /// # unsafe { *user.cast_mut::<bool>() = true; }
@@ -171,7 +171,7 @@ mod ffi {
         /// #
         /// # let mut console = CreateConsole(CFGFLAG_SERVER);
         /// # let mut executed = false;
-        /// # console.pin_mut().Register(s!("command"), s!("ssssssss"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
+        /// # console.pin_mut().Register(s!("command"), s!("s s s s s s s s"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
         /// # console.pin_mut().ExecuteLine(s!(r#"command "$f00" $ffa500 $12345 shiny cyan -16777216 $f008 $00ffff80"#), -1, true);
         /// # extern "C" fn callback(result_param: &IConsole_IResult, mut user: UserPtr) {
         /// # unsafe { *user.cast_mut::<bool>() = true; }
@@ -223,7 +223,7 @@ mod ffi {
         /// #
         /// # let mut console = CreateConsole(CFGFLAG_SERVER);
         /// # let mut executed: u32 = 0;
-        /// # console.pin_mut().Register(s!("command"), s!("s?ss"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
+        /// # console.pin_mut().Register(s!("command"), s!("s ?s ?s"), CFGFLAG_SERVER, IConsole_FCommandCallback(callback), UserPtr::from(&mut executed), s!(""));
         /// # console.pin_mut().ExecuteLine(s!(r#"command one two three"#), -1, true);
         /// # console.pin_mut().ExecuteLine(s!(r#"command "one two" "three four""#), -1, true);
         /// # extern "C" fn callback(result_param: &IConsole_IResult, mut user: UserPtr) {
