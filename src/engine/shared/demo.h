@@ -11,6 +11,7 @@
 #include <engine/shared/protocol.h>
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 typedef std::function<void()> TUpdateIntraTimesFunc;
@@ -61,6 +62,31 @@ public:
 
 	bool HasMarkers() const override { return m_NumTimelineMarkers > 0; }
 	int Length() const override { return (m_LastTickMarker - m_FirstTick) / SERVER_TICK_SPEED; }
+};
+
+class CDemoRecorderLazy : public IDemoRecorder
+{
+	std::unique_ptr<CDemoRecorder> m_pRecorder;
+	CSnapshotDelta *m_pSnapshotDelta = nullptr;
+	bool m_NoMapData = false;
+
+public:
+	CDemoRecorderLazy(CSnapshotDelta *pSnapshotDelta, bool NoMapData = false);
+	CDemoRecorderLazy() = default;
+
+	int Start(IStorage *pStorage, const char *pFilename, const char *pNetversion, const char *pMap, const SHA256_DIGEST &Sha256, unsigned MapCrc, const char *pType, unsigned MapSize, unsigned char *pMapData, IOHANDLE MapFile, DEMOFUNC_FILTER pfnFilter, void *pUser);
+	int Stop(IDemoRecorder::EStopMode Mode, const char *pTargetFilename = "") override;
+
+	void AddDemoMarker();
+
+	void RecordSnapshot(int Tick, const void *pData, int Size);
+	void RecordMessage(const void *pData, int Size);
+
+	bool IsRecording() const override;
+	const char *CurrentFilename() const override;
+
+	bool HasMarkers() const override;
+	int Length() const override;
 };
 
 class CDemoPlayer : public IDemoPlayer
