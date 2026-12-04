@@ -9,6 +9,7 @@
 #include <engine/font_icons.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
+#include <engine/shared/console.h>
 #include <engine/textrender.h>
 
 #include <game/client/lineinput.h>
@@ -17,8 +18,6 @@
 #include <game/editor/editor_actions.h>
 #include <game/editor/editor_history.h>
 #include <game/gamecore.h>
-
-#include <iterator>
 
 static const int FONT_SIZE = 12.0f;
 
@@ -1106,41 +1105,18 @@ void CMapSettingsBackend::LoadSettingCommand(const std::shared_ptr<SMapSettingCo
 {
 	// This method parses a setting into its arguments (name and type) so we can later
 	// use them to validate the current input as well as display the current argument value
-	// over the line input.
+	// over the line input. The parsing itself is shared with the console's command
+	// argument parsing.
 
 	m_ParsedCommandArgs[pSetting].clear();
-	const char *pIterator = pSetting->m_pArgs;
-
-	char Type;
-
-	while(*pIterator)
+	for(const CConsole::SCommandParam &Param : CConsole::ParseCommandParams(pSetting->m_pArgs))
 	{
-		if(*pIterator == '?') // Skip optional values as a map setting should not have optional values
-			pIterator++;
-
-		Type = *pIterator;
-		pIterator++;
-		while(*pIterator && *pIterator != '[')
-			pIterator++;
-		pIterator++; // skip '['
-
-		const char *pNameStart = pIterator;
-
-		while(*pIterator && *pIterator != ']')
-			pIterator++;
-
-		size_t Len = pIterator - pNameStart;
-		pIterator++; // Skip ']'
-
-		dbg_assert(Len + 1 < sizeof(SParsedMapSettingArg::m_aName), "Length of server setting name exceeds limit.");
-
-		// Append parsed arg
+		dbg_assert(Param.m_Name.length() + 1 < sizeof(SParsedMapSettingArg::m_aName), "Length of server setting name exceeds limit.");
+		// A map setting should not have optional values, '?' markers are ignored by the parser
 		m_ParsedCommandArgs[pSetting].emplace_back();
 		auto &Arg = m_ParsedCommandArgs[pSetting].back();
-		str_copy(Arg.m_aName, pNameStart, Len + 1);
-		Arg.m_Type = Type;
-
-		pIterator = str_skip_whitespaces_const(pIterator);
+		str_copy(Arg.m_aName, Param.m_Name.c_str());
+		Arg.m_Type = Param.m_Type;
 	}
 }
 
