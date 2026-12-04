@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <iterator> // std::size
 #include <new>
+#include <optional>
 
 // todo: rework this
 
@@ -88,17 +89,6 @@ ColorHSLA CConsole::CResult::GetColor(unsigned Index, float DarkestLighting) con
 	if(Index >= m_NumArgs)
 		return ColorHSLA(0, 0, 0);
 	return ColorParse(m_apArgs[Index], DarkestLighting).value_or(ColorHSLA(0, 0, 0));
-}
-
-bool CConsole::CCommand::TakesClientId() const
-{
-	const char *pFormat = m_pParams;
-	for(char Param = *pFormat; Param != '\0'; Param = NextParam(pFormat))
-	{
-		if(Param == 'v')
-			return true;
-	}
-	return false;
 }
 
 void CConsole::CCommand::SetAccessLevel(EAccessLevel AccessLevel)
@@ -196,39 +186,40 @@ int CConsole::ParseStart(CResult *pResult, const char *pString, int Length)
 	return 0;
 }
 
-int CConsole::ParseArgs(CResult *pResult, const char *pFormat)
+int CConsole::ParseArgs(CResult *pResult, const char *pFormat) const
 {
 	char *pStr = pResult->m_pArgsStart;
-	bool Optional = false;
 
 	pResult->m_vVictims.clear();
 
-	for(char Command = *pFormat; Command != '\0'; Command = NextParam(pFormat))
+	const auto vParamsOpt = ParseCommandParams(pFormat);
+	if(!vParamsOpt.has_value())
+		return PARSEARGS_MISSING_VALUE;
+	const auto &vParams = vParamsOpt.value();
+
+	for(size_t ParamIndex = 0; ParamIndex < vParams.size(); ParamIndex++)
 	{
-		if(Command == '?')
-		{
-			Optional = true;
-			continue;
-		}
+		const CCommandParam &Param = vParams[ParamIndex];
+		const char Command = Param.m_Type;
 
 		pStr = str_skip_whitespaces(pStr);
 
 		if(*pStr == '\0') // error, non optional command needs value
 		{
-			if(!Optional)
+			if(!Param.m_Optional)
 			{
 				return PARSEARGS_MISSING_VALUE;
 			}
 
-			while(Command)
+			// remaining arguments are optional as well, if one of them is a victim
+			// argument we default it to "me"
+			for(size_t RemainingIndex = ParamIndex; RemainingIndex < vParams.size(); RemainingIndex++)
 			{
-				if(Command == 'v')
+				if(vParams[RemainingIndex].m_Type == 'v')
 				{
-					// If the victim argument is optional we default to "me"
 					pResult->AddVictim("me");
 					break;
 				}
-				Command = NextParam(pFormat);
 			}
 			return PARSEARGS_OK;
 		}
@@ -323,30 +314,95 @@ int CConsole::ParseArgs(CResult *pResult, const char *pFormat)
 	return PARSEARGS_OK;
 }
 
-char CConsole::NextParam(const char *&pFormat)
+std::optional<std::vector<IConsole::CCommandParam>> IConsole::ParseCommandParams(const char *pParams)
 {
-	if(*pFormat)
+	std::vector<CCommandParam> vParams;
+	const char *pFormat = pParams;
+	bool Optional = false;
+	bool MarkedAsOptional = false;
+	char LastChar = '\0';
+
+	while(*pFormat)
 	{
+		if(*pFormat == '?')
+		{
+			if(LastChar != ' ' && LastChar != '\0')
+			{
+				// type followed by question mark
+				return std::nullopt;
+			}
+			Optional = true;
+			MarkedAsOptional = true;
+
+			LastChar = *pFormat;
+			pFormat++;
+			continue;
+		}
+
+		if(*pFormat == ' ')
+		{
+			if(LastChar == ' ' || LastChar == '?' || LastChar == '\0')
+			{
+				// wrong whitespaces
+				return std::nullopt;
+			}
+			MarkedAsOptional = false;
+
+			LastChar = *pFormat;
+			pFormat++;
+			continue;
+		}
+		else
+		{
+			if(LastChar != ' ' && LastChar != '?' && LastChar != '\0')
+			{
+				// type after type
+				return std::nullopt;
+			}
+			constexpr std::array<char, 6> vTypes{'i', 'f', 's', 'c', 'r', 'v'};
+
+			bool TypeCorrect = std::any_of(vTypes.begin(), vTypes.end(), [&](char Type) { return Type == *pFormat; });
+			if(!TypeCorrect)
+			{
+				// invalid type
+				return std::nullopt;
+			}
+		}
+
+		CCommandParam Param;
+		Param.m_Type = *pFormat;
+		// once a '?' was seen, this and all remaining parameters are optional and should be marked as such
+		if(Optional != MarkedAsOptional)
+		{
+			return std::nullopt;
+		}
+		Param.m_Optional = Optional;
+		LastChar = *pFormat;
 		pFormat++;
 
 		if(*pFormat == '[')
 		{
-			// skip bracket contents
-			for(; *pFormat != ']'; pFormat++)
+			pFormat++; // skip '['
+			const char *pNameStart = pFormat;
+			const char *pNameEnd = pFormat;
+			while(*pNameEnd && *pNameEnd != ']')
+				pNameEnd++;
+			Param.m_Name.assign(pNameStart, pNameEnd);
+			if(*pNameEnd == ']')
 			{
-				if(!*pFormat)
-					return *pFormat;
+				pNameEnd++; // skip ']'
 			}
-
-			// skip ']'
-			pFormat++;
-
-			// skip space if there is one
-			if(*pFormat == ' ')
-				pFormat++;
+			else
+			{
+				// malformed
+				return std::nullopt;
+			}
+			pFormat = pNameEnd;
 		}
+		vParams.emplace_back(Param);
 	}
-	return *pFormat;
+
+	return vParams;
 }
 
 LEVEL IConsole::ToLogLevel(int Level)
@@ -1018,11 +1074,26 @@ void CConsole::Register(const char *pName, const char *pParams,
 
 	if(pCommand->m_Flags & CFGFLAG_CHAT)
 		pCommand->SetAccessLevel(EAccessLevel::USER);
+
+	const auto ParamsOpt = ParseCommandParams(pParams);
+	dbg_assert(ParamsOpt.has_value(), "Parameters of `%s` are malformed.", pName);
+	const auto &vParams = ParamsOpt.value();
+	if(!vParams.empty())
+	{
+		bool TakesClientId = std::any_of(vParams.begin(), vParams.end(), [](const CCommandParam &Param) { return Param.m_Type == 'v'; });
+		pCommand->SetTakesClientId(TakesClientId);
+	}
 }
 
 void CConsole::RegisterTemp(const char *pName, const char *pParams, int Flags, const char *pHelp)
 {
 	CCommand *pCommand;
+	if(!ParseCommandParams(pParams).has_value())
+	{
+		char aBuf[CMDLINE_LENGTH + 32];
+		str_format(aBuf, sizeof(aBuf), "Parameters of `%s` are malformed.", pName);
+		Print(OUTPUT_LEVEL_STANDARD, "console", aBuf);
+	}
 	if(m_pRecycleList)
 	{
 		pCommand = m_pRecycleList;
