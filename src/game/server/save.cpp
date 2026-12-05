@@ -918,6 +918,7 @@ int CSaveTeam::FromString(const char *pString)
 			if(Num != 3)
 			{
 				log_error("load", "savegame: failed to load switcher, loaded %d vars", Num);
+				return 1;
 			}
 		}
 		else
