@@ -16,13 +16,13 @@ bool CNetConsole::Open(NETADDR BindAddr, CNetBan *pNetBan)
 	{
 		return false;
 	}
-	if(net_tcp_listen(m_Socket, NET_MAX_CONSOLE_CLIENTS) != 0 ||
-		net_set_non_blocking(m_Socket) != 0)
+	if(net_tcp_listen(m_Socket, NET_MAX_CONSOLE_CLIENTS) != 0)
 	{
 		net_tcp_close(m_Socket);
 		m_Socket = nullptr;
 		return false;
 	}
+	net_set_non_blocking(m_Socket);
 
 	for(auto &Slot : m_aSlots)
 	{
