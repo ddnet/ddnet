@@ -515,6 +515,23 @@ bool CSaveTee::FromString(const char *pString, int MembersCount)
 		log_error("load", "savegame: tee has an invalid old tune zone: %d", m_TuneZoneOld);
 		return false;
 	}
+	if(m_TeleCheckpoint < 0 || m_TeleCheckpoint > 255)
+	{
+		log_error("load", "savegame: tee has an invalid tele checkpoint: %d", m_TeleCheckpoint);
+		return false;
+	}
+	// -1 is valid, it means that no time checkpoint has been passed
+	if(m_LastTimeCp < -1 || m_LastTimeCp >= MAX_CHECKPOINTS)
+	{
+		log_error("load", "savegame: tee has an invalid last time checkpoint: %d", m_LastTimeCp);
+		return false;
+	}
+	// -1 is valid, it means that no time checkpoint has been broadcasted
+	if(m_LastTimeCpBroadcasted < -1 || m_LastTimeCpBroadcasted >= MAX_CHECKPOINTS)
+	{
+		log_error("load", "savegame: tee has an invalid broadcasted last time checkpoint: %d", m_LastTimeCpBroadcasted);
+		return false;
+	}
 	// -1 is valid, it means that no player is hooked
 	if(m_HookedPlayer < -1 || m_HookedPlayer >= MembersCount)
 	{
