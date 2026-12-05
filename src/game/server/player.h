@@ -56,7 +56,8 @@ public:
 	void FakeSnap();
 	void SendConnect(int FakeId, int ClientId);
 	void SendDisconnect(int FakeId);
-	int m_aStrongWeakId[LEGACY_MAX_CLIENTS];
+	// Strong/weak hook order per legacy client, index and value are below LEGACY_MAX_CLIENTS.
+	uint8_t m_aStrongWeakId[LEGACY_MAX_CLIENTS];
 
 	void OnDirectInput(const CNetObj_PlayerInput *pNewInput);
 	void OnPredictedInput(const CNetObj_PlayerInput *pNewInput);
