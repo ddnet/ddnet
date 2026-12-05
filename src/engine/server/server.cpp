@@ -1968,7 +1968,8 @@ void CServer::ProcessClientPacket(CNetChunk *pPacket)
 
 			CClient::CInput *pInput = &m_aClients[ClientId].m_aInputs[m_aClients[ClientId].m_CurrentInput];
 			pInput->m_GameTick = IntendedTick;
-			mem_copy(pInput->m_aData, aInputData, Size);
+			// Accept up to MAX_INPUT_SIZE on the wire, but only store an input.
+			mem_copy(pInput->m_aData, aInputData, std::min<int>(Size, sizeof(pInput->m_aData)));
 
 			// Bound before the pre-input relay below, so that the other clients predict
 			// with the same input as this server uses
