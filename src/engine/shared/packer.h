@@ -15,7 +15,7 @@ private:
 	const size_t m_BufferSize;
 	unsigned char *m_pCurrent;
 	unsigned char *m_pEnd;
-	bool m_Error;
+	const char *m_pErrorMsg = "";
 
 protected:
 	CAbstractPacker(unsigned char *pBuffer, size_t Size);
@@ -28,7 +28,8 @@ public:
 
 	int Size() const { return (int)(m_pCurrent - m_pBuffer); }
 	const unsigned char *Data() const { return m_pBuffer; }
-	bool Error() const { return m_Error; }
+	bool Error() const { return m_pErrorMsg[0] != '\0'; }
+	const char *ErrorMsg() const { return m_pErrorMsg; }
 };
 
 /**
@@ -55,7 +56,7 @@ class CUnpacker
 	const unsigned char *m_pStart;
 	const unsigned char *m_pCurrent;
 	const unsigned char *m_pEnd;
-	bool m_Error;
+	const char *m_pErrorMsg = "";
 
 public:
 	enum
@@ -72,7 +73,8 @@ public:
 	int GetUncompressedIntOrDefault(int Default);
 	const char *GetString(int SanitizeType = SANITIZE);
 	const unsigned char *GetRaw(int Size);
-	bool Error() const { return m_Error; }
+	bool Error() const { return m_pErrorMsg[0] != '\0'; }
+	const char *ErrorMsg() const { return m_pErrorMsg; }
 
 	int CompleteSize() const { return m_pEnd - m_pStart; }
 	const unsigned char *CompleteData() const { return m_pStart; }
