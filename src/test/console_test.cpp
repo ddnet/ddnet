@@ -691,3 +691,54 @@ TEST(Console, VictimSinglePlusFanOut)
 	EXPECT_EQ(User.m_aVictims[1].first, 7);
 	EXPECT_EQ(User.m_aVictims[1].second, 2);
 }
+
+TEST(Console, ParseCommandParams)
+{
+	// empty parameter description
+	EXPECT_TRUE(CConsole::ParseCommandParams("").empty());
+
+	// parameters without descriptions
+	{
+		const std::vector<CConsole::SCommandParam> vParams = CConsole::ParseCommandParams("sss");
+		ASSERT_EQ(vParams.size(), 3u);
+		EXPECT_EQ(vParams[0].m_Type, 's');
+		EXPECT_EQ(vParams[0].m_Name, "");
+		EXPECT_FALSE(vParams[0].m_Optional);
+	}
+
+	// parameters with descriptions, whitespace and optional markers
+	{
+		const std::vector<CConsole::SCommandParam> vParams = CConsole::ParseCommandParams("i[zone] s[tuning] ?f[value]");
+		ASSERT_EQ(vParams.size(), 3u);
+		EXPECT_EQ(vParams[0].m_Type, 'i');
+		EXPECT_EQ(vParams[0].m_Name, "zone");
+		EXPECT_FALSE(vParams[0].m_Optional);
+		EXPECT_EQ(vParams[1].m_Type, 's');
+		EXPECT_EQ(vParams[1].m_Name, "tuning");
+		EXPECT_FALSE(vParams[1].m_Optional);
+		EXPECT_EQ(vParams[2].m_Type, 'f');
+		EXPECT_EQ(vParams[2].m_Name, "value");
+		EXPECT_TRUE(vParams[2].m_Optional);
+	}
+
+	// names containing whitespace, e.g. possible values
+	{
+		const std::vector<CConsole::SCommandParam> vParams = CConsole::ParseCommandParams("s['admin'|'moderator'] ?v[id] r[message]");
+		ASSERT_EQ(vParams.size(), 3u);
+		EXPECT_EQ(vParams[0].m_Type, 's');
+		EXPECT_EQ(vParams[0].m_Name, "'admin'|'moderator'");
+		EXPECT_EQ(vParams[1].m_Type, 'v');
+		EXPECT_EQ(vParams[1].m_Name, "id");
+		EXPECT_TRUE(vParams[1].m_Optional);
+		EXPECT_EQ(vParams[2].m_Type, 'r');
+		EXPECT_EQ(vParams[2].m_Name, "message");
+	}
+
+	// malformed description with an unterminated bracket: the rest is the name
+	{
+		const std::vector<CConsole::SCommandParam> vParams = CConsole::ParseCommandParams("i[zone");
+		ASSERT_EQ(vParams.size(), 1u);
+		EXPECT_EQ(vParams[0].m_Type, 'i');
+		EXPECT_EQ(vParams[0].m_Name, "zone");
+	}
+}

@@ -9,6 +9,7 @@
 #include <engine/storage.h>
 
 #include <optional>
+#include <string>
 #include <vector>
 
 class CConsole : public IConsole
@@ -148,14 +149,6 @@ class CConsole : public IConsole
 
 	int ParseArgs(CResult *pResult, const char *pFormat);
 
-	/*
-	this function will set pFormat to the next parameter it contains and
-	return the parameter; descriptions in brackets like [file] will be skipped;
-	returns '\0' if there is no next parameter; expects pFormat to point at a
-	parameter
-	*/
-	static char NextParam(const char *&pFormat);
-
 	class CExecutionQueueEntry
 	{
 	public:
@@ -220,6 +213,27 @@ public:
 	static const char *AccessLevelToString(EAccessLevel AccessLevel);
 
 	static std::optional<ColorHSLA> ColorParse(const char *pStr, float DarkestLighting);
+
+	// A single parameter of a command's parameter description string, e.g.
+	// "i[zone] s[tuning] ?f[value]" describes three parameters.
+	struct SCommandParam
+	{
+		// one of the parameter types understood by the console ('i', 'f', 's', 'c', 'r', 'v'),
+		// unknown characters are handled like 's'
+		char m_Type;
+		// name from the description in brackets, e.g. "zone" for i[zone], may be empty
+		std::string m_Name;
+		bool m_Optional;
+	};
+
+	/**
+	 * Parses a into its individual parameters.
+	 * '?' marks the parameter and all following parameters as optional.
+	 *
+	 * @param pParams a command parameter description string like "i[zone] s[tuning] ?f[value]".
+	 * @return vector of parsed SCommandParam parameters.
+	 */
+	static std::vector<SCommandParam> ParseCommandParams(const char *pParams);
 
 	// DDRace
 
