@@ -248,7 +248,7 @@ void CViewer::CSeekRegion::Build(const CCollision &From, const CCollision &To, v
 			Tile == TILE_STOPA || Front == TILE_STOPA)
 			return false;
 		const auto *pTele = Collision.TeleLayer();
-		const int Tele = pTele ? pTele[Index].m_Type : TILE_AIR;
+		const int Tele = pTele ? pTele[Index].m_Type : static_cast<int>(TILE_AIR);
 		return Tele != TILE_TELEIN && Tele != TILE_TELEINEVIL && Tele != TILE_TELECHECKIN && Tele != TILE_TELECHECKINEVIL;
 	};
 	const int Start = MAX_STEPS * SIDE + MAX_STEPS;
