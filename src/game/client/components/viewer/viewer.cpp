@@ -2094,17 +2094,25 @@ CViewer::CBoardRuns CViewer::BoardRuns(const CArchiveSelection &Archive, bool Te
 		const auto &Run = Archive.m_Runs[Index];
 		return Team ? Run.m_TeamRank : Run.m_Rank;
 	};
-	for(int Index = 0; Index < Archive.m_Count; ++Index)
-	{
-		if(Place(Index) >= 0)
-			Result.m_aIndices[Result.m_Count++] = Index;
-	}
 	const auto Order = [&](int Index) {
 		const int Rank = Place(Index);
 		return std::pair(Rank > 0 ? Rank : 1000000001, Index);
 	};
-	std::sort(Result.m_aIndices.begin(), Result.m_aIndices.begin() + Result.m_Count,
-		[&](int A, int B) { return Order(A) < Order(B); });
+	const int Count = std::min(Archive.m_Count, MAX_ARCHIVE_RUNS);
+	for(int Index = 0; Index < Count; ++Index)
+	{
+		if(Place(Index) < 0)
+			continue;
+		const auto Key = Order(Index);
+		int Position = Result.m_Count;
+		while(Position > 0 && Key < Order(Result.m_aIndices[Position - 1]))
+		{
+			Result.m_aIndices[Position] = Result.m_aIndices[Position - 1];
+			--Position;
+		}
+		Result.m_aIndices[Position] = Index;
+		++Result.m_Count;
+	}
 	return Result;
 }
 
