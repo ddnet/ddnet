@@ -2702,11 +2702,19 @@ void CGameContext::OnVoteNetMessage(const CNetMsg_Cl_Vote *pMsg, int ClientId)
 	if(!pMsg->m_Vote)
 		return;
 
-	// Allow the vote creator to cancel the vote
-	if(pPlayer->GetCid() == m_VoteCreator && pMsg->m_Vote == -1)
+	// Allow the vote creator and actively moderating player to cancel the vote
+	if(pMsg->m_Vote == -1)
 	{
-		m_VoteEnforce = VOTE_ENFORCE_CANCEL;
-		return;
+		if(pPlayer->GetCid() == m_VoteCreator)
+		{
+			m_VoteEnforce = VOTE_ENFORCE_CANCEL;
+			return;
+		}
+		if(pPlayer->m_Moderating)
+		{
+			m_VoteEnforce = VOTE_ENFORCE_NO_ADMIN;
+			return;
+		}
 	}
 
 	pPlayer->m_Vote = pMsg->m_Vote;
