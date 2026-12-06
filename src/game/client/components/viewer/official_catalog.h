@@ -32,6 +32,7 @@ public:
 
 	void Refresh(IHttp &Http);
 	void Update(IEngine &Engine);
+	bool HasMap(const char *pMap) const;
 	bool Loading() const { return m_pRequest || m_pParseJob; }
 	std::optional<std::vector<CRecording>> ReadRuns(const char *pMap, const IHttpRequest &RankRequest, int LimitPerBoard) const;
 	static constexpr int DISPLAY_RANK_LIMIT = 20;

@@ -4,6 +4,7 @@
 #include <base/io.h>
 #include <base/log.h>
 #include <base/mem.h>
+#include <base/net.h>
 #include <base/process.h>
 #include <base/time.h>
 
@@ -305,6 +306,8 @@ struct CViewer::CReplayMap
 	{
 		CRenderLayerParams Params{};
 		Params.m_RenderType = Type;
+		Params.m_EntityOverlayVal = g_Config.m_ClOverlayEntities;
+		Params.m_RenderText = g_Config.m_ClTextEntities;
 		Params.m_Center = Center;
 		Params.m_Zoom = Zoom;
 		Params.m_RenderTileBorder = true;
@@ -337,6 +340,8 @@ const char *CViewer::Open()
 {
 	if(m_pPlayer || m_pPendingPlayer || m_ArchiveOpen || Client()->State() != IClient::STATE_ONLINE || !GameClient()->Map()->IsLoaded())
 		return Localize("Viewer needs an active map.");
+	if(!ShowViewerButton())
+		return nullptr;
 	const auto &Snap = GameClient()->m_Snap;
 	const CNetObj_Character *pPosition = Snap.m_pLocalCharacter;
 	if(Snap.m_SpecInfo.m_Active)
@@ -360,13 +365,13 @@ const char *CViewer::Open()
 	m_DeviceProof = ReadDeviceProof();
 	const char *pProject = ServerProject();
 	m_pServerProject = pProject ? pProject : "auto";
-	m_pArchiveProject = pProject;
-	m_DDNetHasNoReplay = pProject && str_comp(pProject, "DDNet") != 0;
-	const bool PreferDDFile = g_Config.m_ClViewerSource == 1 && (!m_LoginTicket.empty() || !m_DeviceProof.empty());
+	m_pArchiveProject = pProject ? pProject : m_pMenuResolvedProject;
+	m_DDNetHasNoReplay = !m_MenuHasOfficial;
+	const bool PreferDDFile = m_MenuHasDDFile && g_Config.m_ClViewerSource == 1 && (!m_LoginTicket.empty() || !m_DeviceProof.empty());
 	m_FallBackToDDNet = !m_DDNetHasNoReplay && PreferDDFile;
 	m_ArchiveOpen = true;
 	m_WaitingInMenu = true;
-	SelectArchive(PreferDDFile ? 1 : 0);
+	SelectArchive(m_DDNetHasNoReplay || PreferDDFile ? 1 : 0);
 	return nullptr;
 }
 
@@ -383,9 +388,90 @@ const char *CViewer::ServerProject() const
 	return pEntry ? ProjectFromCommunity(pEntry->m_Info.m_aCommunityId) : nullptr;
 }
 
+void CViewer::ResetMenuCheck()
+{
+	if(m_pMenuCheckRequest)
+		m_pMenuCheckRequest->Abort();
+	m_pMenuCheckRequest.reset();
+	m_pMenuRanksRequest.reset();
+	m_pMenuProject = nullptr;
+	m_pMenuResolvedProject = nullptr;
+	m_MenuHasDDFile = false;
+	m_MenuHasOfficial = false;
+	m_MenuCheckExpiry = 0;
+	m_MenuRanksExpiry = 0;
+}
+
+void CViewer::UpdateMenuAvailability()
+{
+	if(Client()->State() != IClient::STATE_ONLINE || !GameClient()->Map()->IsLoaded() ||
+		(!GameClient()->m_Menus.IsActive() && !m_ArchiveOpen))
+		return;
+
+	const char *pProject = ServerProject();
+	const char *pQuery = pProject ? pProject : "auto";
+	if(!m_pMenuProject || str_comp(m_pMenuProject, pQuery) != 0)
+	{
+		ResetMenuCheck();
+		m_pMenuProject = pQuery;
+	}
+
+	const int64_t Now = time_get();
+	if(m_pMenuCheckRequest && m_pMenuCheckRequest->Done())
+	{
+		const auto pRequest = std::exchange(m_pMenuCheckRequest, nullptr);
+		const int Status = pRequest->State() == EHttpState::DONE ? pRequest->StatusCode() : 0;
+		const std::unique_ptr<json_value, decltype(&json_value_free)> pJson(Status == 200 ? pRequest->ResultJson() : nullptr, json_value_free);
+		const char *pResolved = pJson ? CanonicalProject((*pJson)["project"]) : nullptr;
+		const bool Valid = pResolved && (!pProject || str_comp(pProject, pResolved) == 0) && (*pJson)["available"].type == json_boolean;
+		if(Valid || Status == 404)
+		{
+			m_pMenuResolvedProject = Valid ? pResolved : nullptr;
+			m_MenuHasDDFile = Valid && (*pJson)["available"].u.boolean;
+		}
+		m_MenuCheckExpiry = Now + (Valid || Status == 404 ? 30 : 5) * time_freq();
+	}
+	if(!m_pMenuCheckRequest && Now >= m_MenuCheckExpiry)
+	{
+		m_pMenuCheckRequest = PlayerDemoListRequest(pQuery, true);
+		Http()->Run(m_pMenuCheckRequest);
+	}
+
+	const char *pResolved = pProject ? pProject : m_pMenuResolvedProject;
+	if(!pResolved || str_comp(pResolved, "DDNet") != 0)
+	{
+		m_pMenuRanksRequest.reset();
+		m_MenuHasOfficial = false;
+		m_MenuRanksExpiry = 0;
+		return;
+	}
+	m_OfficialCatalog.Refresh(*Http());
+	const char *pMap = GameClient()->Map()->BaseName();
+	if(!m_OfficialCatalog.HasMap(pMap))
+	{
+		m_MenuHasOfficial = false;
+		return;
+	}
+	if(!m_pMenuRanksRequest && Now >= m_MenuRanksExpiry)
+		m_pMenuRanksRequest = m_OfficialCatalog.RequestRanks(*Http(), pMap);
+	if(m_pMenuRanksRequest && m_pMenuRanksRequest->Done())
+	{
+		const auto pRequest = std::exchange(m_pMenuRanksRequest, nullptr);
+		const auto Recordings = pRequest->State() == EHttpState::DONE && pRequest->StatusCode() == 200 ?
+						m_OfficialCatalog.ReadRuns(pMap, *pRequest, MAX_ARCHIVE_RUNS / 2) :
+						std::nullopt;
+		if(Recordings)
+			m_MenuHasOfficial = !Recordings->empty();
+		m_MenuRanksExpiry = Now + (Recordings ? 30 : 5) * time_freq();
+	}
+}
+
 bool CViewer::ShowViewerButton() const
 {
-	return Client()->State() == IClient::STATE_ONLINE && GameClient()->Map()->IsLoaded();
+	return Client()->State() == IClient::STATE_ONLINE && GameClient()->Map()->IsLoaded() &&
+	       (m_ArchiveOpen || m_MenuHasOfficial ||
+		       (m_MenuHasDDFile && !m_pMenuRanksRequest &&
+			       (!m_pMenuResolvedProject || str_comp(m_pMenuResolvedProject, "DDNet") != 0 || !m_OfficialCatalog.Loading())));
 }
 
 const char *CViewer::ReplayName() const
@@ -580,8 +666,17 @@ std::shared_ptr<IHttpRequest> CViewer::PlayerDemoListRequest(const char *pProjec
 {
 	char aMap[MAX_MAP_LENGTH * 3 + 1];
 	EscapeUrl(aMap, GameClient()->Map()->BaseName());
-	char aUrl[512];
-	str_format(aUrl, sizeof(aUrl), "%s?map=%s&project=%s%s", PLAYER_DEMOS_API, aMap, pProject, Availability ? "&available=1" : "");
+	char aServer[NETADDR_MAXSTRSIZE * 3 + 1] = "";
+	const NETADDR &Address = Client()->ServerAddress();
+	if(str_comp(pProject, "auto") == 0 && !net_addr_is_local(&Address))
+	{
+		char aAddress[NETADDR_MAXSTRSIZE];
+		net_addr_str(&Address, aAddress, sizeof(aAddress), true);
+		EscapeUrl(aServer, aAddress);
+	}
+	char aUrl[768];
+	str_format(aUrl, sizeof(aUrl), "%s?map=%s&project=%s%s%s%s", PLAYER_DEMOS_API, aMap, pProject, Availability ? "&available=1" : "",
+		aServer[0] ? "&server=" : "", aServer);
 	auto pRequest = HttpGet(aUrl);
 	pRequest->Timeout(CTimeout{4000, 12000, 0, 0});
 	pRequest->MaxResponseSize(16 * 1024);
@@ -1044,6 +1139,7 @@ void CViewer::Close()
 	m_ArchivePickerOpen = false;
 	m_ControlsVisible = true;
 	m_ReplaySpectatorId = SPEC_FOLLOW;
+	m_ReplayZoom.reset();
 	m_aReplayViewed.fill(false);
 	m_ReplaySelectorKey = KEY_UNKNOWN;
 	m_ReplayScoreboardKey = KEY_UNKNOWN;
@@ -1064,6 +1160,7 @@ void CViewer::Close()
 void CViewer::OnUpdate()
 {
 	m_OfficialCatalog.Update(*Engine());
+	UpdateMenuAvailability();
 	if(GameClient()->m_GameConsole.IsActive())
 	{
 		m_ReplaySelectorKey = KEY_UNKNOWN;
@@ -1189,6 +1286,19 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	}
 	if(ReplaySelectorOpen() || (m_ReplayScoreboardKey != KEY_UNKNOWN && Event.m_Key != KEY_ESCAPE))
 		return true;
+
+	std::string_view Bind = pBind;
+	Bind.remove_prefix(std::min(Bind.find_first_not_of(" \t"), Bind.size()));
+	const bool ZoomBind = Bind == "zoom+" || Bind == "zoom-" || Bind.starts_with("zoom+ ") || Bind.starts_with("zoom- ");
+	const bool EntitiesBind = Bind.starts_with("toggle cl_overlay_entities ") || Bind.starts_with("cl_overlay_entities ");
+	const bool Wheel = Event.m_Key == KEY_MOUSE_WHEEL_UP || Event.m_Key == KEY_MOUSE_WHEEL_DOWN;
+	// The visible demo controls use the wheel for playback speed.
+	if(EntitiesBind || (ZoomBind && (!Wheel || !ControlsVisible())))
+	{
+		if(Bind.find_first_of(";\r\n") == std::string_view::npos)
+			Console()->ExecuteLine(Bind.data(), IConsole::CLIENT_ID_UNSPECIFIED, false);
+		return true;
+	}
 
 	if(str_comp(pBind, "+spectate") == 0 || str_comp(pBind, "toggle_scoreboard_cursor; +spectate") == 0)
 	{
@@ -1812,6 +1922,17 @@ void CViewer::UpdateReplayMultiView(vec2 &Center, float &Zoom)
 	Zoom = CCamera::MultiViewBaseZoom(Graphics()->ScreenAspect(), Max - Min, Speed / Count);
 }
 
+bool CViewer::ZoomReplay(float Factor, float Min, float Max)
+{
+	if(!PlaybackVisible())
+		return false;
+	const float Target = (m_ReplayZoom ? m_ReplayZoom->m_Target : m_ReplayCameraZoom) * Factor;
+	if(std::isfinite(Target) && Target >= Min && Target <= Max)
+		m_ReplayZoom = CReplayZoom{m_ReplayCameraZoom, Target, Client()->LocalTime()};
+	m_AutoCamera = false;
+	return true;
+}
+
 void CViewer::RenderDemoScene()
 {
 	const int Focus = ReplayFocus();
@@ -1844,6 +1965,16 @@ void CViewer::RenderDemoScene()
 	{
 		const auto &Info = *m_Current.m_SpectatorInfo;
 		Center = vec2(Info.m_X, Info.m_Y);
+	}
+	if(m_AutoCamera && CanUseAutoCamera())
+		m_ReplayZoom.reset();
+	if(m_ReplayZoom)
+	{
+		const auto &Manual = *m_ReplayZoom;
+		const float Progress = g_Config.m_ClSmoothZoomTime > 0 ?
+					       std::clamp((Client()->LocalTime() - Manual.m_Start) * 1000.0f / g_Config.m_ClSmoothZoomTime, 0.0f, 1.0f) :
+					       1.0f;
+		Zoom = mix(Manual.m_From, Manual.m_Target, Progress * Progress * (3.0f - 2.0f * Progress));
 	}
 	m_ReplayCameraCenter = Center;
 	m_ReplayCameraZoom = Zoom;
@@ -2241,7 +2372,7 @@ void CViewer::RenderArchivePicker(CUIRect Screen)
 
 	const bool SigningIn = m_Archive.m_Source == 1 && m_aLoginCode[0];
 	const bool ShowSignIn = m_Archive.m_Source == 1 && !SigningIn && m_DDFileAvailable && m_LoginTicket.empty() && m_DeviceProof.empty();
-	const bool ShowDDFile = m_Archive.m_Source == 0 && m_DDNetHasNoReplay && !m_ArchiveBehindPicker;
+	const bool ShowDDFile = m_Archive.m_Source == 0 && m_DDNetHasNoReplay && m_MenuHasDDFile && !m_ArchiveBehindPicker;
 	const bool ShowRetry = !ShowDDFile && m_pArchiveError && !SigningIn && !ShowSignIn;
 	const float Width = std::min(ShowSignIn || SigningIn ? 270.0f : 345.0f, Screen.w - 24.0f);
 	const float Height = 75.0f;
@@ -2272,7 +2403,7 @@ void CViewer::RenderArchivePicker(CUIRect Screen)
 	{
 		Actions.VSplitMid(&Actions, &Return, 8.0f);
 		static CButtonContainer s_Action;
-		if(Menus.DoButton_Menu(&s_Action, ShowSignIn ? Localize("Sign in") : ShowDDFile ? Localize("DDFile demos") :
+		if(Menus.DoButton_Menu(&s_Action, ShowSignIn ? Localize("Sign in") : ShowDDFile ? "DDFile" :
 												  Localize("Retry"),
 			   0, &Actions))
 		{

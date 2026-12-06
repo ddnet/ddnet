@@ -179,6 +179,11 @@ void COfficialReplayCatalog::Update(IEngine &Engine)
 	}
 }
 
+bool COfficialReplayCatalog::HasMap(const char *pMap) const
+{
+	return m_Runs.contains(pMap);
+}
+
 int COfficialReplayCatalog::RankIn(const json_value &MapRanks, double Time, bool Team, std::span<const std::string_view> vPlayers)
 {
 	const auto &Board = MapRanks[Team ? "team_ranks" : "ranks"];
