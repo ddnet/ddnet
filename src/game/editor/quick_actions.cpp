@@ -237,7 +237,6 @@ void CEditor::TestMapLocally()
 	{
 		if(net_addr_is_local(&Client()->ServerAddress()))
 		{
-			OnClose();
 			g_Config.m_ClEditor = 0;
 			char aMapChange[IO_MAX_PATH_LENGTH + 64];
 			str_format(aMapChange, sizeof(aMapChange), "change_map %s", aFilenameNoExt);
@@ -246,8 +245,7 @@ void CEditor::TestMapLocally()
 		}
 	}
 
-	CGameClient *pGameClient = (CGameClient *)Kernel()->RequestInterface<IGameClient>();
-	if(pGameClient->m_LocalServer.IsServerRunning())
+	if(GameClient()->m_LocalServer.IsServerRunning())
 	{
 		m_PopupEventType = CEditor::POPEVENT_RESTART_SERVER;
 		m_PopupEventActivated = true;
@@ -256,11 +254,10 @@ void CEditor::TestMapLocally()
 	{
 		char aMapChange[IO_MAX_PATH_LENGTH + 64];
 		str_format(aMapChange, sizeof(aMapChange), "change_map %s", aFilenameNoExt);
-		if(pGameClient->m_LocalServer.RunServer({"sv_register 0", aMapChange}))
+		if(GameClient()->m_LocalServer.RunServer({"sv_register 0", aMapChange}))
 		{
-			OnClose();
 			g_Config.m_ClEditor = 0;
-			pGameClient->m_LocalServer.Connect();
+			GameClient()->m_LocalServer.Connect();
 		}
 		else
 		{
