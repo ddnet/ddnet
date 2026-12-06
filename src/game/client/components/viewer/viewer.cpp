@@ -539,7 +539,7 @@ std::unique_ptr<CViewer::CReplayMap> CViewer::LoadReplayMap(CDemoPlayer &Player,
 	auto pReplayMap = std::make_unique<CReplayMap>();
 	Storage()->CreateFolder(VIEWER_CACHE, IStorage::TYPE_SAVE);
 	str_format(pReplayMap->m_aPath, sizeof(pReplayMap->m_aPath), "%s/preview-map-%d-%lld.map", VIEWER_CACHE, process_id(), (long long)time_get());
-	const IOHANDLE File = Storage()->OpenFile(pReplayMap->m_aPath, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+	IOHANDLE File = Storage()->OpenFile(pReplayMap->m_aPath, IOFLAG_WRITE, IStorage::TYPE_SAVE);
 	if(!File)
 		return nullptr;
 	const bool Written = io_write(File, pData.get(), MapInfo.m_Size) == MapInfo.m_Size;
@@ -901,12 +901,12 @@ void CViewer::UpdateArchive()
 	if(Ready && m_OfficialDownload)
 	{
 		// The watch server may serve the original demo at the compressed URL.
-		char aMagic[7] = {};
+		unsigned char aMagic[sizeof(gs_aHeaderMarker)]{};
 		IOHANDLE File = Storage()->OpenFile(m_aCompressedDemo, IOFLAG_READ, IStorage::TYPE_SAVE);
 		const auto Read = File ? io_read(File, aMagic, sizeof(aMagic)) : 0;
 		if(File)
 			io_close(File);
-		if(Read == sizeof(aMagic) && std::string_view(aMagic, sizeof(aMagic)) == std::string_view("TWDEMO", 7))
+		if(Read == sizeof(aMagic) && mem_comp(aMagic, gs_aHeaderMarker, sizeof(aMagic)) == 0)
 		{
 			const bool Moved = Storage()->RenameFile(m_aCompressedDemo, m_aTemporaryDemo, IStorage::TYPE_SAVE);
 			if(Moved)
@@ -2052,7 +2052,7 @@ void CViewer::ReturnFromArchive()
 	if(m_ArchiveBehindPicker)
 	{
 		CancelArchiveRequest();
-		m_Archive = std::move(*m_ArchiveBehindPicker);
+		m_Archive = *m_ArchiveBehindPicker;
 		m_ArchiveBehindPicker.reset();
 		m_ArchivePickerOpen = false;
 		m_NextSource = m_NextRunIndex = -1;

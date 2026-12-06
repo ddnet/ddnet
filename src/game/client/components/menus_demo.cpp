@@ -112,7 +112,8 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 	const bool MenuActive = InGameViewer ? Viewer.ControlsVisible() : m_MenuActive;
 	const bool DemoPopupOpen = m_DemoPlayerState != DEMOPLAYER_NONE;
 	const bool BlockPlaybackInput = !pPlayer || (InGameViewer && (Viewer.ArchivePickerOpen() || Viewer.ReplaySelectorOpen()));
-	const unsigned PlaybackClick = BlockPlaybackInput ? 0 : BUTTONFLAG_LEFT;
+	constexpr unsigned LeftClick = BUTTONFLAG_LEFT;
+	const unsigned PlaybackClick = BlockPlaybackInput ? 0U : LeftClick;
 	const unsigned SliceClick = BlockPlaybackInput ? 0 : (BUTTONFLAG_LEFT | BUTTONFLAG_RIGHT);
 	int &SliceBegin = InGameViewer ? Viewer.SliceBegin() : g_Config.m_ClDemoSliceBegin;
 	int &SliceEnd = InGameViewer ? Viewer.SliceEnd() : g_Config.m_ClDemoSliceEnd;
@@ -779,7 +780,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 	// close button
 	ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
 	static CButtonContainer s_ExitButton;
-	if(Ui()->DoButton_FontIcon(&s_ExitButton, FontIcon::XMARK, 0, &Button, InGameViewer ? BUTTONFLAG_LEFT : PlaybackClick) ||
+	if(Ui()->DoButton_FontIcon(&s_ExitButton, FontIcon::XMARK, 0, &Button, InGameViewer ? LeftClick : PlaybackClick) ||
 		(!InGameViewer && Input()->KeyPress(KEY_C) && !GameClient()->m_GameConsole.IsActive() && !DemoPopupOpen))
 	{
 		if(InGameViewer)

@@ -3,12 +3,12 @@
 #ifndef GAME_CLIENT_COMPONENTS_EFFECTS_H
 #define GAME_CLIENT_COMPONENTS_EFFECTS_H
 
+#include <base/color.h>
 #include <base/vmath.h>
 
 #include <game/client/component.h>
 
 class CParticles;
-class ColorRGBA;
 
 class CEffects : public CComponent
 {

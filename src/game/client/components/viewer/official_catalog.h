@@ -57,7 +57,7 @@ private:
 	std::shared_ptr<IHttpRequest> m_pRanksRequest;
 	std::unique_ptr<json_value, decltype(&json_value_free)> m_pRanks{nullptr, json_value_free};
 	std::string m_RanksMap;
-	std::chrono::steady_clock::time_point m_RanksExpire{};
+	std::chrono::steady_clock::time_point m_RanksExpire;
 	bool m_RanksRead = false;
 
 	using CMapRuns = std::unordered_map<std::string, std::vector<CRun>>;
@@ -67,7 +67,7 @@ private:
 	std::shared_ptr<IHttpRequest> m_pRequest;
 	std::shared_ptr<CParseJob> m_pParseJob;
 	std::optional<int64_t> m_LastModified;
-	std::chrono::steady_clock::time_point m_NextRefresh{};
+	std::chrono::steady_clock::time_point m_NextRefresh;
 };
 
 #endif

@@ -10,9 +10,10 @@
 #include <engine/shared/protocol.h>
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <iterator>
+#include <locale>
+#include <sstream>
 #include <string_view>
 #include <utility>
 
@@ -32,18 +33,25 @@ namespace
 		       Name.substr(0, Name.size() - 8).find_first_not_of("0123456789abcdef-") == std::string_view::npos;
 	}
 
+	double ParseSeconds(std::string_view Time)
+	{
+		if(Time.empty() || Time.front() == '+')
+			return 0;
+		std::istringstream Stream{std::string(Time)};
+		Stream.imbue(std::locale::classic());
+		double Seconds = 0;
+		if(!(Stream >> std::noskipws >> Seconds) || !Stream.eof() || !std::isfinite(Seconds))
+			return 0;
+		return Seconds;
+	}
+
 	double RunTime(const json_value &Value)
 	{
 		if(Value.type == json_integer)
 			return static_cast<double>(Value.u.integer);
 		if(Value.type == json_double)
 			return Value.u.dbl;
-		const auto Time = Text(Value);
-		if(Time.empty())
-			return 0;
-		double Seconds;
-		const auto [pEnd, Error] = std::from_chars(Time.data(), Time.data() + Time.size(), Seconds);
-		return Error == std::errc{} && pEnd == Time.data() + Time.size() ? Seconds : 0;
+		return ParseSeconds(Text(Value));
 	}
 } // namespace
 
@@ -193,6 +201,7 @@ int COfficialReplayCatalog::RankIn(const json_value &MapRanks, double Time, bool
 		if(Players.type != json_array || Players.u.array.length != vPlayers.size())
 			continue;
 		std::vector<std::string_view> vNames;
+		vNames.reserve(Players.u.array.length);
 		for(unsigned j = 0; j < Players.u.array.length; ++j)
 			vNames.push_back(Text(Players[j]));
 		std::sort(vNames.begin(), vNames.end());
@@ -277,9 +286,8 @@ int COfficialReplayCatalog::PlayerDemoRank(const char *pMap, std::string_view De
 	if(Separator == std::string_view::npos || Result.substr(Separator + 1) != RecordedPlayer)
 		return -1;
 	const auto Seconds = Result.substr(0, Separator);
-	double Time;
-	const auto [pEnd, Error] = std::from_chars(Seconds.data(), Seconds.data() + Seconds.size(), Time, std::chars_format::fixed);
-	if(Error != std::errc{} || pEnd != Seconds.data() + Seconds.size() || !std::isfinite(Time) || Time <= 0)
+	const double Time = ParseSeconds(Seconds);
+	if(Time <= 0 || Seconds.find_first_of("eE") != std::string_view::npos)
 		return -1;
 
 	if(!Team.empty() && std::find(Team.begin(), Team.end(), RecordedPlayer) == Team.end())
