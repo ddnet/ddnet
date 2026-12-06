@@ -369,8 +369,7 @@ void CMapView::Render(CUIRect View)
 						for(size_t k = 0; k < NumEditLayers; k++)
 						{
 							const auto &pLayer = apEditLayers[k].second;
-							const size_t BrushIndex = k % Editor()->m_pBrush->m_vpLayers.size();
-							if(CLayer *pBrushLayer = Editor()->m_pBrush->FindBrushLayer(*pLayer, BrushIndex))
+							if(CLayer *pBrushLayer = Editor()->m_pBrush->FindBrushLayer(*pLayer, k))
 								pLayer->BrushDraw(pBrushLayer, vec2(wx, wy));
 						}
 					}
@@ -422,8 +421,7 @@ void CMapView::Render(CUIRect View)
 						for(size_t k = 0; k < NumEditLayers; k++)
 						{
 							const auto &pLayer = apEditLayers[k].second;
-							const size_t BrushIndex = Editor()->m_pBrush->m_vpLayers.size() == NumEditLayers ? k : 0;
-							CLayer *pBrushLayer = Editor()->m_pBrush->FindBrushLayer(*pLayer, BrushIndex);
+							CLayer *pBrushLayer = Editor()->m_pBrush->FindBrushLayer(*pLayer, k);
 							if(Empty || pBrushLayer)
 								pLayer->FillSelection(Empty, pBrushLayer, r);
 						}
@@ -459,8 +457,7 @@ void CMapView::Render(CUIRect View)
 						for(size_t k = 0; k < NumEditLayers; k++)
 						{
 							const auto &pLayer = apEditLayers[k].second;
-							const size_t BrushIndex = Editor()->m_pBrush->m_vpLayers.size() == NumEditLayers ? k : 0;
-							if(CLayer *pBrushLayer = Editor()->m_pBrush->FindBrushLayer(*pLayer, BrushIndex))
+							if(CLayer *pBrushLayer = Editor()->m_pBrush->FindBrushLayer(*pLayer, k))
 								pLayer->BrushPlace(pBrushLayer, vec2(wx, wy));
 						}
 					}

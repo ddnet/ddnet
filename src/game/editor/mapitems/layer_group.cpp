@@ -181,21 +181,22 @@ int CLayerGroup::MoveLayer(int IndexFrom, int IndexTo)
 
 CLayer *CLayerGroup::FindBrushLayer(const CLayer &Target, size_t PreferredIndex) const
 {
-	if(Target.m_Type == LAYERTYPE_TILES)
-	{
-		const int Flags = static_cast<const CLayerTiles &>(Target).TilemapFlags();
-		if(Flags != 0)
-		{
-			const auto It = std::ranges::find_if(m_vpLayers, [Flags](const auto &pLayer) {
-				return pLayer->m_Type == LAYERTYPE_TILES && static_cast<const CLayerTiles &>(*pLayer).TilemapFlags() == Flags;
-			});
-			return It == m_vpLayers.end() ? nullptr : It->get();
-		}
-	}
+	if(m_vpLayers.empty())
+		return nullptr;
 
-	if(PreferredIndex < m_vpLayers.size() && m_vpLayers[PreferredIndex]->m_Type == Target.m_Type)
-		return m_vpLayers[PreferredIndex].get();
-	return nullptr;
+	const int Flags = Target.m_Type == LAYERTYPE_TILES ? static_cast<const CLayerTiles &>(Target).TilemapFlags() : 0;
+	const auto Matches = [&Target, Flags](const auto &pLayer) {
+		return pLayer->m_Type == Target.m_Type && (Flags == 0 || static_cast<const CLayerTiles &>(*pLayer).TilemapFlags() == Flags);
+	};
+
+	const auto &pPreferredLayer = m_vpLayers[PreferredIndex % m_vpLayers.size()];
+	if(Matches(pPreferredLayer))
+		return pPreferredLayer.get();
+	if(Flags == 0)
+		return nullptr;
+
+	const auto It = std::ranges::find_if(m_vpLayers, Matches);
+	return It == m_vpLayers.end() ? nullptr : It->get();
 }
 
 bool CLayerGroup::IsEmpty() const
