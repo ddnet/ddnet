@@ -307,6 +307,58 @@ void ExecuteAndroidServerCommand(const char *pCommand)
 	pEnv->DeleteLocalRef(ActivityClass);
 }
 
+std::string ReadAndroidViewerDeviceProof()
+{
+	JNIEnv *pEnv = static_cast<JNIEnv *>(SDL_AndroidGetJNIEnv());
+	if(!pEnv)
+		return {};
+
+	jobject Activity = (jobject)SDL_AndroidGetActivity();
+	if(!Activity)
+		return {};
+	jclass ActivityClass = pEnv->GetObjectClass(Activity);
+	jmethodID Method = ActivityClass ? pEnv->GetMethodID(ActivityClass, "readViewerDeviceProof", "()Ljava/lang/String;") : nullptr;
+	jstring Saved = Method ? (jstring)pEnv->CallObjectMethod(Activity, Method) : nullptr;
+	std::string Proof;
+	if(Saved)
+	{
+		const char *pSaved = pEnv->GetStringUTFChars(Saved, nullptr);
+		if(pSaved)
+		{
+			Proof = pSaved;
+			pEnv->ReleaseStringUTFChars(Saved, pSaved);
+		}
+		pEnv->DeleteLocalRef(Saved);
+	}
+	if(pEnv->ExceptionCheck())
+		pEnv->ExceptionClear();
+	pEnv->DeleteLocalRef(ActivityClass);
+	pEnv->DeleteLocalRef(Activity);
+	return Proof;
+}
+
+bool StoreAndroidViewerDeviceProof(const char *pProof)
+{
+	JNIEnv *pEnv = static_cast<JNIEnv *>(SDL_AndroidGetJNIEnv());
+	if(!pEnv)
+		return false;
+
+	jobject Activity = (jobject)SDL_AndroidGetActivity();
+	if(!Activity)
+		return false;
+	jclass ActivityClass = pEnv->GetObjectClass(Activity);
+	jmethodID Method = ActivityClass ? pEnv->GetMethodID(ActivityClass, "storeViewerDeviceProof", "(Ljava/lang/String;)Z") : nullptr;
+	jstring Proof = Method && pProof ? pEnv->NewStringUTF(pProof) : nullptr;
+	const bool Stored = Method && (!pProof || Proof) && pEnv->CallBooleanMethod(Activity, Method, Proof);
+	const bool Failed = pEnv->ExceptionCheck();
+	if(Failed)
+		pEnv->ExceptionClear();
+	pEnv->DeleteLocalRef(Proof);
+	pEnv->DeleteLocalRef(ActivityClass);
+	pEnv->DeleteLocalRef(Activity);
+	return Stored && !Failed;
+}
+
 bool IsAndroidServerRunning()
 {
 	JNIEnv *pEnv = static_cast<JNIEnv *>(SDL_AndroidGetJNIEnv());

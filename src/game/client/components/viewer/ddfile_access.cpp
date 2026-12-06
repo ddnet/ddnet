@@ -11,6 +11,10 @@
 
 #include <game/localization.h>
 
+#if defined(CONF_PLATFORM_ANDROID)
+#include <android/android_main.h>
+#endif
+
 #if defined(CONF_FAMILY_WINDOWS)
 #include <windows.h>
 // wincrypt.h requires Windows types from windows.h.
@@ -67,6 +71,9 @@ std::string CViewer::ReadDeviceProof()
 	SecureZeroMemory(Output.pbData, Output.cbData);
 	LocalFree(Output.pbData);
 	return Proof;
+#elif defined(CONF_PLATFORM_ANDROID)
+	std::string Proof = ReadAndroidViewerDeviceProof();
+	return ValidProof(Proof) ? Proof : std::string();
 #else
 	return {};
 #endif
@@ -93,6 +100,9 @@ void CViewer::SaveDeviceProof(std::string_view Proof)
 			Storage()->RemoveFile(aTemporary, IStorage::TYPE_SAVE);
 	}
 	LocalFree(Output.pbData);
+#elif defined(CONF_PLATFORM_ANDROID)
+	if(ValidProof(Proof) && StoreAndroidViewerDeviceProof(std::string(Proof).c_str()))
+		m_DeviceProof.assign(Proof);
 #endif
 }
 
@@ -140,6 +150,9 @@ void CViewer::FinishDeviceRenewal(const IHttpRequest &Request, int Status)
 #if defined(CONF_FAMILY_WINDOWS)
 		if(Stored == m_DeviceProof)
 			Storage()->RemoveFile(VIEWER_DEVICE, IStorage::TYPE_SAVE);
+#elif defined(CONF_PLATFORM_ANDROID)
+		if(Stored == m_DeviceProof)
+			StoreAndroidViewerDeviceProof(nullptr);
 #endif
 		m_DeviceProof = Stored == m_DeviceProof ? std::string() : Stored;
 		if(m_DeviceProof.empty())
@@ -170,7 +183,7 @@ void CViewer::StartLogin()
 	sha256_str(sha256(m_aLoginProof, sizeof(m_aLoginProof) - 1), aChallenge, sizeof(aChallenge));
 	str_copy(m_aLoginCode, aChallenge);
 	char aUrl[256];
-#if defined(CONF_FAMILY_WINDOWS)
+#if defined(CONF_FAMILY_WINDOWS) || defined(CONF_PLATFORM_ANDROID)
 	str_format(aUrl, sizeof(aUrl), "%s?request=%s&project=%s&remember=1", VIEWER_CONNECT_API, aChallenge, m_pArchiveProject);
 #else
 	str_format(aUrl, sizeof(aUrl), "%s?request=%s&project=%s", VIEWER_CONNECT_API, aChallenge, m_pArchiveProject);
