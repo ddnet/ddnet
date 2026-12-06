@@ -35,6 +35,8 @@
 static constexpr float FONT_SIZE = 10.0f;
 static constexpr float LINE_SPACING = 1.0f;
 
+static constexpr float STATE_CHANGE_DURATION = 0.1f;
+
 class CConsoleLogger : public ILogger
 {
 	CGameConsole *m_pConsole;
@@ -1019,8 +1021,8 @@ CGameConsole::CGameConsole() :
 {
 	m_ConsoleType = CONSOLETYPE_LOCAL;
 	m_ConsoleState = CONSOLE_CLOSED;
+	m_StateChangeStart = 0.0f;
 	m_StateChangeEnd = 0.0f;
-	m_StateChangeDuration = 0.1f;
 
 	m_pConsoleLogger = new CConsoleLogger(this);
 }
@@ -1178,8 +1180,9 @@ void CGameConsole::OnRender()
 	CInstance *pConsole = CurrentConsole();
 
 	const float MaxConsoleHeight = Screen.h * 3 / 5.0f;
-	float Progress = (Client()->GlobalTime() - (m_StateChangeEnd - m_StateChangeDuration)) / m_StateChangeDuration;
+	float Progress = (Client()->GlobalTime() - m_StateChangeStart) / (m_StateChangeEnd - m_StateChangeStart);
 
+	dbg_assert(Progress >= 0.0f, "Invalid Progress: %f", Progress);
 	if(Progress >= 1.0f)
 	{
 		if(m_ConsoleState == CONSOLE_CLOSING)
@@ -1661,7 +1664,7 @@ void CGameConsole::OnMessage(int MsgType, void *pRawMsg)
 bool CGameConsole::OnInput(const IInput::CEvent &Event)
 {
 	// accept input when opening, but not at first frame to discard the input that caused the console to open
-	if(m_ConsoleState != CONSOLE_OPEN && (m_ConsoleState != CONSOLE_OPENING || m_StateChangeEnd == Client()->GlobalTime() + m_StateChangeDuration))
+	if(m_ConsoleState != CONSOLE_OPEN && (m_ConsoleState != CONSOLE_OPENING || m_StateChangeStart == Client()->GlobalTime()))
 		return false;
 	if((Event.m_Key >= KEY_F1 && Event.m_Key <= KEY_F12) || (Event.m_Key >= KEY_F13 && Event.m_Key <= KEY_F24))
 		return false;
@@ -1689,14 +1692,15 @@ void CGameConsole::Toggle(int Type)
 	{
 		if(m_ConsoleState == CONSOLE_CLOSED || m_ConsoleState == CONSOLE_OPEN)
 		{
-			m_StateChangeEnd = Client()->GlobalTime() + m_StateChangeDuration;
+			m_StateChangeStart = Client()->GlobalTime();
+			m_StateChangeEnd = m_StateChangeStart + STATE_CHANGE_DURATION;
 		}
 		else
 		{
-			float Progress = m_StateChangeEnd - Client()->GlobalTime();
-			float ReversedProgress = m_StateChangeDuration - Progress;
-
-			m_StateChangeEnd = Client()->GlobalTime() + ReversedProgress;
+			const float Progress = std::min(Client()->GlobalTime() - m_StateChangeStart, STATE_CHANGE_DURATION);
+			const float ReversedProgress = std::max(STATE_CHANGE_DURATION - Progress, STATE_CHANGE_DURATION * 0.01f);
+			m_StateChangeStart = Client()->GlobalTime();
+			m_StateChangeEnd = m_StateChangeStart + ReversedProgress;
 		}
 
 		if(m_ConsoleState == CONSOLE_CLOSED || m_ConsoleState == CONSOLE_CLOSING)

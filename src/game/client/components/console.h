@@ -158,8 +158,8 @@ class CGameConsole : public CComponent
 
 	int m_ConsoleType;
 	int m_ConsoleState;
+	float m_StateChangeStart;
 	float m_StateChangeEnd;
-	float m_StateChangeDuration;
 
 	bool m_WantsSelectionCopy = false;
 	CUi::CTouchState m_TouchState;
