@@ -1474,7 +1474,7 @@ void CViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 				IntsToStr(Info.m_aSkin, std::size(Info.m_aSkin), Appearance.m_aSkin, sizeof(Appearance.m_aSkin));
 				if(!CSkin::IsValidName(Appearance.m_aSkin))
 					str_copy(Appearance.m_aSkin, "default");
-				Appearance.m_Country = Info.m_Country;
+				Appearance.m_Country = in_range(Info.m_Country, CountryCode::MINIMUM, CountryCode::MAXIMUM) ? Info.m_Country : CountryCode::DEFAULT;
 				Appearance.m_CustomColors = Info.m_UseCustomColor != 0;
 				Appearance.m_BodyColor = Info.m_ColorBody;
 				Appearance.m_FeetColor = Info.m_ColorFeet;
