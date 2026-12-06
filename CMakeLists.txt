@@ -2311,7 +2311,6 @@ set_src(ENGINE_INTERFACE GLOB src/engine
   console.h
   demo.h
   discord.h
-  editor.h
   engine.h
   favorites.h
   font_icons.h

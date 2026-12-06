@@ -56,7 +56,6 @@
 #include <engine/client/enums.h>
 #include <engine/demo.h>
 #include <engine/discord.h>
-#include <engine/editor.h>
 #include <engine/engine.h>
 #include <engine/favorites.h>
 #include <engine/friends.h>
@@ -77,6 +76,7 @@
 #include <generated/protocolglue.h>
 
 #include <game/client/projectile_data.h>
+#include <game/editor/editor.h>
 #include <game/localization.h>
 #include <game/mapitems.h>
 #include <game/teamscore.h>
@@ -108,7 +108,7 @@ void CGameClient::OnConsoleInit()
 	m_pStorage = Kernel()->RequestInterface<IStorage>();
 	m_pDemoPlayer = Kernel()->RequestInterface<IDemoPlayer>();
 	m_pServerBrowser = Kernel()->RequestInterface<IServerBrowser>();
-	m_pEditor = Kernel()->RequestInterface<IEditor>();
+	m_pEditor = new CEditor;
 	m_pFavorites = Kernel()->RequestInterface<IFavorites>();
 	m_pFriends = Kernel()->RequestInterface<IFriends>();
 	m_pFoes = Client()->Foes();
@@ -373,6 +373,8 @@ void CGameClient::OnInit()
 	// update and swap after font loading, they are quite huge
 	Client()->UpdateAndSwap();
 
+	Editor()->OnInit(this);
+
 	const char *pLoadingDDNetCaption = Localize("Loading DDNet Client");
 	const char *pLoadingMessageComponents = Localize("Initializing components");
 	const char *pLoadingMessageComponentsSpecial = Localize("Why are you slowmo replaying to read this?");
@@ -450,6 +452,27 @@ void CGameClient::OnInit()
 void CGameClient::OnUpdate()
 {
 	HandleLanguageChanged();
+
+	if(g_Config.m_ClEditor)
+	{
+		if(!m_EditorActive)
+		{
+			Input()->MouseModeRelative();
+			OnActivateEditor();
+			Editor()->OnActivate();
+			m_EditorActive = true;
+		}
+	}
+	else if(m_EditorActive)
+	{
+		Editor()->OnClose();
+		m_EditorActive = false;
+	}
+	if(m_EditorActive)
+	{
+		Editor()->OnUpdate();
+		return;
+	}
 
 	CUIElementBase::Init(Ui()); // update static pointer because game and editor use separate UI
 
@@ -768,6 +791,12 @@ void CGameClient::UpdatePositions()
 
 void CGameClient::OnRender()
 {
+	if(m_EditorActive)
+	{
+		Editor()->OnRender();
+		return;
+	}
+
 	const ColorRGBA ClearColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClOverlayEntities ? g_Config.m_ClBackgroundEntitiesColor : g_Config.m_ClBackgroundColor));
 	Graphics()->Clear(ClearColor.r, ClearColor.g, ClearColor.b);
 
@@ -1276,6 +1305,9 @@ void CGameClient::OnStateChange(int NewState, int OldState)
 
 void CGameClient::OnShutdown()
 {
+	delete m_pEditor;
+	m_pEditor = nullptr;
+
 	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnShutdown();
 
@@ -1288,7 +1320,7 @@ void CGameClient::OnEnterGame()
 
 void CGameClient::OnGameOver()
 {
-	if(Client()->State() != IClient::STATE_DEMOPLAYBACK && g_Config.m_ClEditor == 0)
+	if(Client()->State() != IClient::STATE_DEMOPLAYBACK && !m_EditorActive)
 		Client()->AutoScreenshot_Start();
 }
 
@@ -1320,10 +1352,31 @@ void CGameClient::OnFlagGrab(int TeamId)
 
 void CGameClient::OnWindowResize()
 {
+	Editor()->OnWindowResize();
+
 	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnWindowResize();
 
 	Ui()->OnWindowResize();
+}
+
+bool CGameClient::HasUnsavedData() const
+{
+	return Editor()->HasUnsavedData() ||
+	       (g_Config.m_ClConfirmQuitTime >= 0 && CurrentRaceTime() / 60 >= g_Config.m_ClConfirmQuitTime);
+}
+
+bool CGameClient::OnMapDrop(const char *pFilename, int StorageType)
+{
+	return Editor()->OnMapDrop(pFilename, StorageType);
+}
+
+void CGameClient::OnChatMention()
+{
+	if(m_EditorActive)
+	{
+		Editor()->OnChatMention();
+	}
 }
 
 void CGameClient::OnLanguageChange()
@@ -2523,7 +2576,7 @@ std::function<bool(int, int, int, int)> CGameClient::GetScoreComparator(bool Tim
 void CGameClient::UpdateEditorIngameMoved()
 {
 	const bool LocalCharacterMoved = m_Snap.m_pLocalCharacter && m_Snap.m_pLocalPrevCharacter && (m_Snap.m_pLocalCharacter->m_X != m_Snap.m_pLocalPrevCharacter->m_X || m_Snap.m_pLocalCharacter->m_Y != m_Snap.m_pLocalPrevCharacter->m_Y);
-	if(!g_Config.m_ClEditor)
+	if(!m_EditorActive)
 	{
 		m_EditorMovementDelay = 5;
 	}

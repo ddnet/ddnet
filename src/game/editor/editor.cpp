@@ -3726,7 +3726,6 @@ void CEditor::RenderMenubar(CUIRect MenuBar)
 	static int s_CloseButton = 0;
 	if(DoButton_Editor(&s_CloseButton, "×", 0, &Close, BUTTONFLAG_LEFT, "[Escape] Exit from the editor."))
 	{
-		OnClose();
 		g_Config.m_ClEditor = 0;
 	}
 }
@@ -3749,7 +3748,6 @@ void CEditor::Exit()
 	}
 	else
 	{
-		OnClose();
 		g_Config.m_ClEditor = 0;
 	}
 }
@@ -4065,7 +4063,6 @@ void CEditor::Render()
 
 	if(m_Dialog == DIALOG_NONE && !m_PopupEventActivated && Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 	{
-		OnClose();
 		g_Config.m_ClEditor = 0;
 	}
 
@@ -4278,7 +4275,6 @@ void CEditor::RenderMousePointer()
 
 void CEditor::RenderIngameEntities(const CLayerGroup &Group, const CLayerTiles &TilesLayer)
 {
-	const CGameClient *pGameClient = (CGameClient *)Kernel()->RequestInterface<IGameClient>();
 	const float TileSize = 32.f;
 
 	const bool DDNetOrCustomEntities = std::find_if(std::begin(gs_apModEntitiesNames), std::end(gs_apModEntitiesNames),
@@ -4344,7 +4340,7 @@ void CEditor::RenderIngameEntities(const CLayerGroup &Group, const CLayerTiles &
 						const int Length = (IndexDoorLength - ENTITY_LASER_SHORT + 1) * 3;
 						const vec2 Pos = vec2(x + 0.5f, y + 0.5f);
 						const vec2 To = Pos + normalize(vec2(Offset.x, Offset.y)) * Length;
-						pGameClient->m_Items.RenderLaser(To * TileSize, Pos * TileSize, DoorOuterColor, DoorInnerColor, 0.0f, 0.0f, LASERTYPE_DOOR);
+						GameClient()->m_Items.RenderLaser(To * TileSize, Pos * TileSize, DoorOuterColor, DoorInnerColor, 0.0f, 0.0f, LASERTYPE_DOOR);
 					}
 				}
 			}
@@ -4358,21 +4354,21 @@ void CEditor::RenderIngameEntities(const CLayerGroup &Group, const CLayerTiles &
 
 				if(Index == ENTITY_FLAGSTAND_RED)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpriteFlagRed);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteFlagRed);
 					Scale = vec2(42, 84);
 					VisualSize = 1;
 					Pos.y -= (Scale.y / 2.f) * 0.75f;
 				}
 				else if(Index == ENTITY_FLAGSTAND_BLUE)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpriteFlagBlue);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteFlagBlue);
 					Scale = vec2(42, 84);
 					VisualSize = 1;
 					Pos.y -= (Scale.y / 2.f) * 0.75f;
 				}
 				else if(Index == ENTITY_ARMOR_1)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpritePickupArmor);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpritePickupArmor);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_HEALTH, Scale.x, Scale.y);
 					VisualSize = 64;
 				}
@@ -4380,61 +4376,61 @@ void CEditor::RenderIngameEntities(const CLayerGroup &Group, const CLayerTiles &
 				{
 					if(DDNetOrCustomEntities)
 					{
-						Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpritePickupFreeze);
+						Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpritePickupFreeze);
 						Graphics()->GetSpriteScale(SPRITE_PICKUP_FREEZE, Scale.x, Scale.y);
 					}
 					else
 					{
-						Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpritePickupHealth);
+						Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpritePickupHealth);
 						Graphics()->GetSpriteScale(SPRITE_PICKUP_HEALTH, Scale.x, Scale.y);
 					}
 					VisualSize = 64;
 				}
 				else if(Index == ENTITY_WEAPON_SHOTGUN)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_aSpritePickupWeapons[WEAPON_SHOTGUN]);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpritePickupWeapons[WEAPON_SHOTGUN]);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_SHOTGUN, Scale.x, Scale.y);
 					VisualSize = g_pData->m_Weapons.m_aId[WEAPON_SHOTGUN].m_VisualSize;
 				}
 				else if(Index == ENTITY_WEAPON_GRENADE)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_aSpritePickupWeapons[WEAPON_GRENADE]);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpritePickupWeapons[WEAPON_GRENADE]);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_GRENADE, Scale.x, Scale.y);
 					VisualSize = g_pData->m_Weapons.m_aId[WEAPON_GRENADE].m_VisualSize;
 				}
 				else if(Index == ENTITY_POWERUP_NINJA)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_aSpritePickupWeapons[WEAPON_NINJA]);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpritePickupWeapons[WEAPON_NINJA]);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_NINJA, Scale.x, Scale.y);
 					VisualSize = 128;
 				}
 				else if(Index == ENTITY_WEAPON_LASER)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_aSpritePickupWeapons[WEAPON_LASER]);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpritePickupWeapons[WEAPON_LASER]);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_LASER, Scale.x, Scale.y);
 					VisualSize = g_pData->m_Weapons.m_aId[WEAPON_LASER].m_VisualSize;
 				}
 				else if(Index == ENTITY_ARMOR_SHOTGUN)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpritePickupArmorShotgun);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpritePickupArmorShotgun);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_ARMOR_SHOTGUN, Scale.x, Scale.y);
 					VisualSize = 64;
 				}
 				else if(Index == ENTITY_ARMOR_GRENADE)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpritePickupArmorGrenade);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpritePickupArmorGrenade);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_ARMOR_GRENADE, Scale.x, Scale.y);
 					VisualSize = 64;
 				}
 				else if(Index == ENTITY_ARMOR_NINJA)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpritePickupArmorNinja);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpritePickupArmorNinja);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_ARMOR_NINJA, Scale.x, Scale.y);
 					VisualSize = 64;
 				}
 				else if(Index == ENTITY_ARMOR_LASER)
 				{
-					Graphics()->TextureSet(pGameClient->m_GameSkin.m_SpritePickupArmorLaser);
+					Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpritePickupArmorLaser);
 					Graphics()->GetSpriteScale(SPRITE_PICKUP_ARMOR_LASER, Scale.x, Scale.y);
 					VisualSize = 64;
 				}
@@ -4600,18 +4596,19 @@ IGraphics::CTextureHandle CEditor::GetEntitiesTexture()
 	return m_EntitiesTexture;
 }
 
-void CEditor::Init()
+void CEditor::OnInit(CGameClient *pGameClient)
 {
-	m_pInput = Kernel()->RequestInterface<IInput>();
-	m_pClient = Kernel()->RequestInterface<IClient>();
-	m_pConfigManager = Kernel()->RequestInterface<IConfigManager>();
+	m_pGameClient = pGameClient;
+	m_pInput = pGameClient->Input();
+	m_pClient = pGameClient->Client();
+	m_pConfigManager = pGameClient->ConfigManager();
 	m_pConfig = m_pConfigManager->Values();
-	m_pEngine = Kernel()->RequestInterface<IEngine>();
-	m_pGraphics = Kernel()->RequestInterface<IGraphics>();
-	m_pTextRender = Kernel()->RequestInterface<ITextRender>();
-	m_pStorage = Kernel()->RequestInterface<IStorage>();
-	m_pSound = Kernel()->RequestInterface<ISound>();
-	m_UI.Init(Kernel());
+	m_pEngine = pGameClient->Engine();
+	m_pGraphics = pGameClient->Graphics();
+	m_pTextRender = pGameClient->TextRender();
+	m_pStorage = pGameClient->Storage();
+	m_pSound = pGameClient->Sound();
+	m_UI.Init(pGameClient->Kernel());
 	m_UI.SetDispatchInputCallback([this](const IInput::CEvent &Event) {
 		OnInput(Event);
 	});
@@ -4976,20 +4973,17 @@ void CEditor::OnDialogClose()
 
 void CEditor::LoadIngameMap()
 {
-	CGameClient *pGameClient = (CGameClient *)Kernel()->RequestInterface<IGameClient>();
-
-	if(Load(pGameClient->Map()->Path(), IStorage::TYPE_SAVE))
+	if(Load(GameClient()->Map()->Path(), IStorage::TYPE_SAVE))
 	{
-		Map()->m_ValidSaveFilename = !str_startswith(pGameClient->Map()->Path(), "downloadedmaps/");
+		Map()->m_ValidSaveFilename = !str_startswith(GameClient()->Map()->Path(), "downloadedmaps/");
 	}
 	else
 	{
-		Load(pGameClient->Map()->Path(), IStorage::TYPE_ALL);
+		Load(GameClient()->Map()->Path(), IStorage::TYPE_ALL);
 		Map()->m_ValidSaveFilename = false;
 	}
 
-	vec2 Center = pGameClient->m_Camera.m_Center;
-	MapView()->SetWorldOffset(Center);
+	MapView()->SetWorldOffset(GameClient()->m_Camera.m_Center);
 }
 
 bool CEditor::Save(const char *pFilename)
@@ -5006,10 +5000,19 @@ bool CEditor::Save(const char *pFilename)
 	return Map()->Save(pFilename, ErrorHandler);
 }
 
-bool CEditor::HandleMapDrop(const char *pFilename, int StorageType)
+bool CEditor::OnMapDrop(const char *pFilename, int StorageType)
 {
 	OnDialogClose();
-	return Load(pFilename, StorageType);
+	const bool Success = Load(pFilename, StorageType);
+	if(Success)
+	{
+		g_Config.m_ClEditor = 1;
+	}
+	else
+	{
+		log_error("editor", "editing passed map file '%s' failed", pFilename);
+	}
+	return Success;
 }
 
 bool CEditor::Load(const char *pFilename, int StorageType)
@@ -5212,5 +5215,3 @@ void CEditor::AdjustBrushSpecialTiles(bool UseNextFree, int AdjustModifiers, int
 		}
 	}
 }
-
-IEditor *CreateEditor() { return new CEditor; }
