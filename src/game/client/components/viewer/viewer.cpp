@@ -88,9 +88,10 @@ namespace
 
 	void EvolveReplayCharacter(CNetObj_Character &Character, int Tick, CCollision &Collision)
 	{
-		// A recorded snapshot can contain an old predicted core. Bound the work for archive files.
+		// Bound prediction work and leave room for the hook timer to advance.
 		const int64_t TicksToEvolve = static_cast<int64_t>(Tick) - Character.m_Tick;
-		if(Character.m_Tick > 0 && TicksToEvolve > 0 && TicksToEvolve <= 3 * SERVER_TICK_SPEED)
+		if(Character.m_Tick > 0 && TicksToEvolve > 0 && TicksToEvolve <= 3 * SERVER_TICK_SPEED &&
+			static_cast<int64_t>(Character.m_HookTick) + TicksToEvolve <= std::numeric_limits<int>::max())
 			CCharacterCore::EvolveSnapshot(Character, Tick, &Collision);
 	}
 
