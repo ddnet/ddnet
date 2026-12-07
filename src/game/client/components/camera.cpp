@@ -459,17 +459,16 @@ void CCamera::ConZoomMinus(IConsole::IResult *pResult, void *pUserData)
 void CCamera::ConZoom(IConsole::IResult *pResult, void *pUserData)
 {
 	CCamera *pSelf = (CCamera *)pUserData;
-	if(!pSelf->ZoomAllowed())
+	bool IsReset = !pResult->NumArguments();
+	float TargetLevel = !IsReset ? pResult->GetFloat(0) : g_Config.m_ClDefaultZoom;
+	const float Target = CCamera::ZoomStepsToValue(TargetLevel - 10.0f);
+	if(pSelf->GameClient()->m_Viewer.ZoomReplay(Target, pSelf->MinZoomLevel(), pSelf->MaxZoomLevel(), false) || !pSelf->ZoomAllowed())
 		return;
 
-	bool IsReset = !pResult->NumArguments();
-
-	float TargetLevel = !IsReset ? pResult->GetFloat(0) : g_Config.m_ClDefaultZoom;
-
 	if(!pSelf->CanUseAutoSpecCamera() || !pSelf->m_CanUseCameraInfo)
-		pSelf->ChangeZoom(CCamera::ZoomStepsToValue(TargetLevel - 10.0f), pSelf->GameClient()->m_Snap.m_SpecInfo.m_Active && pSelf->GameClient()->m_MultiView.IsActivated() ? g_Config.m_ClMultiViewZoomSmoothness : g_Config.m_ClSmoothZoomTime, true);
+		pSelf->ChangeZoom(Target, pSelf->GameClient()->m_Snap.m_SpecInfo.m_Active && pSelf->GameClient()->m_MultiView.IsActivated() ? g_Config.m_ClMultiViewZoomSmoothness : g_Config.m_ClSmoothZoomTime, true);
 	else
-		pSelf->m_UserZoomTarget = CCamera::ZoomStepsToValue(TargetLevel - 10.0f);
+		pSelf->m_UserZoomTarget = Target;
 
 	pSelf->m_AutoSpecCamera = IsReset;
 

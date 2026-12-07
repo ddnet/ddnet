@@ -1303,7 +1303,8 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 
 	std::string_view Bind = pBind;
 	Bind.remove_prefix(std::min(Bind.find_first_not_of(" \t"), Bind.size()));
-	const bool ZoomBind = Bind == "zoom+" || Bind == "zoom-" || Bind.starts_with("zoom+ ") || Bind.starts_with("zoom- ");
+	const bool ZoomBind = Bind == "zoom" || Bind == "zoom+" || Bind == "zoom-" ||
+			      Bind.starts_with("zoom ") || Bind.starts_with("zoom+ ") || Bind.starts_with("zoom- ");
 	const bool EntitiesBind = Bind.starts_with("toggle cl_overlay_entities ") || Bind.starts_with("cl_overlay_entities ");
 	const bool Wheel = Event.m_Key == KEY_MOUSE_WHEEL_UP || Event.m_Key == KEY_MOUSE_WHEEL_DOWN;
 	// The visible demo controls use the wheel for playback speed.
@@ -1936,14 +1937,25 @@ void CViewer::UpdateReplayMultiView(vec2 &Center, float &Zoom)
 	Zoom = CCamera::MultiViewBaseZoom(Graphics()->ScreenAspect(), Max - Min, Speed / Count);
 }
 
-bool CViewer::ZoomReplay(float Factor, float Min, float Max)
+bool CViewer::ZoomReplay(float Value, float Min, float Max, bool Relative)
 {
 	if(!PlaybackVisible())
 		return false;
-	const float Target = (m_ReplayZoom ? m_ReplayZoom->m_Target : m_ReplayCameraZoom) * Factor;
-	if(std::isfinite(Target) && Target >= Min && Target <= Max)
-		m_ReplayZoom = CReplayZoom{m_ReplayCameraZoom, Target, Client()->LocalTime()};
+	const float Base = m_ReplayZoom ? m_ReplayZoom->m_Target : m_ReplayCameraZoom;
+	const float Target = Relative ? Base * Value : Value;
+	if(!std::isfinite(Target) || Target < Min || Target > Max)
+		return true;
+
+	m_ReplayZoom = CReplayZoom{m_ReplayCameraZoom, Target, Client()->LocalTime()};
 	m_AutoCamera = false;
+
+	auto &Camera = GameClient()->m_Camera;
+	if(Camera.ZoomAllowed())
+	{
+		Camera.SetZoom(Target, std::max(g_Config.m_ClSmoothZoomTime, 1), true);
+		Camera.m_AutoSpecCamera = false;
+		Camera.m_ZoomSet = true;
+	}
 	return true;
 }
 

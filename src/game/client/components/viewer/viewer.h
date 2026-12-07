@@ -311,7 +311,7 @@ public:
 	void SwitchRun();
 	const char *Open();
 	const char *ReplayName() const;
-	bool ZoomReplay(float Factor, float Min, float Max);
+	bool ZoomReplay(float Value, float Min, float Max, bool Relative = true);
 	bool CanUseAutoCamera() const;
 	bool AutoCamera() const { return m_AutoCamera && !m_ReplayZoom; }
 	void ToggleAutoCamera()
