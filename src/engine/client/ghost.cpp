@@ -49,7 +49,7 @@ void CGhostRecorder::Init()
 	m_pStorage = Kernel()->RequestInterface<IStorage>();
 }
 
-int CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName)
+bool CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName)
 {
 	dbg_assert(!m_File, "File already open");
 
@@ -57,7 +57,7 @@ int CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_
 	if(!m_File)
 	{
 		log_info_color(LOG_COLOR_GHOST, "ghost_recorder", "Unable to open '%s' for recording", pFilename);
-		return -1;
+		return false;
 	}
 	str_copy(m_aFilename, pFilename);
 
@@ -75,7 +75,7 @@ int CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_
 	ResetBuffer();
 
 	log_info_color(LOG_COLOR_GHOST, "ghost_recorder", "Recording to '%s'", pFilename);
-	return 0;
+	return true;
 }
 
 void CGhostRecorder::ResetBuffer()

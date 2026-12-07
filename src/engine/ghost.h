@@ -20,7 +20,7 @@ class IGhostRecorder : public IInterface
 {
 	MACRO_INTERFACE("ghostrecorder")
 public:
-	virtual int Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName) = 0;
+	virtual bool Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName) = 0;
 	virtual void Stop(int Ticks, int Time) = 0;
 
 	virtual void WriteData(int Type, const void *pData, size_t Size) = 0;

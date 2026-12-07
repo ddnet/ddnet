@@ -60,7 +60,7 @@ public:
 
 	void Init();
 
-	int Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName) override;
+	bool Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName) override;
 	void Stop(int Ticks, int Time) override;
 
 	void WriteData(int Type, const void *pData, size_t Size) override;
