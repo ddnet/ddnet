@@ -1231,8 +1231,8 @@ void CViewer::Close()
 	m_ReplaySpectatorId = SPEC_FOLLOW;
 	m_ReplayZoom.reset();
 	m_aReplayViewed.fill(false);
-	m_ReplaySelectorKey = KEY_UNKNOWN;
-	m_ReplayScoreboardKey = KEY_UNKNOWN;
+	m_ReplaySelectorBind = EMPTY_BIND_SLOT;
+	m_ReplayScoreboardBind = EMPTY_BIND_SLOT;
 	m_WaitingInMenu = false;
 	m_FallBackToDDNet = false;
 	m_SaveArchiveSource = false;
@@ -1253,8 +1253,8 @@ void CViewer::OnUpdate()
 	UpdateMenuAvailability();
 	if(GameClient()->m_GameConsole.IsActive())
 	{
-		m_ReplaySelectorKey = KEY_UNKNOWN;
-		m_ReplayScoreboardKey = KEY_UNKNOWN;
+		m_ReplaySelectorBind = EMPTY_BIND_SLOT;
+		m_ReplayScoreboardBind = EMPTY_BIND_SLOT;
 	}
 	UpdateLogin();
 	if(!m_ArchiveOpen && !m_pPlayer && !m_pPendingPlayer)
@@ -1337,9 +1337,13 @@ void CViewer::OnUpdate()
 
 bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 {
-	if((Event.m_Flags & IInput::FLAG_RELEASE) && Event.m_Key == m_ReplayScoreboardKey)
+	const auto Released = [&Event](const CBindSlot &Bind) {
+		return Bind != EMPTY_BIND_SLOT && (Event.m_Flags & IInput::FLAG_RELEASE) &&
+		       (Event.m_Key == Bind.m_Key || (CBinds::GetModifierMaskOfKey(Event.m_Key) & Bind.m_ModifierMask));
+	};
+	if(Released(m_ReplayScoreboardBind))
 	{
-		m_ReplayScoreboardKey = KEY_UNKNOWN;
+		m_ReplayScoreboardBind = EMPTY_BIND_SLOT;
 		return true;
 	}
 
@@ -1347,13 +1351,13 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	{
 		if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
 		{
-			m_ReplaySelectorKey = KEY_UNKNOWN;
+			m_ReplaySelectorBind = EMPTY_BIND_SLOT;
 			return true;
 		}
-		else if(Event.m_Flags & IInput::FLAG_RELEASE && Event.m_Key == m_ReplaySelectorKey)
+		else if(Released(m_ReplaySelectorBind))
 		{
 			SelectReplayCamera(m_ReplaySelectorHover, false);
-			m_ReplaySelectorKey = KEY_UNKNOWN;
+			m_ReplaySelectorBind = EMPTY_BIND_SLOT;
 			return true;
 		}
 	}
@@ -1365,16 +1369,15 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 
 	const int Modifiers = CBinds::GetModifierMask(Input()) & ~CBinds::GetModifierMaskOfKey(Event.m_Key);
 	const auto &Binds = GameClient()->m_Binds;
-	const char *pBind = Binds.Get(Event.m_Key, Modifiers);
-	if(!*pBind && Modifiers)
-		pBind = Binds.Get(Event.m_Key, KeyModifier::NONE);
+	const CBindSlot Slot = Binds.GetBindForKeyPress(Event.m_Key, Modifiers);
+	const char *pBind = Slot == EMPTY_BIND_SLOT ? "" : Binds.Get(Slot);
 	if(!ControlsVisible() && str_comp(pBind, "+scoreboard") == 0)
 	{
-		m_ReplaySelectorKey = KEY_UNKNOWN;
-		m_ReplayScoreboardKey = Event.m_Key;
+		m_ReplaySelectorBind = EMPTY_BIND_SLOT;
+		m_ReplayScoreboardBind = Slot;
 		return true;
 	}
-	if(ReplaySelectorOpen() || (m_ReplayScoreboardKey != KEY_UNKNOWN && Event.m_Key != KEY_ESCAPE))
+	if(ReplaySelectorOpen() || (m_ReplayScoreboardBind != EMPTY_BIND_SLOT && Event.m_Key != KEY_ESCAPE))
 		return true;
 
 	std::string_view Bind = pBind;
@@ -1396,7 +1399,7 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	{
 		if(ControlsVisible())
 			return false;
-		m_ReplaySelectorKey = Event.m_Key;
+		m_ReplaySelectorBind = Slot;
 		m_ReplaySelectorHover = CSpectator::NO_SELECTION;
 		Ui()->SetActiveItem(nullptr);
 		return true;
@@ -1456,7 +1459,7 @@ bool CViewer::OnInput(const IInput::CEvent &Event)
 		else if(PlaybackVisible())
 		{
 			m_ControlsVisible = !m_ControlsVisible;
-			m_ReplayScoreboardKey = KEY_UNKNOWN;
+			m_ReplayScoreboardBind = EMPTY_BIND_SLOT;
 			Ui()->SetHotItem(nullptr);
 			Ui()->SetActiveItem(nullptr);
 		}
@@ -1471,7 +1474,7 @@ bool CViewer::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 	if(!Active())
 		return false;
 	if(m_ReplaySpectatorId == SPEC_FREEVIEW && PlaybackVisible() && !ControlsVisible() &&
-		!ReplaySelectorOpen() && !m_ArchivePickerOpen && m_ReplayScoreboardKey == KEY_UNKNOWN)
+		!ReplaySelectorOpen() && !m_ArchivePickerOpen && m_ReplayScoreboardBind == EMPTY_BIND_SLOT)
 	{
 		const int Sensitivity = CursorType == IInput::CURSOR_MOUSE ? g_Config.m_InpMousesens : g_Config.m_InpControllerSens;
 		m_ReplayCameraCenter += vec2(x, y) * (m_ReplayCameraZoom * Sensitivity / 100.0f);
@@ -2233,7 +2236,7 @@ void CViewer::RenderPlaybackUi()
 	CUIRect Screen = *Ui()->Screen();
 	auto &Menus = GameClient()->m_Menus;
 	bool Return = false;
-	if(PlaybackVisible() && m_ReplayScoreboardKey != KEY_UNKNOWN && !m_ArchivePickerOpen)
+	if(PlaybackVisible() && m_ReplayScoreboardBind != EMPTY_BIND_SLOT && !m_ArchivePickerOpen)
 		RenderReplayScoreboard();
 	if(PlaybackVisible() || ShowWaitingControls())
 	{

@@ -6,7 +6,6 @@
 #include <base/hash.h>
 #include <base/vmath.h>
 
-#include <engine/keys.h>
 #include <engine/shared/demo.h>
 #include <engine/shared/protocol.h>
 #include <engine/shared/uuid_manager.h>
@@ -15,6 +14,7 @@
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+#include <game/client/components/binds.h>
 #include <game/client/components/effects.h>
 #include <game/client/components/particles.h>
 #include <game/client/laser_data.h>
@@ -271,8 +271,8 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<CReplayZoom> m_ReplayZoom;
 	void SelectReplayCamera(int Id, bool Click);
 	void UpdateReplayMultiView(vec2 &Center, float &Zoom);
-	int m_ReplaySelectorKey = KEY_UNKNOWN;
-	int m_ReplayScoreboardKey = KEY_UNKNOWN;
+	CBindSlot m_ReplaySelectorBind = EMPTY_BIND_SLOT;
+	CBindSlot m_ReplayScoreboardBind = EMPTY_BIND_SLOT;
 	int m_ReplaySelectorHover = -1;
 	vec2 m_ReplaySelectorMouse = vec2(0, 0);
 	bool HandleReplayPlayerKeys(const IInput::CEvent &Event);
@@ -305,7 +305,7 @@ public:
 	bool ShowOpeningIndicator() const;
 	bool ShowViewerButton() const;
 	bool ControlsVisible() const { return m_ControlsVisible; }
-	bool ReplaySelectorOpen() const { return m_ReplaySelectorKey != KEY_UNKNOWN; }
+	bool ReplaySelectorOpen() const { return m_ReplaySelectorBind != EMPTY_BIND_SLOT; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
 	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
