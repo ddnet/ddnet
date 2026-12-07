@@ -1302,7 +1302,8 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 		return true;
 
 	std::string_view Bind = pBind;
-	Bind.remove_prefix(std::min(Bind.find_first_not_of(" \t"), Bind.size()));
+	const size_t CommandOffset = std::min(Bind.find_first_not_of(" \t"), Bind.size());
+	Bind.remove_prefix(CommandOffset);
 	const bool ZoomBind = Bind == "zoom" || Bind == "zoom+" || Bind == "zoom-" ||
 			      Bind.starts_with("zoom ") || Bind.starts_with("zoom+ ") || Bind.starts_with("zoom- ");
 	const bool EntitiesBind = Bind.starts_with("toggle cl_overlay_entities ") || Bind.starts_with("cl_overlay_entities ");
@@ -1311,7 +1312,7 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	if((!ControlsVisible() && EntitiesBind) || (ZoomBind && (!Wheel || !ControlsVisible())))
 	{
 		if(Bind.find_first_of(";\r\n") == std::string_view::npos)
-			Console()->ExecuteLine(Bind.data(), IConsole::CLIENT_ID_UNSPECIFIED, false);
+			Console()->ExecuteLine(pBind + CommandOffset, IConsole::CLIENT_ID_UNSPECIFIED, false);
 		return true;
 	}
 
