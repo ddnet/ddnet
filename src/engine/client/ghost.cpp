@@ -479,9 +479,8 @@ bool CGhostLoader::ReadData(int Type, void *pData, size_t Size)
 	CGhostItem Data;
 	Data.m_Size = Size;
 	Data.m_Type = Type;
-	if(m_LastItem.has_value())
+	if(m_LastItem.has_value() && m_LastItem.value().m_Type == Data.m_Type)
 	{
-		dbg_assert(m_LastItem.value().m_Type == Data.m_Type, "Type mismatch between current and last item");
 		dbg_assert(m_LastItem.value().m_Size == Data.m_Size, "Size mismatch between current and last item");
 		UndiffItem((const uint32_t *)m_LastItem.value().m_aData, (const uint32_t *)m_pBufferPos, (uint32_t *)Data.m_aData, Data.m_Size / sizeof(uint32_t));
 	}
