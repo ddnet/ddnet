@@ -379,9 +379,9 @@ const char *CViewer::Open()
 	m_DeviceProof = ReadDeviceProof();
 	const char *pProject = ServerProject();
 	m_pServerProject = pProject ? pProject : "auto";
-	m_pArchiveProject = pProject ? pProject : m_pMenuResolvedProject;
 	m_DDNetHasNoReplay = !m_MenuHasOfficial;
-	const bool PreferDDFile = m_MenuHasDDFile && g_Config.m_ClViewerSource == 1 && (!m_LoginTicket.empty() || !m_DeviceProof.empty());
+	m_SharedArchiveMap = m_MenuSharedMap.value_or(false);
+	const bool PreferDDFile = g_Config.m_ClViewerSource == 1 && (!m_LoginTicket.empty() || !m_DeviceProof.empty());
 	m_FallBackToDDNet = !m_DDNetHasNoReplay && PreferDDFile;
 	m_ArchiveOpen = true;
 	m_WaitingInMenu = true;
@@ -407,13 +407,77 @@ void CViewer::ResetMenuCheck()
 	if(m_pMenuCheckRequest)
 		m_pMenuCheckRequest->Abort();
 	m_pMenuCheckRequest.reset();
+	if(m_pMenuMapRequest)
+		m_pMenuMapRequest->Abort();
+	m_pMenuMapRequest.reset();
 	m_pMenuRanksRequest.reset();
 	m_pMenuProject = nullptr;
 	m_pMenuResolvedProject = nullptr;
+	m_MenuSharedMap.reset();
+	m_MenuMapRetry = 0;
 	m_MenuHasDDFile = false;
 	m_MenuHasOfficial = false;
 	m_MenuCheckExpiry = 0;
 	m_MenuRanksExpiry = 0;
+}
+
+void CViewer::UpdateMenuDDFile(const char *pQuery, int64_t Now)
+{
+	if(m_pMenuCheckRequest && m_pMenuCheckRequest->Done())
+	{
+		const auto pRequest = std::exchange(m_pMenuCheckRequest, nullptr);
+		const int Status = pRequest->State() == EHttpState::DONE ? pRequest->StatusCode() : 0;
+		const std::unique_ptr<json_value, decltype(&json_value_free)> pJson(Status == 200 ? pRequest->ResultJson() : nullptr, json_value_free);
+		const char *pResolved = pJson ? CanonicalProject((*pJson)["project"]) : nullptr;
+		const bool Valid = pResolved && (str_comp(pQuery, "auto") == 0 || str_comp(pQuery, pResolved) == 0) &&
+				   (*pJson)["available"].type == json_boolean;
+		if(Valid || Status == 404)
+		{
+			m_pMenuResolvedProject = Valid ? pResolved : nullptr;
+			m_MenuHasDDFile = Valid && (*pJson)["available"].u.boolean;
+		}
+		m_MenuCheckExpiry = Now + (Valid || Status == 404 ? 30 : 5) * time_freq();
+	}
+	if(!m_pMenuCheckRequest && Now >= m_MenuCheckExpiry)
+	{
+		m_pMenuCheckRequest = PlayerDemoListRequest(pQuery, true);
+		Http()->Run(m_pMenuCheckRequest);
+	}
+}
+
+void CViewer::UpdateSharedMap(int64_t Now)
+{
+	if(m_pMenuMapRequest && m_pMenuMapRequest->Done())
+	{
+		const auto pRequest = std::exchange(m_pMenuMapRequest, nullptr);
+		const int Status = pRequest->State() == EHttpState::DONE ? pRequest->StatusCode() : 0;
+		if(Status == 200 || Status == 404)
+			m_MenuSharedMap = Status == 200;
+		else
+			m_MenuMapRetry = Now + 5 * time_freq();
+	}
+	if(m_MenuSharedMap.has_value() || m_pMenuMapRequest || Now < m_MenuMapRetry)
+		return;
+
+	// The Watch catalog identifies maps by name. The map mirror also indexes the SHA-256.
+	char aSha256[SHA256_MAXSTRSIZE];
+	sha256_str(GameClient()->Map()->Sha256(), aSha256, sizeof(aSha256));
+	char aMap[MAX_MAP_LENGTH * 3 + 1];
+	EscapeUrl(aMap, GameClient()->Map()->BaseName());
+	char aUrl[sizeof(aMap) + sizeof(aSha256) + 32];
+	str_format(aUrl, sizeof(aUrl), "https://maps.ddnet.org/%s_%s.map", aMap, aSha256);
+	m_pMenuMapRequest = HttpHead(aUrl);
+	m_pMenuMapRequest->Timeout(CTimeout{4000, 12000, 0, 0});
+	m_pMenuMapRequest->FailOnErrorStatus(false);
+	Http()->Run(m_pMenuMapRequest);
+}
+
+const char *CViewer::MenuArchiveProject() const
+{
+	if(m_MenuHasDDFile &&
+		(str_comp(m_pMenuResolvedProject, "DDNet") != 0 || str_comp(m_pMenuProject, "DDNet") == 0 || m_MenuSharedMap.value_or(false)))
+		return m_pMenuResolvedProject;
+	return nullptr;
 }
 
 void CViewer::UpdateMenuAvailability()
@@ -431,61 +495,43 @@ void CViewer::UpdateMenuAvailability()
 	}
 
 	const int64_t Now = time_get();
-	if(m_pMenuCheckRequest && m_pMenuCheckRequest->Done())
-	{
-		const auto pRequest = std::exchange(m_pMenuCheckRequest, nullptr);
-		const int Status = pRequest->State() == EHttpState::DONE ? pRequest->StatusCode() : 0;
-		const std::unique_ptr<json_value, decltype(&json_value_free)> pJson(Status == 200 ? pRequest->ResultJson() : nullptr, json_value_free);
-		const char *pResolved = pJson ? CanonicalProject((*pJson)["project"]) : nullptr;
-		const bool Valid = pResolved && (!pProject || str_comp(pProject, pResolved) == 0) && (*pJson)["available"].type == json_boolean;
-		if(Valid || Status == 404)
-		{
-			m_pMenuResolvedProject = Valid ? pResolved : nullptr;
-			m_MenuHasDDFile = Valid && (*pJson)["available"].u.boolean;
-		}
-		m_MenuCheckExpiry = Now + (Valid || Status == 404 ? 30 : 5) * time_freq();
-	}
-	if(!m_pMenuCheckRequest && Now >= m_MenuCheckExpiry)
-	{
-		m_pMenuCheckRequest = PlayerDemoListRequest(pQuery, true);
-		Http()->Run(m_pMenuCheckRequest);
-	}
-
-	const char *pResolved = pProject ? pProject : m_pMenuResolvedProject;
-	if(!pResolved || str_comp(pResolved, "DDNet") != 0)
-	{
-		m_pMenuRanksRequest.reset();
-		m_MenuHasOfficial = false;
-		m_MenuRanksExpiry = 0;
-		return;
-	}
 	m_OfficialCatalog.Refresh(*Http());
 	const char *pMap = GameClient()->Map()->BaseName();
-	if(!m_OfficialCatalog.HasMap(pMap))
+	const bool NativeDDNet = str_comp(pQuery, "DDNet") == 0;
+	const bool HasOfficialMap = m_OfficialCatalog.HasMap(pMap);
+	if(!NativeDDNet && (HasOfficialMap || (m_MenuHasDDFile && str_comp(m_pMenuResolvedProject, "DDNet") == 0)))
+		UpdateSharedMap(Now);
+
+	if(HasOfficialMap && (NativeDDNet || m_MenuSharedMap.value_or(false)))
+	{
+		if(!m_pMenuRanksRequest && Now >= m_MenuRanksExpiry)
+			m_pMenuRanksRequest = m_OfficialCatalog.RequestRanks(*Http(), pMap);
+		if(m_pMenuRanksRequest && m_pMenuRanksRequest->Done())
+		{
+			const auto pRequest = std::exchange(m_pMenuRanksRequest, nullptr);
+			const auto Recordings = pRequest->State() == EHttpState::DONE && pRequest->StatusCode() == 200 ?
+							m_OfficialCatalog.ReadRuns(pMap, *pRequest, MAX_ARCHIVE_RUNS / 2) :
+							std::nullopt;
+			if(Recordings)
+				m_MenuHasOfficial = !Recordings->empty();
+			m_MenuRanksExpiry = Now + (Recordings ? 30 : 5) * time_freq();
+		}
+	}
+	else
 	{
 		m_MenuHasOfficial = false;
-		return;
 	}
-	if(!m_pMenuRanksRequest && Now >= m_MenuRanksExpiry)
-		m_pMenuRanksRequest = m_OfficialCatalog.RequestRanks(*Http(), pMap);
-	if(m_pMenuRanksRequest && m_pMenuRanksRequest->Done())
-	{
-		const auto pRequest = std::exchange(m_pMenuRanksRequest, nullptr);
-		const auto Recordings = pRequest->State() == EHttpState::DONE && pRequest->StatusCode() == 200 ?
-						m_OfficialCatalog.ReadRuns(pMap, *pRequest, MAX_ARCHIVE_RUNS / 2) :
-						std::nullopt;
-		if(Recordings)
-			m_MenuHasOfficial = !Recordings->empty();
-		m_MenuRanksExpiry = Now + (Recordings ? 30 : 5) * time_freq();
-	}
+
+	// An official replay is enough to show Viewer. Check DDFile only for maps
+	// without one, or when the player explicitly chooses the DDFile source.
+	if(!m_ArchiveOpen && !m_MenuHasOfficial && !m_OfficialCatalog.Loading() && !m_pMenuMapRequest && !m_pMenuRanksRequest)
+		UpdateMenuDDFile(pQuery, Now);
 }
 
 bool CViewer::ShowViewerButton() const
 {
 	return Client()->State() == IClient::STATE_ONLINE && GameClient()->Map()->IsLoaded() &&
-	       (m_ArchiveOpen || m_MenuHasOfficial ||
-		       (m_MenuHasDDFile && !m_pMenuRanksRequest &&
-			       (!m_pMenuResolvedProject || str_comp(m_pMenuResolvedProject, "DDNet") != 0 || !m_OfficialCatalog.Loading())));
+	       (m_ArchiveOpen || m_MenuHasOfficial || MenuArchiveProject());
 }
 
 const char *CViewer::ReplayName() const
@@ -494,7 +540,7 @@ const char *CViewer::ReplayName() const
 	return Archive.m_Index >= 0 ? Archive.m_Runs[Archive.m_Index].m_aName : "";
 }
 
-const char *CViewer::PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor)
+const char *CViewer::PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor, bool *pWrongMap)
 {
 	auto pPlayer = std::make_unique<CDemoPlayer>(&m_Delta, &m_Delta, UseVideo);
 	CDemoHeader Header;
@@ -504,8 +550,17 @@ const char *CViewer::PlayLocal(const char *pPath, bool UseVideo, const std::opti
 		return Localize("Could not read the demo.");
 	if(str_comp(Header.m_aNetversion, GAME_NETVERSION) != 0)
 		return Localize("Viewer supports 0.6 demos.");
-	if(str_comp(Map.m_aName, GameClient()->Map()->BaseName()) != 0)
+	const bool SameSha256 = Map.m_Sha256 && *Map.m_Sha256 == GameClient()->Map()->Sha256();
+	const bool RequireSameVersion = m_ArchiveOpen && str_comp(m_pServerProject, "DDNet") != 0 &&
+					(m_Archive.m_Source == 0 || str_comp(m_pServerProject, "auto") == 0 ||
+						(m_pArchiveProject && str_comp(m_pArchiveProject, "DDNet") == 0));
+	if(str_comp(Map.m_aName, GameClient()->Map()->BaseName()) != 0 ||
+		(RequireSameVersion && !SameSha256 && (Map.m_Sha256 || Map.m_Crc != GameClient()->Map()->Crc())))
+	{
+		if(pWrongMap)
+			*pWrongMap = true;
 		return Localize("The demo is for a different map.");
+	}
 
 	// The demo decoder owns its snapshots. Preserve the regular demo editor's markers.
 	const int SliceBegin = g_Config.m_ClDemoSliceBegin;
@@ -523,14 +578,8 @@ const char *CViewer::PlayLocal(const char *pPath, bool UseVideo, const std::opti
 		return Localize("The demo changed before it could be opened.");
 	}
 	std::unique_ptr<CReplayMap> pReplayMap;
-	if(!Map.m_Sha256 || *Map.m_Sha256 != GameClient()->Map()->Sha256())
+	if(!SameSha256)
 	{
-		if(m_ArchiveOpen && str_comp(m_pServerProject, "auto") == 0 &&
-			(Map.m_Sha256 || Map.m_Crc != GameClient()->Map()->Crc()))
-		{
-			pPlayer->Stop();
-			return Localize("The demo is for a different map.");
-		}
 		pReplayMap = LoadReplayMap(*pPlayer, Map);
 		if(!pReplayMap)
 		{
@@ -698,24 +747,20 @@ std::shared_ptr<IHttpRequest> CViewer::PlayerDemoListRequest(const char *pProjec
 	return pRequest;
 }
 
-void CViewer::FetchArchive()
+void CViewer::FetchArchive(bool CheckAvailability)
 {
 	if(m_Archive.m_Source == 0)
 	{
-		if(str_comp(m_pServerProject, "auto") != 0 && str_comp(m_pServerProject, "DDNet") != 0)
-		{
-			ShowArchiveError(Localize("DDNet has no public demo for this map."));
-			return;
-		}
 		m_OfficialCatalog.Refresh(*Http());
 		m_pArchiveRequest = m_OfficialCatalog.RequestRanks(*Http(), GameClient()->Map()->BaseName());
 		return;
 	}
 	else
 	{
-		m_CheckingAvailability = m_LoginTicket.empty();
+		m_CheckingAvailability = CheckAvailability || m_LoginTicket.empty() || !m_pArchiveProject;
 		m_pArchiveRequest = PlayerDemoListRequest(m_pArchiveProject ? m_pArchiveProject : m_pServerProject, m_CheckingAvailability);
-		AddArchiveAuthorization(*m_pArchiveRequest);
+		if(!m_CheckingAvailability)
+			AddArchiveAuthorization(*m_pArchiveRequest);
 	}
 	Http()->Run(m_pArchiveRequest);
 }
@@ -739,6 +784,8 @@ void CViewer::SelectArchive(int Source)
 	KeepReplayBehindPicker();
 	CancelArchiveRequest();
 	m_Archive.m_Source = Source;
+	if(Source == 1)
+		m_pArchiveProject = MenuArchiveProject();
 	m_TriedDeviceRenewal = false;
 	m_Archive.m_TeamBoard = g_Config.m_ClViewerTeamRank;
 	m_Archive.m_Count = 0;
@@ -948,12 +995,28 @@ void CViewer::UpdateArchive()
 	{
 		const std::unique_ptr<json_value, decltype(&json_value_free)> pJson(Status == 200 ? pRequest->ResultJson() : nullptr, json_value_free);
 		const char *pProject = pJson ? CanonicalProject((*pJson)["project"]) : nullptr;
-		if(pProject && (!m_pArchiveProject || str_comp(pProject, m_pArchiveProject) == 0))
+		const char *pQuery = m_pArchiveProject ? m_pArchiveProject : m_pServerProject;
+		const bool Valid = pProject && (str_comp(pQuery, "auto") == 0 || str_comp(pQuery, pProject) == 0) &&
+				   (*pJson)["available"].type == json_boolean;
+		m_DDFileAvailable = Valid && (*pJson)["available"].u.boolean;
+		if(!m_pArchiveProject && m_SharedArchiveMap && !m_DDFileAvailable && (Valid || Status == 404) &&
+			str_comp(Valid ? pProject : pQuery, "DDNet") != 0)
+		{
+			// Keep the server project's own archive rules. The same map can
+			// also have independently published recordings under DDNet.
+			m_pArchiveProject = "DDNet";
+			FetchArchive(true);
+			return;
+		}
+		if(Valid)
 		{
 			m_pArchiveProject = pProject;
-			const json_value &Available = (*pJson)["available"];
-			m_DDFileAvailable = Available.type == json_boolean && Available.u.boolean;
 			m_pArchiveError = m_DDFileAvailable ? nullptr : Localize("DDFile has no player demos for this map.");
+			if(m_DDFileAvailable && !m_LoginTicket.empty())
+			{
+				FetchArchive();
+				return;
+			}
 			if(m_DDFileAvailable && StartDeviceRenewal())
 				return;
 		}
@@ -1036,11 +1099,24 @@ void CViewer::FinishDownload(int Status, bool Ready)
 	const char *pError = m_Archive.m_Source == 0 ? Localize("The DDNet archive is temporarily unavailable.") : Localize("The DDFile archive is temporarily unavailable.");
 	if(Ready)
 	{
-		pError = PlayLocal(m_aTemporaryDemo, false, m_ViewerPosition);
+		bool WrongMap = false;
+		pError = PlayLocal(m_aTemporaryDemo, false, m_ViewerPosition, &WrongMap);
 		if(!pError)
 		{
 			if(!m_pPendingPlayer)
 				CompleteArchivePlayback();
+			return;
+		}
+		// A source can contain runs on multiple versions of a map. Try the
+		// next listed run when the first replay of this source cannot be used.
+		if(WrongMap && m_Archive.m_Count > 1 &&
+			(!m_ArchiveBehindPicker || m_ArchiveBehindPicker->m_Source != m_Archive.m_Source))
+		{
+			auto *pRemoved = m_Archive.m_Runs.data() + m_Archive.m_Index;
+			std::move(pRemoved + 1, m_Archive.m_Runs.data() + m_Archive.m_Count, pRemoved);
+			--m_Archive.m_Count;
+			const auto Board = BoardRuns(m_Archive, m_Archive.m_TeamBoard);
+			StartDownload(Board.m_Count ? Board.m_aIndices[0] : 0);
 			return;
 		}
 	}

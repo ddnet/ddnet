@@ -130,10 +130,13 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	std::shared_ptr<CUnpackDemoJob> m_pUnpackJob;
 	std::shared_ptr<IHttpRequest> m_pMenuCheckRequest;
 	std::shared_ptr<IHttpRequest> m_pMenuRanksRequest;
+	std::shared_ptr<IHttpRequest> m_pMenuMapRequest;
 	const char *m_pMenuProject = nullptr;
 	const char *m_pMenuResolvedProject = nullptr;
 	int64_t m_MenuCheckExpiry = 0;
 	int64_t m_MenuRanksExpiry = 0;
+	int64_t m_MenuMapRetry = 0;
+	std::optional<bool> m_MenuSharedMap;
 	bool m_MenuHasDDFile = false;
 	bool m_MenuHasOfficial = false;
 	CArchiveSelection m_Archive;
@@ -157,6 +160,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	bool m_WaitingInMenu = false;
 	bool m_ControlsVisible = true;
 	bool m_DDNetHasNoReplay = false;
+	bool m_SharedArchiveMap = false;
 	bool m_FallBackToDDNet = false;
 	bool m_SaveArchiveSource = false;
 	bool m_CheckingAvailability = false;
@@ -206,7 +210,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void RestoreAfterVideo();
 #endif
 
-	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
+	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt, bool *pWrongMap = nullptr);
 	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick);
 	void ClearPendingReplay();
 	void CompleteArchivePlayback();
@@ -219,8 +223,11 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	const char *ServerProject() const;
 	void ResetMenuCheck();
 	void UpdateMenuAvailability();
+	void UpdateMenuDDFile(const char *pQuery, int64_t Now);
+	void UpdateSharedMap(int64_t Now);
+	const char *MenuArchiveProject() const;
 	std::shared_ptr<IHttpRequest> PlayerDemoListRequest(const char *pProject, bool Availability);
-	void FetchArchive();
+	void FetchArchive(bool CheckAvailability = false);
 	void SelectArchive(int Source);
 	void StartLogin();
 	std::string ReadDeviceProof();
@@ -302,7 +309,7 @@ public:
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
 	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
-	bool CanSwitchArchive() const { return m_ArchiveOpen && (UsingDDFile() ? !m_DDNetHasNoReplay : m_MenuHasDDFile); }
+	bool CanSwitchArchive() const { return m_ArchiveOpen && !m_DDNetHasNoReplay; }
 	void SwitchArchive();
 	void FormatCurrentBoard(char *pBuffer, int BufferSize) const;
 	bool CanSwitchBoard() const { return OtherBoardRun() >= 0; }
