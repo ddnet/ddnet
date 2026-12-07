@@ -807,10 +807,13 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		ButtonBar.VSplitRight(Margins, &ButtonBar, nullptr);
 		ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
 		static CButtonContainer s_AutoCameraButton;
-		bool &AutoCamera = InGameViewer ? Viewer.AutoCamera() : GameClient()->m_Camera.m_AutoSpecCamera;
+		const bool AutoCamera = InGameViewer ? Viewer.AutoCamera() : GameClient()->m_Camera.m_AutoSpecCamera;
 		if(Ui()->DoButton_FontIcon(&s_AutoCameraButton, FontIcon::CAMERA, 0, &Button, PlaybackClick, IGraphics::CORNER_ALL, AutoCamera))
 		{
-			AutoCamera = !AutoCamera;
+			if(InGameViewer)
+				Viewer.ToggleAutoCamera();
+			else
+				GameClient()->m_Camera.m_AutoSpecCamera = !AutoCamera;
 		}
 		Ui()->DoToolTip(&s_AutoCameraButton, &Button,
 			InGameViewer && !Viewer.CanUseAutoCamera() ? Localize("No recorded camera data") : Localize("Toggle auto camera"));

@@ -313,7 +313,13 @@ public:
 	const char *ReplayName() const;
 	bool ZoomReplay(float Factor, float Min, float Max);
 	bool CanUseAutoCamera() const;
-	bool &AutoCamera() { return m_AutoCamera; }
+	bool AutoCamera() const { return m_AutoCamera && !m_ReplayZoom; }
+	void ToggleAutoCamera()
+	{
+		m_AutoCamera = !AutoCamera();
+		if(m_AutoCamera)
+			m_ReplayZoom.reset();
+	}
 	int &SliceBegin() { return m_SliceBegin; }
 	int &SliceEnd() { return m_SliceEnd; }
 	bool ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser);

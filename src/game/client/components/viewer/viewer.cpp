@@ -297,7 +297,18 @@ struct CViewer::CReplayMap
 	std::unique_ptr<IMap> m_pMap = CreateMap();
 	CLayers m_Layers;
 	CCollision m_Collision;
-	CMapImages m_Images;
+	// Map textures belong to this replay. Entities and their overlays use the client's assets.
+	class CReplayImages : public CMapImages
+	{
+	public:
+		IGraphics::CTextureHandle GetEntities(EMapImageEntityLayerType Layer) override { return GameClient()->m_MapImages.GetEntities(Layer); }
+		IGraphics::CTextureHandle GetSpeedupArrow() override { return GameClient()->m_MapImages.GetSpeedupArrow(); }
+		IGraphics::CTextureHandle GetTuneColors() override { return GameClient()->m_MapImages.GetTuneColors(); }
+		IGraphics::CTextureHandle GetOverlayBottom() override { return GameClient()->m_MapImages.GetOverlayBottom(); }
+		IGraphics::CTextureHandle GetOverlayTop() override { return GameClient()->m_MapImages.GetOverlayTop(); }
+		IGraphics::CTextureHandle GetOverlayCenter() override { return GameClient()->m_MapImages.GetOverlayCenter(); }
+	};
+	CReplayImages m_Images;
 	CEnvelopeState m_Envelope;
 	CMapRenderer m_Background;
 	CMapRenderer m_Foreground;
@@ -342,6 +353,9 @@ const char *CViewer::Open()
 		return Localize("Viewer needs an active map.");
 	if(!ShowViewerButton())
 		return nullptr;
+	m_ReplayCameraZoom = GameClient()->m_Camera.m_Zoom;
+	if(m_ReplayCameraZoom != 1.0f)
+		m_ReplayZoom = CReplayZoom{m_ReplayCameraZoom, m_ReplayCameraZoom, Client()->LocalTime()};
 	const auto &Snap = GameClient()->m_Snap;
 	const CNetObj_Character *pPosition = Snap.m_pLocalCharacter;
 	if(Snap.m_SpecInfo.m_Active)
@@ -1293,7 +1307,7 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	const bool EntitiesBind = Bind.starts_with("toggle cl_overlay_entities ") || Bind.starts_with("cl_overlay_entities ");
 	const bool Wheel = Event.m_Key == KEY_MOUSE_WHEEL_UP || Event.m_Key == KEY_MOUSE_WHEEL_DOWN;
 	// The visible demo controls use the wheel for playback speed.
-	if(EntitiesBind || (ZoomBind && (!Wheel || !ControlsVisible())))
+	if((!ControlsVisible() && EntitiesBind) || (ZoomBind && (!Wheel || !ControlsVisible())))
 	{
 		if(Bind.find_first_of(";\r\n") == std::string_view::npos)
 			Console()->ExecuteLine(Bind.data(), IConsole::CLIENT_ID_UNSPECIFIED, false);
@@ -1947,7 +1961,7 @@ void CViewer::RenderDemoScene()
 	}
 	else if(m_ReplaySpectatorId == CSpectator::MULTI_VIEW)
 		UpdateReplayMultiView(Center, Zoom);
-	else if(m_AutoCamera && CanUseAutoCamera())
+	else if(AutoCamera() && CanUseAutoCamera())
 	{
 		const auto &Camera = *m_Current.m_aCameraInfo[Focus];
 		const auto &Previous = m_Previous.m_aCameraInfo[Focus];
@@ -1966,8 +1980,6 @@ void CViewer::RenderDemoScene()
 		const auto &Info = *m_Current.m_SpectatorInfo;
 		Center = vec2(Info.m_X, Info.m_Y);
 	}
-	if(m_AutoCamera && CanUseAutoCamera())
-		m_ReplayZoom.reset();
 	if(m_ReplayZoom)
 	{
 		const auto &Manual = *m_ReplayZoom;
