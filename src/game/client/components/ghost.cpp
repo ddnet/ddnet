@@ -70,7 +70,7 @@ void CGhost::GetNetObjCharacter(CNetObj_Character *pChar, const CGhostCharacter 
 }
 
 CGhost::CGhostPath::CGhostPath(CGhostPath &&Other) noexcept :
-	m_ChunkSize(Other.m_ChunkSize), m_NumItems(Other.m_NumItems), m_vpChunks(std::move(Other.m_vpChunks))
+	m_NumItems(Other.m_NumItems), m_vpChunks(std::move(Other.m_vpChunks))
 {
 	Other.m_NumItems = 0;
 	Other.m_vpChunks.clear();
@@ -78,7 +78,7 @@ CGhost::CGhostPath::CGhostPath(CGhostPath &&Other) noexcept :
 
 CGhost::CGhostPath &CGhost::CGhostPath::operator=(CGhostPath &&Other) noexcept
 {
-	Reset(Other.m_ChunkSize);
+	Reset();
 	m_NumItems = Other.m_NumItems;
 	m_vpChunks = std::move(Other.m_vpChunks);
 	Other.m_NumItems = 0;
@@ -86,25 +86,24 @@ CGhost::CGhostPath &CGhost::CGhostPath::operator=(CGhostPath &&Other) noexcept
 	return *this;
 }
 
-void CGhost::CGhostPath::Reset(int ChunkSize)
+void CGhost::CGhostPath::Reset()
 {
 	for(auto &pChunk : m_vpChunks)
 		free(pChunk);
 	m_vpChunks.clear();
-	m_ChunkSize = ChunkSize;
 	m_NumItems = 0;
 }
 
 void CGhost::CGhostPath::SetSize(int Items)
 {
 	int Chunks = m_vpChunks.size();
-	int NeededChunks = (Items + m_ChunkSize - 1) / m_ChunkSize;
+	int NeededChunks = (Items + CHUNK_SIZE - 1) / CHUNK_SIZE;
 
 	if(NeededChunks > Chunks)
 	{
 		m_vpChunks.resize(NeededChunks);
 		for(int i = Chunks; i < NeededChunks; i++)
-			m_vpChunks[i] = (CGhostCharacter *)calloc(m_ChunkSize, sizeof(CGhostCharacter));
+			m_vpChunks[i] = (CGhostCharacter *)calloc(CHUNK_SIZE, sizeof(CGhostCharacter));
 	}
 
 	m_NumItems = Items;
@@ -121,8 +120,8 @@ CGhostCharacter *CGhost::CGhostPath::Get(int Index)
 	if(Index < 0 || Index >= m_NumItems)
 		return nullptr;
 
-	int Chunk = Index / m_ChunkSize;
-	int Pos = Index % m_ChunkSize;
+	int Chunk = Index / CHUNK_SIZE;
+	int Pos = Index % CHUNK_SIZE;
 	return &m_vpChunks[Chunk][Pos];
 }
 

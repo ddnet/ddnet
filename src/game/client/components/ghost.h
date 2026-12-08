@@ -57,9 +57,9 @@ private:
 
 	class CGhostPath
 	{
-		int m_ChunkSize;
-		int m_NumItems;
+		static constexpr int CHUNK_SIZE = 25 * 60; // one minute with default snap rate
 
+		int m_NumItems;
 		std::vector<CGhostCharacter *> m_vpChunks;
 
 	public:
@@ -71,7 +71,7 @@ private:
 		CGhostPath(CGhostPath &&Other) noexcept;
 		CGhostPath &operator=(CGhostPath &&Other) noexcept;
 
-		void Reset(int ChunkSize = 25 * 60); // one minute with default snap rate
+		void Reset();
 		void SetSize(int Items);
 		int Size() const { return m_NumItems; }
 
