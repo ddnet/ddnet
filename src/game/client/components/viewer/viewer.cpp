@@ -377,6 +377,10 @@ const char *CViewer::Open()
 		const vec2 Position(Snap.m_pSpectatorInfo->m_X, Snap.m_pSpectatorInfo->m_Y);
 		m_ViewerPosition = CReplayAnchor{Position, CheckpointAt(*GameClient()->Collision(), Position, -1)};
 	}
+	else if(Snap.m_SpecInfo.m_Active && Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW && !GameClient()->m_MultiView.IsActivated())
+	{
+		m_ViewerPosition = CReplayAnchor{GameClient()->m_Camera.m_Center};
+	}
 	m_DeviceProof = ReadDeviceProof();
 	const char *pProject = ServerProject();
 	m_pServerProject = pProject ? pProject : "auto";
