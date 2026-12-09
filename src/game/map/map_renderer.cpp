@@ -6,6 +6,7 @@
 #include <engine/graphics.h>
 
 #include <game/map/envelope_manager.h>
+#include <game/mapitems.h>
 
 const int LAYER_DEFAULT_TILESET = -1;
 
@@ -135,6 +136,10 @@ void CMapRenderer::Load(ERenderType Type, CLayers *pLayers, IMapImages *pMapImag
 					LayerId,
 					pLayer->m_Flags,
 					pQLayer);
+			}
+			else if(pLayer->m_Type != LAYERTYPE_SOUNDS && pLayer->m_Type != LAYERTYPE_SOUNDS_DEPRECATED)
+			{
+				log_debug("map_renderer", "Group %d Layer %d has an invalid type (%d) and gets ignored", GroupId, LayerId, pLayer->m_Type);
 			}
 
 			// just ignore invalid layers from rendering
