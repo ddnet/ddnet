@@ -49,7 +49,7 @@ void CGhostRecorder::Init()
 	m_pStorage = Kernel()->RequestInterface<IStorage>();
 }
 
-int CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName)
+bool CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_DIGEST &MapSha256, const char *pName)
 {
 	dbg_assert(!m_File, "File already open");
 
@@ -57,7 +57,7 @@ int CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_
 	if(!m_File)
 	{
 		log_info_color(LOG_COLOR_GHOST, "ghost_recorder", "Unable to open '%s' for recording", pFilename);
-		return -1;
+		return false;
 	}
 	str_copy(m_aFilename, pFilename);
 
@@ -75,7 +75,7 @@ int CGhostRecorder::Start(const char *pFilename, const char *pMap, const SHA256_
 	ResetBuffer();
 
 	log_info_color(LOG_COLOR_GHOST, "ghost_recorder", "Recording to '%s'", pFilename);
-	return 0;
+	return true;
 }
 
 void CGhostRecorder::ResetBuffer()
@@ -241,6 +241,7 @@ IOHANDLE CGhostLoader::ReadHeader(CGhostHeader &Header, const char *pFilename, c
 		log_error_color(LOG_COLOR_GHOST, "ghost_loader", "Failed to open ghost file '%s' for reading", pFilename);
 		return nullptr;
 	}
+	const int64_t FileSize = io_length(File);
 
 	if(io_read(File, &Header, sizeof(Header) - sizeof(SHA256_DIGEST)) != sizeof(Header) - sizeof(SHA256_DIGEST))
 	{
@@ -249,7 +250,7 @@ IOHANDLE CGhostLoader::ReadHeader(CGhostHeader &Header, const char *pFilename, c
 		return nullptr;
 	}
 
-	if(!ValidateHeader(Header, pFilename))
+	if(!ValidateHeader(Header, pFilename, FileSize))
 	{
 		io_close(File);
 		return nullptr;
@@ -275,7 +276,7 @@ IOHANDLE CGhostLoader::ReadHeader(CGhostHeader &Header, const char *pFilename, c
 	return File;
 }
 
-bool CGhostLoader::ValidateHeader(const CGhostHeader &Header, const char *pFilename) const
+bool CGhostLoader::ValidateHeader(const CGhostHeader &Header, const char *pFilename, int64_t FileSize) const
 {
 	if(mem_comp(Header.m_aMarker, gs_aHeaderMarker, sizeof(gs_aHeaderMarker)) != 0)
 	{
@@ -302,7 +303,7 @@ bool CGhostLoader::ValidateHeader(const CGhostHeader &Header, const char *pFilen
 	}
 
 	const int NumTicks = Header.GetTicks();
-	if(NumTicks <= 0)
+	if(NumTicks <= 0 || NumTicks > MAX_TICK - MIN_TICK || NumTicks > FileSize)
 	{
 		log_error_color(LOG_COLOR_GHOST, "ghost_loader", "Failed to read ghost file '%s': number of ticks '%d' is invalid", pFilename, NumTicks);
 		return false;
@@ -478,9 +479,8 @@ bool CGhostLoader::ReadData(int Type, void *pData, size_t Size)
 	CGhostItem Data;
 	Data.m_Size = Size;
 	Data.m_Type = Type;
-	if(m_LastItem.has_value())
+	if(m_LastItem.has_value() && m_LastItem.value().m_Type == Data.m_Type)
 	{
-		dbg_assert(m_LastItem.value().m_Type == Data.m_Type, "Type mismatch between current and last item");
 		dbg_assert(m_LastItem.value().m_Size == Data.m_Size, "Size mismatch between current and last item");
 		UndiffItem((const uint32_t *)m_LastItem.value().m_aData, (const uint32_t *)m_pBufferPos, (uint32_t *)Data.m_aData, Data.m_Size / sizeof(uint32_t));
 	}

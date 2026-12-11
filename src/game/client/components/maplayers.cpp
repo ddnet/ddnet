@@ -47,6 +47,14 @@ void CMapLayers::OnMapLoad()
 	m_MapRenderer.Load(m_Type, m_pLayers, m_pImages, &m_EnvEvaluator, ProgressBarCallback, true);
 }
 
+void CMapLayers::OnStateChange(int NewState, int OldState)
+{
+	if(NewState < IClient::STATE_ONLINE && m_pLayers == Layers())
+	{
+		m_MapRenderer.Clear();
+	}
+}
+
 void CMapLayers::OnRender()
 {
 	if(m_OnlineOnly && Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
