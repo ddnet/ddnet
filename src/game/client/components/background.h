@@ -33,6 +33,8 @@ public:
 	void OnInit() override;
 	void OnMapLoad() override;
 	void OnRender() override;
+	bool ShouldRenderMap() const;
+	bool RenderMapAt(vec2 Center, float Zoom, std::optional<std::chrono::nanoseconds> RecordedTime = std::nullopt);
 
 	void LoadBackground();
 	const char *MapName() const { return m_aMapName; }

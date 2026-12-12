@@ -324,7 +324,7 @@ struct CViewer::CReplayMap
 		Params.m_Zoom = Zoom;
 		Params.m_RenderTileBorder = true;
 		m_Envelope.Update(Time);
-		(Type == RENDERTYPE_BACKGROUND ? m_Background : m_Foreground).Render(Params);
+		(Type == RENDERTYPE_FOREGROUND ? m_Foreground : m_Background).Render(Params);
 	}
 };
 
@@ -2280,10 +2280,19 @@ void CViewer::RenderDemoScene(const CGameInfo &Mode)
 	const float Time = std::max(0.0f, Tick - Playback.m_Info.m_FirstTick) / TickSpeed;
 	const float MapSeconds = (Tick - (m_Current.m_GameInfo ? m_Current.m_GameInfo->m_RoundStartTick : Playback.m_Info.m_FirstTick)) / TickSpeed;
 	const auto MapTime = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<float>(MapSeconds));
-	if(m_pReplayMap)
-		m_pReplayMap->Render(RENDERTYPE_BACKGROUND, Center, Zoom, MapTime);
-	else
-		GameClient()->m_MapLayersBackground.RenderAt(Center, Zoom, MapTime);
+	auto &Background = GameClient()->m_Background;
+	// A replay can use a different version of the current map.
+	const bool UseRecordedMap = m_pReplayMap && str_comp(g_Config.m_ClBackgroundEntities, CURRENT_MAP) == 0;
+	if(UseRecordedMap || !Background.RenderMapAt(Center, Zoom, MapTime))
+	{
+		if(m_pReplayMap)
+		{
+			const auto Type = UseRecordedMap && Background.ShouldRenderMap() ? RENDERTYPE_BACKGROUND_FORCE : RENDERTYPE_BACKGROUND;
+			m_pReplayMap->Render(Type, Center, Zoom, MapTime);
+		}
+		else
+			GameClient()->m_MapLayersBackground.RenderAt(Center, Zoom, MapTime);
+	}
 	const CScreenRect Screen = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), Zoom);
 	Graphics()->MapScreen(Screen);
 	RenderReplayEvents(Center, Tick);

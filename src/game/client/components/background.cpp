@@ -93,14 +93,21 @@ void CBackground::OnMapLoad()
 
 void CBackground::OnRender()
 {
-	if(!m_Loaded)
-		return;
+	const CCamera *pCamera = GetCurCamera();
+	RenderMapAt(pCamera->m_Center, pCamera->m_Zoom);
+}
 
-	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
-		return;
+bool CBackground::ShouldRenderMap() const
+{
+	return g_Config.m_ClOverlayEntities == 100 &&
+	       (Client()->State() == IClient::STATE_ONLINE || Client()->State() == IClient::STATE_DEMOPLAYBACK);
+}
 
-	if(g_Config.m_ClOverlayEntities != 100)
-		return;
+bool CBackground::RenderMapAt(vec2 Center, float Zoom, std::optional<std::chrono::nanoseconds> RecordedTime)
+{
+	if(!m_Loaded || !ShouldRenderMap())
+		return false;
 
-	CMapLayers::OnRender();
+	RenderAt(Center, Zoom, RecordedTime);
+	return true;
 }
