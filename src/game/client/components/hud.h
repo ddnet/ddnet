@@ -10,6 +10,8 @@
 
 #include <game/client/component.h>
 
+class CTuningParams;
+
 struct SScoreInfo
 {
 	SScoreInfo()
@@ -44,6 +46,32 @@ struct SScoreInfo
 
 class CHud : public CComponent
 {
+public:
+	struct CMovementInformation
+	{
+		vec2 m_Pos;
+		vec2 m_Speed;
+		float m_Angle = 0.0f;
+	};
+
+	struct CSpeedChange
+	{
+		enum class EChange
+		{
+			NONE,
+			INCREASE,
+			DECREASE,
+		};
+		int64_t m_aSpeed[2]{};
+		EChange m_aChange[2]{};
+
+		void Update(const CNetObj_Character &Previous, const CNetObj_Character &Current, float IntraTick, bool Grounded = false);
+	};
+
+	static CMovementInformation CalculateMovementInformation(const CNetObj_Character &Previous, const CNetObj_Character &Current, float IntraTick, float Angle, int TickSpeed, const CTuningParams &Tuning);
+	void RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive);
+
+private:
 	float m_Width, m_Height;
 
 	int m_HudQuadContainerIndex;
@@ -54,14 +82,7 @@ class CHud : public CComponent
 	float m_PlayerPrevAngle;
 	STextContainerIndex m_aPlayerSpeedTextContainers[2];
 	float m_aPlayerPrevSpeed[2];
-	int m_aPlayerSpeed[2];
-	enum class ESpeedChange
-	{
-		NONE,
-		INCREASE,
-		DECREASE
-	};
-	ESpeedChange m_aLastPlayerSpeedChange[2];
+	CSpeedChange m_SpeedChange;
 	STextContainerIndex m_aPlayerPositionContainers[2];
 	float m_aPlayerPrevPosition[2];
 
@@ -81,20 +102,15 @@ class CHud : public CComponent
 	void RenderSpectatorCount();
 	void RenderDummyActions();
 	void RenderMovementInformation();
+	void RenderMovementInformation(const CMovementInformation &Info, bool PositionOnly, const CSpeedChange &SpeedChange);
 
 	void UpdateMovementInformationTextContainer(STextContainerIndex &TextContainer, float FontSize, float Value, float &PrevValue);
 	void RenderMovementInformationTextContainer(STextContainerIndex &TextContainer, const ColorRGBA &Color, float X, float Y);
 
-	class CMovementInformation
-	{
-	public:
-		vec2 m_Pos;
-		vec2 m_Speed;
-		float m_Angle = 0.0f;
-	};
-	class CMovementInformation GetMovementInformation(int ClientId, int Conn) const;
-
-	void RenderGameTimer();
+	CMovementInformation GetMovementInformation(int ClientId, int Conn) const;
+	bool ShowHud() const;
+	void MapHudScreen();
+	void RenderGameTimer(const CNetObj_GameInfo &GameInfo, int Tick, int TickSpeed);
 	void RenderPauseNotification();
 	void RenderSuddenDeath();
 
@@ -103,7 +119,7 @@ class CHud : public CComponent
 
 	void RenderSpectatorHud();
 	void RenderWarmupTimer();
-	void RenderLocalTime(float x);
+	void RenderLocalTime(bool ScoreboardActive);
 
 	static constexpr float MOVEMENT_INFORMATION_LINE_HEIGHT = 8.0f;
 
@@ -134,7 +150,8 @@ private:
 	int m_TimeCpLastReceivedTick;
 	bool m_ShowFinishTime;
 
-	inline float GetMovementInformationBoxHeight();
+	float GetMovementInformationBoxHeight();
+	static float GetMovementInformationBoxHeight(bool PositionOnly);
 	inline int GetDigitsIndex(int Value, int Max);
 
 	// Quad Offsets

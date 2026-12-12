@@ -56,6 +56,7 @@ public:
 	void RenderRecordedTee(const CScreenRect &ScreenRect, const CNetObj_Character &Previous, const CNetObj_Character &Current,
 		const CTeeRenderInfo &RenderInfo, float Intra, float AttackTime, bool Inactive);
 	void RenderRecordedHook(const CScreenRect &ScreenRect, const CTeeRenderInfo &RenderInfo, vec2 Position, vec2 HookPos);
+	static float GetSnapshotTargetAngle(const CNetObj_Character &Previous, const CNetObj_Character &Current, float Intra, const vec2 *pPreviousTarget, const vec2 *pCurrentTarget);
 	float GetPlayerTargetAngle(
 		const CNetObj_Character *pPrevChar,
 		const CNetObj_Character *pPlayerChar,

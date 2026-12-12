@@ -24,6 +24,7 @@
 #include <game/localization.h>
 
 #include <cmath>
+#include <limits>
 
 CHud::CHud()
 {
@@ -80,10 +81,7 @@ void CHud::OnReset()
 	m_ShowFinishTime = false;
 	m_aPlayerRecord[0] = -1.0f;
 	m_aPlayerRecord[1] = -1.0f;
-	m_aPlayerSpeed[0] = 0;
-	m_aPlayerSpeed[1] = 0;
-	m_aLastPlayerSpeedChange[0] = ESpeedChange::NONE;
-	m_aLastPlayerSpeedChange[1] = ESpeedChange::NONE;
+	m_SpeedChange = {};
 	m_LastSpectatorCountTick = 0;
 
 	ResetHudContainers();
@@ -115,32 +113,32 @@ void CHud::OnInit()
 	Graphics()->QuadContainerUpload(m_HudQuadContainerIndex);
 }
 
-void CHud::RenderGameTimer()
+void CHud::RenderGameTimer(const CNetObj_GameInfo &GameInfo, int Tick, int TickSpeed)
 {
 	float Half = m_Width / 2.0f;
 
-	if(!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_SUDDENDEATH))
+	if(!(GameInfo.m_GameStateFlags & GAMESTATEFLAG_SUDDENDEATH))
 	{
 		char aBuf[32];
-		int Time = 0;
-		if(GameClient()->m_Snap.m_pGameInfoObj->m_TimeLimit && (GameClient()->m_Snap.m_pGameInfoObj->m_WarmupTimer <= 0))
+		int64_t Time = 0;
+		if(GameInfo.m_TimeLimit && (GameInfo.m_WarmupTimer <= 0))
 		{
-			Time = GameClient()->m_Snap.m_pGameInfoObj->m_TimeLimit * 60 - ((Client()->GameTick(g_Config.m_ClDummy) - GameClient()->m_Snap.m_pGameInfoObj->m_RoundStartTick) / Client()->GameTickSpeed());
+			Time = (int64_t)GameInfo.m_TimeLimit * 60 - (((int64_t)Tick - GameInfo.m_RoundStartTick) / TickSpeed);
 
-			if(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER)
+			if(GameInfo.m_GameStateFlags & GAMESTATEFLAG_GAMEOVER)
 				Time = 0;
 		}
-		else if(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_RACETIME)
+		else if(GameInfo.m_GameStateFlags & GAMESTATEFLAG_RACETIME)
 		{
 			// The Warmup timer is negative in this case to make sure that incompatible clients will not see a warmup timer
-			Time = (Client()->GameTick(g_Config.m_ClDummy) + GameClient()->m_Snap.m_pGameInfoObj->m_WarmupTimer) / Client()->GameTickSpeed();
+			Time = ((int64_t)Tick + GameInfo.m_WarmupTimer) / TickSpeed;
 		}
 		else
 		{
-			Time = (Client()->GameTick(g_Config.m_ClDummy) - GameClient()->m_Snap.m_pGameInfoObj->m_RoundStartTick) / Client()->GameTickSpeed();
+			Time = ((int64_t)Tick - GameInfo.m_RoundStartTick) / TickSpeed;
 		}
 
-		str_time((int64_t)Time * 100, ETimeFormat::DAYS, aBuf, sizeof(aBuf));
+		str_time(Time * 100, ETimeFormat::DAYS, aBuf, sizeof(aBuf));
 		float FontSize = 10.0f;
 		static float s_TextWidthM = TextRender()->TextWidth(FontSize, "00:00", -1, -1.0f);
 		static float s_TextWidthH = TextRender()->TextWidth(FontSize, "00:00:00", -1, -1.0f);
@@ -149,7 +147,7 @@ void CHud::RenderGameTimer()
 		static float s_TextWidth000D = TextRender()->TextWidth(FontSize, "000d 00:00:00", -1, -1.0f);
 		float w = Time >= 3600 * 24 * 100 ? s_TextWidth000D : (Time >= 3600 * 24 * 10 ? s_TextWidth00D : (Time >= 3600 * 24 ? s_TextWidth0D : (Time >= 3600 ? s_TextWidthH : s_TextWidthM)));
 		// last 60 sec red, last 10 sec blink
-		if(GameClient()->m_Snap.m_pGameInfoObj->m_TimeLimit && Time <= 60 && (GameClient()->m_Snap.m_pGameInfoObj->m_WarmupTimer <= 0))
+		if(GameInfo.m_TimeLimit && Time <= 60 && (GameInfo.m_WarmupTimer <= 0))
 		{
 			float Alpha = Time <= 10 && (2 * time() / time_freq()) % 2 ? 0.5f : 1.0f;
 			TextRender()->TextColor(1.0f, 0.25f, 0.25f, Alpha);
@@ -1386,9 +1384,15 @@ inline int CHud::GetDigitsIndex(int Value, int Max)
 	return DigitsIndex;
 }
 
-inline float CHud::GetMovementInformationBoxHeight()
+float CHud::GetMovementInformationBoxHeight()
 {
-	if(GameClient()->m_Snap.m_SpecInfo.m_Active && (GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW || GameClient()->m_aClients[GameClient()->m_Snap.m_SpecInfo.m_SpectatorId].m_SpecCharPresent))
+	const auto &Spec = GameClient()->m_Snap.m_SpecInfo;
+	return GetMovementInformationBoxHeight(Spec.m_Active && (Spec.m_SpectatorId == SPEC_FREEVIEW || GameClient()->m_aClients[Spec.m_SpectatorId].m_SpecCharPresent));
+}
+
+float CHud::GetMovementInformationBoxHeight(bool PositionOnly)
+{
+	if(PositionOnly)
 		return g_Config.m_ClShowhudPlayerPosition ? 3.0f * MOVEMENT_INFORMATION_LINE_HEIGHT + 2.0f : 0.0f;
 	float BoxHeight = 3.0f * MOVEMENT_INFORMATION_LINE_HEIGHT * (g_Config.m_ClShowhudPlayerPosition + g_Config.m_ClShowhudPlayerSpeed) + 2.0f * MOVEMENT_INFORMATION_LINE_HEIGHT * g_Config.m_ClShowhudPlayerAngle;
 	if(g_Config.m_ClShowhudPlayerPosition || g_Config.m_ClShowhudPlayerSpeed || g_Config.m_ClShowhudPlayerAngle)
@@ -1438,54 +1442,64 @@ CHud::CMovementInformation CHud::GetMovementInformation(int ClientId, int Conn) 
 		const CNetObj_Character *pCurChar = &GameClient()->m_Snap.m_aCharacters[ClientId].m_Cur;
 		const float IntraTick = Client()->IntraGameTick(Conn);
 
-		// To make the player position relative to blocks we need to divide by the block size
-		Out.m_Pos = mix(vec2(pPrevChar->m_X, pPrevChar->m_Y), vec2(pCurChar->m_X, pCurChar->m_Y), IntraTick) / 32.0f;
-
-		const vec2 Vel = mix(vec2(pPrevChar->m_VelX, pPrevChar->m_VelY), vec2(pCurChar->m_VelX, pCurChar->m_VelY), IntraTick);
-
-		float VelspeedX = Vel.x / 256.0f * Client()->GameTickSpeed();
-		if(Vel.x >= -1.0f && Vel.x <= 1.0f)
-		{
-			VelspeedX = 0.0f;
-		}
-		float VelspeedY = Vel.y / 256.0f * Client()->GameTickSpeed();
-		if(Vel.y >= -128.0f && Vel.y <= 128.0f)
-		{
-			VelspeedY = 0.0f;
-		}
-		// We show the speed in Blocks per Second (Bps) and therefore have to divide by the block size
-		Out.m_Speed.x = VelspeedX / 32.0f;
-		float VelspeedLength = length(vec2(Vel.x, Vel.y) / 256.0f) * Client()->GameTickSpeed();
-		// Todo: Use Velramp tuning of each individual player
-		// Since these tuning parameters are almost never changed, the default values are sufficient in most cases
-		float Ramp = VelocityRamp(VelspeedLength, GameClient()->m_aTuning[Conn].m_VelrampStart, GameClient()->m_aTuning[Conn].m_VelrampRange, GameClient()->m_aTuning[Conn].m_VelrampCurvature);
-		Out.m_Speed.x *= Ramp;
-		Out.m_Speed.y = VelspeedY / 32.0f;
-
-		float Angle = GameClient()->m_Players.GetPlayerTargetAngle(pPrevChar, pCurChar, ClientId, IntraTick);
-		if(Angle < 0.0f)
-		{
-			Angle += 2.0f * pi;
-		}
-		Out.m_Angle = Angle * 180.0f / pi;
+		return CalculateMovementInformation(*pPrevChar, *pCurChar, IntraTick,
+			GameClient()->m_Players.GetPlayerTargetAngle(pPrevChar, pCurChar, ClientId, IntraTick), Client()->GameTickSpeed(), GameClient()->m_aTuning[Conn]);
 	}
+	return Out;
+}
+
+CHud::CMovementInformation CHud::CalculateMovementInformation(const CNetObj_Character &Previous, const CNetObj_Character &Current, float IntraTick, float Angle, int TickSpeed, const CTuningParams &Tuning)
+{
+	CMovementInformation Out;
+	// To make the player position relative to blocks we need to divide by the block size
+	Out.m_Pos = mix(vec2(Previous.m_X, Previous.m_Y), vec2(Current.m_X, Current.m_Y), IntraTick) / 32.0f;
+
+	const vec2 Vel = mix(vec2(Previous.m_VelX, Previous.m_VelY), vec2(Current.m_VelX, Current.m_VelY), IntraTick);
+
+	float VelspeedX = Vel.x / 256.0f * TickSpeed;
+	if(Vel.x >= -1.0f && Vel.x <= 1.0f)
+	{
+		VelspeedX = 0.0f;
+	}
+	float VelspeedY = Vel.y / 256.0f * TickSpeed;
+	if(Vel.y >= -128.0f && Vel.y <= 128.0f)
+	{
+		VelspeedY = 0.0f;
+	}
+	// We show the speed in Blocks per Second (Bps) and therefore have to divide by the block size
+	Out.m_Speed.x = VelspeedX / 32.0f;
+	float VelspeedLength = length(vec2(Vel.x, Vel.y) / 256.0f) * TickSpeed;
+	// Todo: Use Velramp tuning of each individual player
+	// Since these tuning parameters are almost never changed, the default values are sufficient in most cases
+	float Ramp = VelocityRamp(VelspeedLength, Tuning.m_VelrampStart, Tuning.m_VelrampRange, Tuning.m_VelrampCurvature);
+	Out.m_Speed.x *= Ramp;
+	Out.m_Speed.y = VelspeedY / 32.0f;
+
+	if(Angle < 0.0f)
+	{
+		Angle += 2.0f * pi;
+	}
+	Out.m_Angle = Angle * 180.0f / pi;
 	return Out;
 }
 
 void CHud::RenderMovementInformation()
 {
 	const int ClientId = GameClient()->m_Snap.m_SpecInfo.m_Active ? GameClient()->m_Snap.m_SpecInfo.m_SpectatorId : GameClient()->m_Snap.m_LocalClientId;
-	const bool PosOnly = ClientId == SPEC_FREEVIEW || (GameClient()->m_aClients[ClientId].m_SpecCharPresent);
-	// Draw the information depending on settings: Position, speed and target angle
-	// This display is only to present the available information from the last snapshot, not to interpolate or predict
-	if(!g_Config.m_ClShowhudPlayerPosition && (PosOnly || (!g_Config.m_ClShowhudPlayerSpeed && !g_Config.m_ClShowhudPlayerAngle)))
-	{
+	const bool PositionOnly = ClientId == SPEC_FREEVIEW || GameClient()->m_aClients[ClientId].m_SpecCharPresent;
+	if(GetMovementInformationBoxHeight(PositionOnly) > 0.0f)
+		RenderMovementInformation(GetMovementInformation(ClientId, g_Config.m_ClDummy), PositionOnly, m_SpeedChange);
+}
+
+void CHud::RenderMovementInformation(const CMovementInformation &Info, bool PositionOnly, const CSpeedChange &SpeedChange)
+{
+	const float BoxHeight = GetMovementInformationBoxHeight(PositionOnly);
+	if(BoxHeight <= 0.0f)
 		return;
-	}
+
 	const float LineSpacer = 1.0f; // above and below each entry
 	const float Fontsize = 6.0f;
 
-	float BoxHeight = GetMovementInformationBoxHeight();
 	const float BoxWidth = 62.0f;
 
 	float StartX = m_Width - BoxWidth;
@@ -1496,8 +1510,6 @@ void CHud::RenderMovementInformation()
 	}
 
 	Graphics()->DrawRect(StartX, StartY, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f);
-
-	const CMovementInformation Info = GetMovementInformation(ClientId, g_Config.m_ClDummy);
 
 	float y = StartY + LineSpacer * 2.0f;
 	const float LeftX = StartX + 2.0f;
@@ -1519,7 +1531,7 @@ void CHud::RenderMovementInformation()
 		y += MOVEMENT_INFORMATION_LINE_HEIGHT;
 	}
 
-	if(PosOnly)
+	if(PositionOnly)
 		return;
 
 	if(g_Config.m_ClShowhudPlayerSpeed)
@@ -1531,9 +1543,9 @@ void CHud::RenderMovementInformation()
 		for(int i = 0; i < 2; i++)
 		{
 			ColorRGBA Color(1.0f, 1.0f, 1.0f, 1.0f);
-			if(m_aLastPlayerSpeedChange[i] == ESpeedChange::INCREASE)
+			if(SpeedChange.m_aChange[i] == CSpeedChange::EChange::INCREASE)
 				Color = ColorRGBA(0.0f, 1.0f, 0.0f, 1.0f);
-			if(m_aLastPlayerSpeedChange[i] == ESpeedChange::DECREASE)
+			if(SpeedChange.m_aChange[i] == CSpeedChange::EChange::DECREASE)
 				Color = ColorRGBA(1.0f, 0.5f, 0.5f, 1.0f);
 			TextRender()->Text(LeftX, y, Fontsize, aaCoordinates[i], -1.0f);
 			UpdateMovementInformationTextContainer(m_aPlayerSpeedTextContainers[i], Fontsize, i == 0 ? Info.m_Speed.x : Info.m_Speed.y, m_aPlayerPrevSpeed[i]);
@@ -1604,10 +1616,12 @@ void CHud::RenderSpectatorHud()
 	}
 }
 
-void CHud::RenderLocalTime(float x)
+void CHud::RenderLocalTime(bool ScoreboardActive)
 {
-	if(!g_Config.m_ClShowLocalTimeAlways && !GameClient()->m_Scoreboard.IsActive())
+	if(!g_Config.m_ClShowLocalTimeAlways && !ScoreboardActive)
 		return;
+
+	const float x = (m_Width / 7) * 3;
 
 	// draw the box
 	Graphics()->DrawRect(x - 30.0f, 0.0f, 25.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f);
@@ -1637,31 +1651,62 @@ void CHud::OnNewSnapshot()
 	const CNetObj_Character *pPrevChar = &GameClient()->m_Snap.m_aCharacters[ClientId].m_Prev;
 	const CNetObj_Character *pCurChar = &GameClient()->m_Snap.m_aCharacters[ClientId].m_Cur;
 	const float IntraTick = Client()->IntraGameTick(g_Config.m_ClDummy);
-	ivec2 Vel = mix(ivec2(pPrevChar->m_VelX, pPrevChar->m_VelY), ivec2(pCurChar->m_VelX, pCurChar->m_VelY), IntraTick);
-
 	CCharacter *pChar = GameClient()->m_PredictedWorld.GetCharacterById(ClientId);
-	if(pChar && pChar->IsGrounded())
-		Vel.y = 0;
+	m_SpeedChange.Update(*pPrevChar, *pCurChar, IntraTick, pChar && pChar->IsGrounded());
+}
 
-	int aVels[2] = {Vel.x, Vel.y};
+void CHud::CSpeedChange::Update(const CNetObj_Character &Previous, const CNetObj_Character &Current, float IntraTick, bool Grounded)
+{
+	// Preserve the integer interpolation used by the HUD, even for large recorded velocities.
+	const int64_t Intra = std::isfinite(IntraTick) ? (int64_t)std::clamp((double)IntraTick, (double)std::numeric_limits<int>::min() + 1, (double)std::numeric_limits<int>::max()) : 0;
+	const auto Velocity = mix(vector2_base<int64_t>(Previous.m_VelX, Previous.m_VelY), vector2_base<int64_t>(Current.m_VelX, Current.m_VelY), Intra);
+	const int64_t aVels[2] = {Velocity.x, Grounded ? 0 : Velocity.y};
 
 	for(int i = 0; i < 2; i++)
 	{
-		int AbsVel = abs(aVels[i]);
-		if(AbsVel > m_aPlayerSpeed[i])
+		const int64_t AbsVel = std::abs(aVels[i]);
+		if(AbsVel > m_aSpeed[i])
 		{
-			m_aLastPlayerSpeedChange[i] = ESpeedChange::INCREASE;
+			m_aChange[i] = EChange::INCREASE;
 		}
-		if(AbsVel < m_aPlayerSpeed[i])
+		if(AbsVel < m_aSpeed[i])
 		{
-			m_aLastPlayerSpeedChange[i] = ESpeedChange::DECREASE;
+			m_aChange[i] = EChange::DECREASE;
 		}
 		if(AbsVel < 2)
 		{
-			m_aLastPlayerSpeedChange[i] = ESpeedChange::NONE;
+			m_aChange[i] = EChange::NONE;
 		}
-		m_aPlayerSpeed[i] = AbsVel;
+		m_aSpeed[i] = AbsVel;
 	}
+}
+
+bool CHud::ShowHud() const
+{
+#if defined(CONF_VIDEORECORDER)
+	if(IVideo::Current())
+		return g_Config.m_ClVideoShowhud;
+#endif
+	return g_Config.m_ClShowhud;
+}
+
+void CHud::MapHudScreen()
+{
+	m_Width = 300.0f * Graphics()->ScreenAspect();
+	m_Height = 300.0f;
+	Graphics()->MapScreenToSize(m_Width, m_Height);
+}
+
+void CHud::RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive)
+{
+	if(!ShowHud())
+		return;
+
+	MapHudScreen();
+	if(g_Config.m_ClShowhudTimer)
+		RenderGameTimer(GameInfo, Tick, SERVER_TICK_SPEED);
+	RenderMovementInformation(Movement, PositionOnly, SpeedChange);
+	RenderLocalTime(ScoreboardActive);
 }
 
 void CHud::OnRender()
@@ -1672,15 +1717,9 @@ void CHud::OnRender()
 	if(!GameClient()->m_Snap.m_pGameInfoObj)
 		return;
 
-	m_Width = 300.0f * Graphics()->ScreenAspect();
-	m_Height = 300.0f;
-	Graphics()->MapScreenToSize(m_Width, m_Height);
+	MapHudScreen();
 
-#if defined(CONF_VIDEORECORDER)
-	if((IVideo::Current() && g_Config.m_ClVideoShowhud) || (!IVideo::Current() && g_Config.m_ClShowhud))
-#else
-	if(g_Config.m_ClShowhud)
-#endif
+	if(ShowHud())
 	{
 		if(GameClient()->m_Snap.m_pLocalCharacter && !GameClient()->m_Snap.m_SpecInfo.m_Active && !(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))
 		{
@@ -1716,7 +1755,7 @@ void CHud::OnRender()
 		}
 
 		if(g_Config.m_ClShowhudTimer)
-			RenderGameTimer();
+			RenderGameTimer(*GameClient()->m_Snap.m_pGameInfoObj, Client()->GameTick(g_Config.m_ClDummy), Client()->GameTickSpeed());
 		RenderPauseNotification();
 		RenderSuddenDeath();
 		if(g_Config.m_ClShowhudScore)
@@ -1724,7 +1763,7 @@ void CHud::OnRender()
 		RenderDummyActions();
 		RenderWarmupTimer();
 		RenderTextInfo();
-		RenderLocalTime((m_Width / 7) * 3);
+		RenderLocalTime(GameClient()->m_Scoreboard.IsActive());
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK)
 			RenderConnectionWarning();
 		RenderTeambalanceWarning();

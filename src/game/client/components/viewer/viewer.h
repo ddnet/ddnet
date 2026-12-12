@@ -16,10 +16,12 @@
 #include <game/client/component.h>
 #include <game/client/components/binds.h>
 #include <game/client/components/effects.h>
+#include <game/client/components/hud.h>
 #include <game/client/components/particles.h>
 #include <game/client/laser_data.h>
 #include <game/client/pickup_data.h>
 #include <game/client/projectile_data.h>
+#include <game/gamecore.h>
 
 #include <array>
 #include <chrono>
@@ -65,11 +67,12 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		std::optional<CNetObj_MapBestTime> m_MapBestTime;
 		std::array<std::optional<CNetObj_DDNetSpectatorInfo>, MAX_CLIENTS> m_aCameraInfo;
 		std::array<vec2, MAX_CLIENTS> m_aAimTargets{};
+		std::array<std::optional<bool>, MAX_CLIENTS> m_aHasAim{};
 		std::vector<std::pair<int, CProjectileData>> m_vProjectiles;
 		std::vector<std::pair<int, CPickupData>> m_vPickups;
 		std::vector<CLaserData> m_vLasers;
 		int m_LocalId = -1;
-		std::optional<int> m_RoundStartTick;
+		std::optional<CNetObj_GameInfo> m_GameInfo;
 	};
 
 	struct CArchiveRun
@@ -121,9 +124,14 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	CSnapshotDelta m_Delta;
 	CNetObjHandler m_NetObjects;
 	std::unique_ptr<CDemoPlayer> m_pPlayer;
+	const CDemoPlayer *m_pActivatingReplay = nullptr;
 	std::unique_ptr<CReplayMap> m_pReplayMap;
 	CFrame m_Current;
 	CFrame m_Previous;
+	CTuningParams m_ReplayTuning;
+	std::optional<CTuningParams> m_PendingReplayTuning;
+	CHud::CSpeedChange m_ReplaySpeedChange;
+	int m_ReplayHudPlayer = -1;
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
 	COfficialReplayCatalog m_OfficialCatalog;
 	class CUnpackDemoJob;
@@ -202,6 +210,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		std::unique_ptr<CReplayMap> m_pReplayMap;
 		CFrame m_Current;
 		CFrame m_Previous;
+		CTuningParams m_Tuning;
 		int m_Checkpoint;
 		int m_SliceBegin;
 		int m_SliceEnd;
@@ -257,6 +266,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
+	int ReplayHudFocus() const;
 	int m_ReplaySpectatorId = SPEC_FOLLOW;
 	std::array<int, MAX_CLIENTS> m_aReplayTeams{};
 	std::array<bool, MAX_CLIENTS> m_aReplayViewed{};
@@ -281,6 +291,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void FindStartPosition();
 	void ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick);
 	void RenderDemoScene();
+	void RenderReplayHud();
 	void RenderPlaybackUi();
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) override;

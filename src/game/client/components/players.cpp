@@ -104,6 +104,13 @@ static float InterpolateCharacterAngle(const CNetObj_Character &Previous, const 
 	return mix((float)Previous.m_Angle, EndAngle, Intra) / 256.0f;
 }
 
+float CPlayers::GetSnapshotTargetAngle(const CNetObj_Character &Previous, const CNetObj_Character &Current, float Intra, const vec2 *pPreviousTarget, const vec2 *pCurrentTarget)
+{
+	if(pCurrentTarget)
+		return angle(pPreviousTarget ? mix(*pPreviousTarget, *pCurrentTarget, Intra) : *pCurrentTarget);
+	return InterpolateCharacterAngle(Previous, Current, Intra);
+}
+
 float CPlayers::GetPlayerTargetAngle(
 	const CNetObj_Character *pPrevChar,
 	const CNetObj_Character *pPlayerChar,
@@ -136,20 +143,14 @@ float CPlayers::GetPlayerTargetAngle(
 
 	if(ClientId >= 0 && GameClient()->m_Snap.m_aCharacters[ClientId].m_HasExtendedDisplayInfo)
 	{
-		const CNetObj_DDNetCharacter *pExtendedData = &GameClient()->m_Snap.m_aCharacters[ClientId].m_ExtendedData;
-		const CNetObj_DDNetCharacter *pPrevExtendedData = GameClient()->m_Snap.m_aCharacters[ClientId].m_pPrevExtendedData;
-		if(pPrevExtendedData)
-		{
-			float MixX = mix((float)pPrevExtendedData->m_TargetX, (float)pExtendedData->m_TargetX, Intra);
-			float MixY = mix((float)pPrevExtendedData->m_TargetY, (float)pExtendedData->m_TargetY, Intra);
-			return angle(vec2(MixX, MixY));
-		}
-		else
-		{
-			return angle(vec2(pExtendedData->m_TargetX, pExtendedData->m_TargetY));
-		}
+		const auto &Character = GameClient()->m_Snap.m_aCharacters[ClientId];
+		const vec2 Target(Character.m_ExtendedData.m_TargetX, Character.m_ExtendedData.m_TargetY);
+		vec2 PreviousTarget;
+		if(Character.m_pPrevExtendedData)
+			PreviousTarget = vec2(Character.m_pPrevExtendedData->m_TargetX, Character.m_pPrevExtendedData->m_TargetY);
+		return GetSnapshotTargetAngle(*pPrevChar, *pPlayerChar, Intra, Character.m_pPrevExtendedData ? &PreviousTarget : nullptr, &Target);
 	}
-	return InterpolateCharacterAngle(*pPrevChar, *pPlayerChar, Intra);
+	return GetSnapshotTargetAngle(*pPrevChar, *pPlayerChar, Intra, nullptr, nullptr);
 }
 
 void CPlayers::RenderHookCollLine(
