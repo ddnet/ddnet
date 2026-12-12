@@ -15,20 +15,20 @@ CAbstractPacker::CAbstractPacker(unsigned char *pBuffer, size_t Size) :
 
 void CAbstractPacker::Reset()
 {
-	m_Error = false;
+	m_pErrorMsg = "";
 	m_pCurrent = m_pBuffer;
 	m_pEnd = m_pCurrent + m_BufferSize;
 }
 
 void CAbstractPacker::AddInt(int i)
 {
-	if(m_Error)
+	if(Error())
 		return;
 
 	unsigned char *pNext = CVariableInt::Pack(m_pCurrent, i, m_pEnd - m_pCurrent);
 	if(!pNext)
 	{
-		m_Error = true;
+		m_pErrorMsg = "buffer full";
 		return;
 	}
 	m_pCurrent = pNext;
@@ -36,7 +36,7 @@ void CAbstractPacker::AddInt(int i)
 
 void CAbstractPacker::AddString(const char *pStr, int Limit, bool AllowTruncation)
 {
-	if(m_Error)
+	if(Error())
 		return;
 
 	unsigned char *const pPrevCurrent = m_pCurrent;
@@ -60,14 +60,14 @@ void CAbstractPacker::AddString(const char *pStr, int Limit, bool AllowTruncatio
 			{
 				break;
 			}
-			m_Error = true;
+			m_pErrorMsg = "buffer full";
 			m_pCurrent = pPrevCurrent;
 			return;
 		}
 		// Ensure space for the null termination.
 		if(m_pCurrent + Length + 1 > m_pEnd)
 		{
-			m_Error = true;
+			m_pErrorMsg = "buffer full";
 			m_pCurrent = pPrevCurrent;
 			return;
 		}
@@ -80,12 +80,12 @@ void CAbstractPacker::AddString(const char *pStr, int Limit, bool AllowTruncatio
 
 void CAbstractPacker::AddRaw(const void *pData, int Size)
 {
-	if(m_Error)
+	if(Error())
 		return;
 
 	if(m_pCurrent + Size > m_pEnd)
 	{
-		m_Error = true;
+		m_pErrorMsg = "buffer full";
 		return;
 	}
 
@@ -95,7 +95,7 @@ void CAbstractPacker::AddRaw(const void *pData, int Size)
 
 void CUnpacker::Reset(const void *pData, int Size)
 {
-	m_Error = false;
+	m_pErrorMsg = "";
 	m_pStart = (const unsigned char *)pData;
 	m_pEnd = m_pStart + Size;
 	m_pCurrent = m_pStart;
@@ -103,12 +103,12 @@ void CUnpacker::Reset(const void *pData, int Size)
 
 int CUnpacker::GetInt()
 {
-	if(m_Error)
+	if(Error())
 		return 0;
 
 	if(m_pCurrent >= m_pEnd)
 	{
-		m_Error = true;
+		m_pErrorMsg = "no more data";
 		return 0;
 	}
 
@@ -116,7 +116,7 @@ int CUnpacker::GetInt()
 	const unsigned char *pNext = CVariableInt::Unpack(m_pCurrent, &i, m_pEnd - m_pCurrent);
 	if(!pNext)
 	{
-		m_Error = true;
+		m_pErrorMsg = "no more data";
 		return 0;
 	}
 	m_pCurrent = pNext;
@@ -125,7 +125,7 @@ int CUnpacker::GetInt()
 
 int CUnpacker::GetIntOrDefault(int Default)
 {
-	if(m_Error)
+	if(Error())
 	{
 		return 0;
 	}
@@ -138,12 +138,12 @@ int CUnpacker::GetIntOrDefault(int Default)
 
 int CUnpacker::GetUncompressedInt()
 {
-	if(m_Error)
+	if(Error())
 		return 0;
 
 	if(m_pCurrent + sizeof(int) > m_pEnd)
 	{
-		m_Error = true;
+		m_pErrorMsg = "not enough data to read one full integer";
 		return 0;
 	}
 
@@ -155,7 +155,7 @@ int CUnpacker::GetUncompressedInt()
 
 int CUnpacker::GetUncompressedIntOrDefault(int Default)
 {
-	if(m_Error)
+	if(Error())
 	{
 		return 0;
 	}
@@ -168,12 +168,12 @@ int CUnpacker::GetUncompressedIntOrDefault(int Default)
 
 const char *CUnpacker::GetString(int SanitizeType)
 {
-	if(m_Error)
+	if(Error())
 		return "";
 
 	if(m_pCurrent >= m_pEnd)
 	{
-		m_Error = true;
+		m_pErrorMsg = "no more data";
 		return "";
 	}
 
@@ -183,7 +183,7 @@ const char *CUnpacker::GetString(int SanitizeType)
 		m_pCurrent++;
 		if(m_pCurrent == m_pEnd)
 		{
-			m_Error = true;
+			m_pErrorMsg = "string missing null termination";
 			return "";
 		}
 	}
@@ -191,7 +191,7 @@ const char *CUnpacker::GetString(int SanitizeType)
 
 	if(!str_utf8_check(pPtr))
 	{
-		m_Error = true;
+		m_pErrorMsg = "string is invalid utf-8";
 		return "";
 	}
 
@@ -206,13 +206,13 @@ const char *CUnpacker::GetString(int SanitizeType)
 const unsigned char *CUnpacker::GetRaw(int Size)
 {
 	const unsigned char *pPtr = m_pCurrent;
-	if(m_Error)
+	if(Error())
 		return nullptr;
 
 	// check for nasty sizes
 	if(Size < 0 || m_pCurrent + Size > m_pEnd)
 	{
-		m_Error = true;
+		m_pErrorMsg = "size is nasty";
 		return nullptr;
 	}
 

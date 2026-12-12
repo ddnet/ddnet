@@ -10,6 +10,7 @@
 #include <base/bytes.h>
 #include <base/fs.h>
 #include <base/io.h>
+#include <base/log.h>
 #include <base/logger.h>
 #include <base/secure.h>
 
@@ -1832,7 +1833,10 @@ void CServer::ProcessClientPacket(CNetChunk *pPacket)
 			int DDNetVersion = Unpacker.GetInt();
 			const char *pDDNetVersionStr = Unpacker.GetString(CUnpacker::SANITIZE_CC);
 			if(Unpacker.Error())
+			{
+				log_trace("server", "unpack client version failed: %s", Unpacker.ErrorMsg());
 				return;
+			}
 
 			OnNetMsgClientVer(ClientId, pConnectionId, DDNetVersion, pDDNetVersionStr);
 		}
