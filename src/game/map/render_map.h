@@ -9,6 +9,7 @@
 #include <array>
 #include <chrono>
 #include <memory>
+#include <utility>
 #include <vector>
 
 enum
@@ -99,6 +100,15 @@ public:
 	void RenderTunemap(const CTuneTile *pTune, int w, int h, float Scale, ColorRGBA Color, bool ExtendTiles, CTuneColorMapper *pTuneColorMapper);
 
 	void RenderDebugClip(float ClipX, float ClipY, float ClipW, float ClipH, ColorRGBA Color, float Zoom, const char *pLabel);
+
+private:
+	using CTileInfo = std::pair<unsigned char, unsigned char>;
+	template<typename T, typename FFetchTile, typename FSetTileColor, typename FAdvanceX>
+	void RenderTilemapImpl(const T *pTiles, int w, int h, float Scale, ColorRGBA Color, const FFetchTile &FetchTile, const FSetTileColor &SetTileColor, const FAdvanceX &AdvanceX, bool ExtendTiles);
+
+	// RenderTile is called for every tile that is on the screen
+	template<typename T, typename FRenderTile>
+	void RenderOverlay(const T *pTiles, int w, int h, float Scale, const FRenderTile &RenderTile, float Alpha);
 };
 
 #endif
