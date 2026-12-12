@@ -1625,15 +1625,15 @@ void CHud::RenderLocalTime(bool ScoreboardActive)
 	if(!g_Config.m_ClShowLocalTimeAlways && !ScoreboardActive)
 		return;
 
-	const float x = (m_Width / 7) * 3;
+	const float X = (m_Width / 7) * 3;
 
 	// draw the box
-	Graphics()->DrawRect(x - 30.0f, 0.0f, 25.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f);
+	Graphics()->DrawRect(X - 30.0f, 0.0f, 25.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f);
 
 	// draw the text
 	char aTimeStr[6];
 	str_timestamp_format(aTimeStr, sizeof(aTimeStr), "%H:%M");
-	TextRender()->Text(x - 25.0f, (12.5f - 5.f) / 2.f, 5.0f, aTimeStr, -1.0f);
+	TextRender()->Text(X - 25.0f, (12.5f - 5.f) / 2.f, 5.0f, aTimeStr, -1.0f);
 }
 
 void CHud::OnNewSnapshot()

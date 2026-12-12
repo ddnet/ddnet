@@ -3645,7 +3645,7 @@ void CCursorInfo::Reset()
 void CCursorInfo::Update(int Owner, int Weapon, vec2 Position, vec2 Target, const vec2 *pPreviousTarget, int Tick, float Intra, float IntraSincePrev,
 	bool Paused, float Deadzone, float FollowFactor, float Zoom)
 {
-	if(Owner != m_CursorOwnerId)
+	if(Owner != m_CursorOwnerId || !in_range(m_NumSamples, 0, CURSOR_SAMPLES))
 	{
 		m_NumSamples = 0;
 		m_CursorOwnerId = Owner;

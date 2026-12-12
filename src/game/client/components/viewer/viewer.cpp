@@ -1719,7 +1719,9 @@ void CViewer::OnDemoPlayerMessage(void *pData, int Size)
 				m_PendingReplayTuning = Tuning;
 		}
 		else
+		{
 			m_ReplayTuning = Tuning;
+		}
 		return;
 	}
 	if(Msg == NETMSGTYPE_SV_TEAMSSTATE || Msg == NETMSGTYPE_SV_TEAMSSTATELEGACY)
@@ -1738,7 +1740,9 @@ void CViewer::OnDemoPlayerMessage(void *pData, int Size)
 				m_PendingReplayTeams = aTeams;
 		}
 		else
+		{
 			m_aReplayTeams = aTeams;
+		}
 		return;
 	}
 	if(!m_CollectReplayEvents || Msg != NETMSGTYPE_SV_SOUNDGLOBAL)
@@ -2441,7 +2445,9 @@ void CViewer::RenderReplayHud(const CGameInfo &Mode)
 	CHud::CMovementInformation Movement;
 	CHud::CReplayHud ReplayHud;
 	if(Focus < 0)
+	{
 		Movement.m_Pos = m_ReplayCameraCenter / 32.0f;
+	}
 	else
 	{
 		const auto &Current = *m_Current.m_aCharacters[Focus];
