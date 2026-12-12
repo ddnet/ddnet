@@ -662,7 +662,8 @@ void CGameContext::ConDrySave(IConsole::IResult *pResult, void *pUserData)
 
 	char aTimestamp[32];
 	str_timestamp(aTimestamp, sizeof(aTimestamp));
-	const char *pSaveState = SavedTeam.GetString();
+	char aSaveState[MAX_SAVE_STRING_LENGTH];
+	const char *pSaveState = SavedTeam.GetString(aSaveState, sizeof(aSaveState));
 	if(!pSaveState)
 	{
 		pSelf->SendChatTarget(pResult->m_ClientId, "Your team is too large to save");

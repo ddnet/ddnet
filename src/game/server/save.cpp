@@ -279,7 +279,7 @@ bool CSaveTee::Load(CCharacter *pChr, std::optional<int> Team)
 	return Valid;
 }
 
-char *CSaveTee::GetString(const CSaveTeam *pTeam)
+char *CSaveTee::GetString(const CSaveTeam *pTeam, char *pBuffer, int BufferSize)
 {
 	int HookedPlayer = -1;
 	if(m_HookedPlayer != -1)
@@ -294,7 +294,7 @@ char *CSaveTee::GetString(const CSaveTeam *pTeam)
 		}
 	}
 
-	str_format(m_aString, sizeof(m_aString),
+	str_format(pBuffer, BufferSize,
 		"%s\t%d\t%d\t%d\t%d\t%d\t"
 		// weapons
 		"%d\t%d\t%d\t%d\t"
@@ -363,7 +363,7 @@ char *CSaveTee::GetString(const CSaveTeam *pTeam)
 		m_TeeStarted,
 		m_LiveFrozen,
 		m_Ninja.m_ActivationDir.x, m_Ninja.m_ActivationDir.y, m_Ninja.m_ActivationTick, m_Ninja.m_CurrentMoveTime, m_Ninja.m_OldVelAmount);
-	return m_aString;
+	return pBuffer;
 }
 
 bool CSaveTee::FromString(const char *pString, int MembersCount)
@@ -742,19 +742,20 @@ CCharacter *CSaveTeam::MatchCharacter(CGameContext *pGameServer, int ClientId, i
 	return pGameServer->m_apPlayers[ClientId]->ForceSpawn(m_pSavedTees[SaveId].GetPos());
 }
 
-const char *CSaveTeam::GetString()
+const char *CSaveTeam::GetString(char *pBuffer, int BufferSize)
 {
 	// Appending a truncated line would corrupt the savegame, so refuse to
 	// serialize a team that does not fit instead.
-	int Length = str_format(m_aString, sizeof(m_aString), "%d\t%d\t%d\t%d\t%d", static_cast<int>(m_TeamState), m_MembersCount, m_HighestSwitchNumber, m_TeamLocked, m_Practice);
+	int Length = str_format(pBuffer, BufferSize, "%d\t%d\t%d\t%d\t%d", static_cast<int>(m_TeamState), m_MembersCount, m_HighestSwitchNumber, m_TeamLocked, m_Practice);
 
 	for(int i = 0; i < m_MembersCount; i++)
 	{
 		char aBuf[1 + MAX_SAVE_TEE_STRING_LENGTH];
-		str_format(aBuf, sizeof(aBuf), "\n%s", m_pSavedTees[i].GetString(this));
-		if(Length + str_length(aBuf) >= (int)sizeof(m_aString))
+		aBuf[0] = '\n';
+		m_pSavedTees[i].GetString(this, aBuf + 1, sizeof(aBuf) - 1);
+		if(Length + str_length(aBuf) >= BufferSize)
 			return nullptr;
-		str_append(m_aString, aBuf);
+		str_append(pBuffer, aBuf, BufferSize);
 		Length += str_length(aBuf);
 	}
 
@@ -764,14 +765,14 @@ const char *CSaveTeam::GetString()
 		{
 			char aBuf[64];
 			str_format(aBuf, sizeof(aBuf), "\n%d\t%d\t%d", m_pSwitchers[i].m_Status, m_pSwitchers[i].m_EndTime, m_pSwitchers[i].m_Type);
-			if(Length + str_length(aBuf) >= (int)sizeof(m_aString))
+			if(Length + str_length(aBuf) >= BufferSize)
 				return nullptr;
-			str_append(m_aString, aBuf);
+			str_append(pBuffer, aBuf, BufferSize);
 			Length += str_length(aBuf);
 		}
 	}
 
-	return m_aString;
+	return pBuffer;
 }
 
 int CSaveTeam::FromString(const char *pString)

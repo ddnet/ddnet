@@ -48,7 +48,7 @@ public:
 	~CSaveTee() = default;
 	void Save(CCharacter *pChr, bool AddPenalty = true);
 	bool Load(CCharacter *pChr, std::optional<int> Team = std::nullopt);
-	char *GetString(const CSaveTeam *pTeam);
+	char *GetString(const CSaveTeam *pTeam, char *pBuffer, int BufferSize);
 	// returns false if the tee could not be parsed or contains invalid values
 	bool FromString(const char *pString, int MembersCount);
 	void LoadHookedPlayer(const CSaveTeam *pTeam);
@@ -70,7 +70,6 @@ public:
 private:
 	int m_ClientId;
 
-	char m_aString[MAX_SAVE_TEE_STRING_LENGTH];
 	char m_aName[16];
 
 	int m_Alive;
@@ -181,8 +180,9 @@ class CSaveTeam
 {
 public:
 	~CSaveTeam();
-	// Returns nullptr if the team is too large to be saved
-	const char *GetString();
+	// Serializes the team into `pBuffer`. Returns nullptr if the team does not
+	// fit, in which case the savegame would be corrupted.
+	const char *GetString(char *pBuffer, int BufferSize);
 	int GetMembersCount() const { return m_MembersCount; }
 	// MatchPlayers has to be called afterwards
 	int FromString(const char *pString);
@@ -198,8 +198,6 @@ public:
 
 private:
 	CCharacter *MatchCharacter(CGameContext *pGameServer, int ClientId, int SaveId, bool KeepCurrentCharacter) const;
-
-	char m_aString[MAX_SAVE_STRING_LENGTH];
 
 	struct SSimpleSwitchers
 	{
