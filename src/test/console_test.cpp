@@ -59,7 +59,7 @@ TEST(Console, ArgumentParsingStrings)
 				pUser->m_Str[StringId] = std::string(pResult->GetString(StringId));
 		}
 	};
-	pConsole->Register("test_str", "sss", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_str", "s s s", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine(R"(test_str "I'm in space" '' "\"\\Escapes\?\"\n")", IConsole::CLIENT_ID_UNSPECIFIED, true);
 	EXPECT_EQ(User.m_NumArgs, 3);
 	EXPECT_STREQ(User.m_Str[0].c_str(), "I'm in space");
@@ -85,7 +85,7 @@ TEST(Console, ArgumentParsingIntegers)
 			pUser->m_Int[IntId] = pResult->GetInteger(IntId);
 		}
 	};
-	pConsole->Register("test_int", "sss", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_int", "s s s", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine("test_int \"1337\" abc -7331def", IConsole::CLIENT_ID_UNSPECIFIED, true);
 	EXPECT_EQ(User.m_Int[0], 1337);
 	EXPECT_EQ(User.m_Int[1], 0);
@@ -110,7 +110,7 @@ TEST(Console, ArgumentParsingFloats)
 			pUser->m_Float[FloatId] = pResult->GetFloat(FloatId);
 		}
 	};
-	pConsole->Register("test_float", "sss", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_float", "s s s", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine("test_float \"13.37\" abc -73.31def", IConsole::CLIENT_ID_UNSPECIFIED, true);
 	EXPECT_FLOAT_EQ(User.m_Float[0], 13.37f);
 	EXPECT_FLOAT_EQ(User.m_Float[1], 0.0f);
@@ -135,7 +135,7 @@ TEST(Console, ArgumentParsingColors)
 			pUser->m_Color[ColorId] = pResult->GetColor(ColorId, 0.0f);
 		}
 	};
-	pConsole->Register("test_color", "ssssssss", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_color", "s s s s s s s s", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine("test_color \"$f00\" $ffa500 $12345 shiny cyan -16777216 $f008 $00ffff80 extra", IConsole::CLIENT_ID_UNSPECIFIED, true);
 	EXPECT_FLOAT_EQ(User.m_Color[0].h, 0.0f);
 	EXPECT_FLOAT_EQ(User.m_Color[0].s, 1.0f);
@@ -166,7 +166,7 @@ TEST(Console, ArgumentParsingNumArgumentsOptional)
 			pUser->m_NumArgs = pResult->NumArguments();
 		pUser->m_Count++;
 	};
-	pConsole->Register("test_opt", "s?ss", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_opt", "s ?s ?s", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine("test_opt one two three", IConsole::CLIENT_ID_UNSPECIFIED, true);
 	pConsole->ExecuteLine("test_opt \"one two\" \"three four\"", IConsole::CLIENT_ID_UNSPECIFIED, true);
 	EXPECT_EQ(User.m_Count, 2);
@@ -464,7 +464,7 @@ TEST(Console, RemoveArgument)
 				pUser->m_Str[StringId] = std::string(pResult->GetString(StringId));
 		}
 	};
-	pConsole->Register("test_rem", "sss", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_rem", "s s s", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine("test_rem a b c", IConsole::CLIENT_ID_UNSPECIFIED, true);
 	EXPECT_EQ(User.m_NumArgs, 2);
 	EXPECT_STREQ(User.m_Str[0].c_str(), "a");
@@ -628,7 +628,7 @@ TEST(Console, VictimTwoFanOuts)
 		static_cast<CTestUser *>(pUserData)->m_Count++;
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
-	pConsole->Register("test_victim_two", "vv", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_victim_two", "v v", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine("test_victim_two all all", 5, true);
 	EXPECT_EQ(User.m_Count, 0);
 }
@@ -683,11 +683,110 @@ TEST(Console, VictimSinglePlusFanOut)
 		pUser->m_aVictims.emplace_back(pResult->GetVictim(0), pResult->GetVictim(1));
 	};
 	pConsole->SetGetVictimsCommandCallback(Resolve, &User);
-	pConsole->Register("test_victim_mixed", "vv", CFGFLAG_SERVER, Callback, &User, "test");
+	pConsole->Register("test_victim_mixed", "v v", CFGFLAG_SERVER, Callback, &User, "test");
 	pConsole->ExecuteLine("test_victim_mixed me all", 5, true);
 	ASSERT_EQ(User.m_aVictims.size(), 2u);
 	EXPECT_EQ(User.m_aVictims[0].first, 7);
 	EXPECT_EQ(User.m_aVictims[0].second, 1);
 	EXPECT_EQ(User.m_aVictims[1].first, 7);
 	EXPECT_EQ(User.m_aVictims[1].second, 2);
+}
+
+TEST(Console, ParseCommandParams)
+{
+	// empty parameter description
+	{
+		const auto ParamsOpt = IConsole::ParseCommandParams("");
+		EXPECT_TRUE(ParamsOpt.has_value());
+		EXPECT_TRUE(ParamsOpt.value().empty());
+	}
+
+	// parameters without descriptions
+	{
+		const auto ParamsOpt = IConsole::ParseCommandParams("s s s");
+		EXPECT_TRUE(ParamsOpt.has_value());
+		const auto &vParams = ParamsOpt.value();
+		ASSERT_EQ(vParams.size(), 3u);
+		EXPECT_EQ(vParams[0].m_Type, 's');
+		EXPECT_EQ(vParams[0].m_Name, "");
+		EXPECT_FALSE(vParams[0].m_Optional);
+	}
+
+	// parameters with descriptions, whitespace and optional markers
+	{
+		const auto ParamsOpt = IConsole::ParseCommandParams("i[zone] s[tuning] ?f[value]");
+		EXPECT_TRUE(ParamsOpt.has_value());
+		const auto &vParams = ParamsOpt.value();
+		ASSERT_EQ(vParams.size(), 3u);
+		EXPECT_EQ(vParams[0].m_Type, 'i');
+		EXPECT_EQ(vParams[0].m_Name, "zone");
+		EXPECT_FALSE(vParams[0].m_Optional);
+		EXPECT_EQ(vParams[1].m_Type, 's');
+		EXPECT_EQ(vParams[1].m_Name, "tuning");
+		EXPECT_FALSE(vParams[1].m_Optional);
+		EXPECT_EQ(vParams[2].m_Type, 'f');
+		EXPECT_EQ(vParams[2].m_Name, "value");
+		EXPECT_TRUE(vParams[2].m_Optional);
+	}
+
+	// names containing whitespace, e.g. possible values
+	{
+		const auto ParamsOpt = IConsole::ParseCommandParams("s['admin'|'moderator'] ?v[id] ?r[message]");
+		EXPECT_TRUE(ParamsOpt.has_value());
+		const auto &vParams = ParamsOpt.value();
+		ASSERT_EQ(vParams.size(), 3u);
+		EXPECT_EQ(vParams[0].m_Type, 's');
+		EXPECT_EQ(vParams[0].m_Name, "'admin'|'moderator'");
+		EXPECT_EQ(vParams[1].m_Type, 'v');
+		EXPECT_EQ(vParams[1].m_Name, "id");
+		EXPECT_TRUE(vParams[1].m_Optional);
+		EXPECT_EQ(vParams[2].m_Type, 'r');
+		EXPECT_EQ(vParams[2].m_Name, "message");
+	}
+
+	// malformed examples
+	{
+		// description with an unterminated bracket: the rest is the name
+		auto ParamsOpt = IConsole::ParseCommandParams("i[zone");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		// marked optional followed by optional without mark
+		ParamsOpt = IConsole::ParseCommandParams("?i[zone] i[zone]");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		// unknown type
+		ParamsOpt = IConsole::ParseCommandParams("ü[umlaut]");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		// too many whitespaces
+		ParamsOpt = IConsole::ParseCommandParams("s  s");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		// missing whitepsace
+		ParamsOpt = IConsole::ParseCommandParams("vv");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		ParamsOpt = IConsole::ParseCommandParams(" ");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		// weird question mark
+		ParamsOpt = IConsole::ParseCommandParams("v?");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		ParamsOpt = IConsole::ParseCommandParams("??");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		ParamsOpt = IConsole::ParseCommandParams("??v");
+		EXPECT_FALSE(ParamsOpt.has_value());
+
+		ParamsOpt = IConsole::ParseCommandParams("? v");
+		EXPECT_FALSE(ParamsOpt.has_value());
+	}
+}
+
+TEST(Console, MalformedCommandParams)
+{
+	std::unique_ptr<IConsole> pConsole = CreateConsole(CFGFLAG_SERVER);
+	auto Callback = [](IConsole::IResult *pResult, void *pUserData) {};
+	ASSERT_DEATH({ pConsole->Register("intentionally_malformed_params", "s[missing_bracket", CFGFLAG_SERVER, Callback, this, ""); }, "");
 }

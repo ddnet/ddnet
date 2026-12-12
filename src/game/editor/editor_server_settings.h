@@ -6,6 +6,8 @@
 
 #include <base/str.h>
 
+#include <engine/console.h>
+
 #include <game/client/lineinput.h>
 #include <game/client/ui_listbox.h>
 
@@ -27,14 +29,6 @@ struct CEditorMapSetting
 	{
 		str_copy(m_aCommand, pCommand);
 	}
-};
-
-// A parsed map setting argument, storing the name and the type
-// Used for validation and to display arguments names
-struct SParsedMapSettingArg
-{
-	char m_aName[32];
-	char m_Type;
 };
 
 // An argument for the current setting
@@ -221,7 +215,7 @@ public:
 	}
 
 	// Backend methods
-	const std::vector<SParsedMapSettingArg> &ParsedArgs(const std::shared_ptr<IMapSetting> &pSetting) const
+	const std::vector<IConsole::CCommandParam> &ParsedArgs(const std::shared_ptr<IMapSetting> &pSetting) const
 	{
 		return m_ParsedCommandArgs.at(pSetting);
 	}
@@ -242,7 +236,7 @@ public:
 
 		bool CommandIsValid() const { return m_pCurrentSetting != nullptr; }
 		int CurrentArg() const { return m_CursorArgIndex; }
-		const char *CurrentArgName() const { return (!m_pCurrentSetting || m_CursorArgIndex < 0 || m_CursorArgIndex >= (int)m_pBackend->m_ParsedCommandArgs.at(m_pCurrentSetting).size()) ? nullptr : m_pBackend->m_ParsedCommandArgs.at(m_pCurrentSetting).at(m_CursorArgIndex).m_aName; }
+		const char *CurrentArgName() const { return (!m_pCurrentSetting || m_CursorArgIndex < 0 || m_CursorArgIndex >= (int)m_pBackend->m_ParsedCommandArgs.at(m_pCurrentSetting).size()) ? nullptr : m_pBackend->m_ParsedCommandArgs.at(m_pCurrentSetting).at(m_CursorArgIndex).m_Name.c_str(); }
 		float CurrentArgPos() const { return (m_CursorArgIndex < 0 || m_CursorArgIndex >= (int)m_vCurrentArgs.size()) ? 0 : m_vCurrentArgs[m_CursorArgIndex].m_X; }
 		size_t CurrentArgOffset() const { return m_CursorArgIndex == -1 ? 0 : m_vCurrentArgs[m_CursorArgIndex].m_Start; }
 		const char *CurrentArgValue() const { return m_CursorArgIndex == -1 ? m_aCommand : m_vCurrentArgs[m_CursorArgIndex].m_aValue; }
@@ -418,7 +412,7 @@ private:
 
 	// Backend fields
 	std::vector<std::shared_ptr<IMapSetting>> m_vpMapSettings;
-	std::map<std::shared_ptr<IMapSetting>, std::vector<SParsedMapSettingArg>> m_ParsedCommandArgs; // Parsed available settings arguments, used for validation
+	std::map<std::shared_ptr<IMapSetting>, std::vector<IConsole::CCommandParam>> m_ParsedCommandArgs; // Parsed available settings arguments, used for validation
 	TSettingsArgumentValues m_PossibleValuesPerCommand;
 	std::map<std::string, FLoaderFunction> m_LoaderFunctions;
 
