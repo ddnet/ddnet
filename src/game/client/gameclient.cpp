@@ -1504,7 +1504,7 @@ void CGameClient::ProcessEvents()
 	}
 }
 
-static CGameInfo GetGameInfo(const CNetObj_GameInfoEx *pInfoEx, int InfoExSize, const CServerInfo *pFallbackServerInfo)
+CGameInfo CGameClient::GetGameInfo(const CNetObj_GameInfoEx *pInfoEx, int InfoExSize, const CServerInfo *pFallbackServerInfo)
 {
 	int Version = -1;
 	if(InfoExSize >= 12)
@@ -1544,7 +1544,7 @@ static CGameInfo GetGameInfo(const CNetObj_GameInfoEx *pInfoEx, int InfoExSize, 
 		// The game type is intentionally only available inside this
 		// `if`. Game type sniffing should be avoided and ideally not
 		// extended. Mods should set the relevant game flags instead.
-		const char *pGameType = pFallbackServerInfo->m_aGameType;
+		const char *pGameType = pFallbackServerInfo ? pFallbackServerInfo->m_aGameType : "";
 		Race = str_find_nocase(pGameType, "race") || str_find_nocase(pGameType, "fastcap");
 		FastCap = str_find_nocase(pGameType, "fastcap");
 		FNG = str_find_nocase(pGameType, "fng");

@@ -67,12 +67,15 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		std::optional<CNetObj_MapBestTime> m_MapBestTime;
 		std::array<std::optional<CNetObj_DDNetSpectatorInfo>, MAX_CLIENTS> m_aCameraInfo;
 		std::array<vec2, MAX_CLIENTS> m_aAimTargets{};
-		std::array<std::optional<bool>, MAX_CLIENTS> m_aHasAim{};
+		std::array<std::optional<CNetObj_DDNetCharacter>, MAX_CLIENTS> m_aExtendedCharacters;
+		std::optional<CNetObj_GameInfoEx> m_GameInfoEx;
 		std::vector<std::pair<int, CProjectileData>> m_vProjectiles;
 		std::vector<std::pair<int, CPickupData>> m_vPickups;
 		std::vector<CLaserData> m_vLasers;
 		int m_LocalId = -1;
 		std::optional<CNetObj_GameInfo> m_GameInfo;
+
+		bool HasAim(int Id) const { return m_aExtendedCharacters[Id] && m_aExtendedCharacters[Id]->m_JumpedTotal != -1; }
 	};
 
 	struct CArchiveRun
@@ -267,6 +270,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
 	int ReplayHudFocus() const;
+	bool IsOtherReplayTeam(int Id) const;
 	int m_ReplaySpectatorId = SPEC_FOLLOW;
 	std::array<int, MAX_CLIENTS> m_aReplayTeams{};
 	std::array<bool, MAX_CLIENTS> m_aReplayViewed{};

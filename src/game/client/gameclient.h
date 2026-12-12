@@ -335,6 +335,7 @@ public:
 	};
 	int m_ServerMode;
 	CGameInfo m_GameInfo;
+	static CGameInfo GetGameInfo(const CNetObj_GameInfoEx *pInfoEx, int InfoExSize, const CServerInfo *pFallbackServerInfo);
 
 	int m_DemoSpecId;
 

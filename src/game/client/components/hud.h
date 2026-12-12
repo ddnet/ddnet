@@ -10,6 +10,9 @@
 
 #include <game/client/component.h>
 
+class CCharacterCore;
+class CCollision;
+class CGameInfo;
 class CTuningParams;
 
 struct SScoreInfo
@@ -69,7 +72,16 @@ public:
 	};
 
 	static CMovementInformation CalculateMovementInformation(const CNetObj_Character &Previous, const CNetObj_Character &Current, float IntraTick, float Angle, int TickSpeed, const CTuningParams &Tuning);
-	void RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive);
+	struct CReplayHud
+	{
+		const CNetObj_Character *m_pCharacter = nullptr;
+		const CNetObj_DDNetCharacter *m_pExtended = nullptr;
+		int m_SpectatorId = SPEC_FOLLOW;
+		const char *m_pSpectatorName = nullptr;
+	};
+
+	void RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
+		const CReplayHud &ReplayHud, const CGameInfo &Mode, const CCollision &MapCollision);
 
 private:
 	float m_Width, m_Height;
@@ -97,6 +109,8 @@ private:
 
 	void PreparePlayerStateQuads();
 	void RenderPlayerState(int ClientId);
+	void RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNetCharacter &Extended, const CCharacterCore &Character,
+		const CGameInfo &Mode, const CCollision &MapCollision, int Tick, int TickSpeed);
 
 	int m_LastSpectatorCountTick;
 	void RenderSpectatorCount();
@@ -118,6 +132,7 @@ private:
 	int m_LastLocalClientId = -1;
 
 	void RenderSpectatorHud();
+	void RenderSpectatorHud(int SpectatorId, const char *pName);
 	void RenderWarmupTimer();
 	void RenderLocalTime(bool ScoreboardActive);
 
