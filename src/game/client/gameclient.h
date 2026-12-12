@@ -39,6 +39,7 @@
 #include "components/countryflags.h"
 #include "components/damageind.h"
 #include "components/debughud.h"
+#include "components/editor_wrapper.h"
 #include "components/effects.h"
 #include "components/emoticon.h"
 #include "components/flow.h"
@@ -73,7 +74,6 @@
 #include <memory>
 #include <vector>
 
-class CEditor;
 class IMap;
 
 class CGameInfo
@@ -152,6 +152,7 @@ class CGameClient : public IGameClient
 {
 public:
 	// all components
+	CEditorWrapper m_Editor;
 	CInfoMessages m_InfoMessages;
 	CCamera m_Camera;
 	CChat m_Chat;
@@ -200,8 +201,11 @@ public:
 	CLocalServer m_LocalServer;
 
 private:
-	std::vector<class CComponent *> m_vpAll;
-	std::vector<class CComponent *> m_vpInput;
+	std::vector<CComponent *> m_vpAll;
+	std::vector<CComponent *> m_vpActiveGame;
+	std::vector<CComponent *> m_vpActiveEditor;
+	std::vector<CComponent *> m_vpInputGame;
+	std::vector<CComponent *> m_vpInputEditor;
 	CNetObjHandler m_NetObjHandler;
 	protocol7::CNetObjHandler m_NetObjHandler7;
 
@@ -218,7 +222,6 @@ private:
 	class IDemoPlayer *m_pDemoPlayer;
 	class IFavorites *m_pFavorites;
 	class IServerBrowser *m_pServerBrowser;
-	CEditor *m_pEditor;
 	class IFriends *m_pFriends;
 	class IFriends *m_pFoes;
 	class IDiscord *m_pDiscord;
@@ -302,8 +305,6 @@ public:
 	CCollision *Collision() { return &m_Collision; }
 	const CCollision *Collision() const { return &m_Collision; }
 	const CRaceHelper *RaceHelper() const { return &m_RaceHelper; }
-	CEditor *Editor() { return m_pEditor; }
-	const CEditor *Editor() const { return m_pEditor; }
 	class IFriends *Friends() { return m_pFriends; }
 	class IFriends *Foes() { return m_pFoes; }
 #if defined(CONF_AUTOUPDATE)
@@ -921,6 +922,9 @@ public:
 
 private:
 	std::unique_ptr<IMap> m_pMap;
+
+	const std::vector<CComponent *> &ActiveComponents() const;
+	const std::vector<CComponent *> &InputComponents() const;
 
 	std::vector<CSnapEntities> m_vSnapEntities;
 	void SnapCollectEntities();

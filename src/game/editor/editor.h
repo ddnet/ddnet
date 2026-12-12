@@ -47,6 +47,7 @@
 #include <vector>
 
 class CGameClient;
+class CRenderMap;
 
 template<typename T>
 using FDropdownRenderCallback = std::function<void(const T &, char (&aOutput)[128], std::vector<STextColorSplit> &)>;
@@ -117,8 +118,6 @@ class CEditor
 	class ITextRender *m_pTextRender = nullptr;
 	class ISound *m_pSound = nullptr;
 	class IStorage *m_pStorage = nullptr;
-	CRenderMap m_RenderMap;
-	CUi m_UI;
 
 	std::vector<std::reference_wrapper<CEditorComponent>> m_vComponents;
 	CMapView m_MapView;
@@ -159,8 +158,8 @@ public:
 	class ISound *Sound() const { return m_pSound; }
 	class ITextRender *TextRender() const { return m_pTextRender; }
 	class IStorage *Storage() const { return m_pStorage; }
-	CUi *Ui() { return &m_UI; }
-	CRenderMap *RenderMap() { return &m_RenderMap; }
+	CUi *Ui();
+	CRenderMap *RenderMap();
 
 	CEditorMap *Map();
 	const CEditorMap *Map() const;
@@ -213,8 +212,6 @@ public:
 
 		m_SelectEntitiesImage = "DDNet";
 
-		m_ShowMousePointer = true;
-
 		m_GuiActive = true;
 
 		m_ShowTileInfo = SHOW_TILE_OFF;
@@ -263,7 +260,7 @@ public:
 	void OnIngameMoved() { m_IngameMoved = true; }
 	void ResetIngameMoved() { m_IngameMoved = false; }
 
-	void HandleCursorMovement();
+	void OnCursorMove(float x, float y, IInput::ECursorType CursorType);
 	void OnInput(const IInput::CEvent &Event);
 	void MouseAxisLock(vec2 &CursorRel);
 	vec2 m_MouseAxisInitialPos = vec2(0.0f, 0.0f);
@@ -373,7 +370,6 @@ public:
 	std::vector<std::string> m_vSelectEntitiesFiles;
 	std::string m_SelectEntitiesImage;
 
-	bool m_ShowMousePointer;
 	bool m_GuiActive;
 
 	const void *m_pContainerPanned;
