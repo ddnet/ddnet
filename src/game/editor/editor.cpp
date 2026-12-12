@@ -3718,7 +3718,7 @@ void CEditor::RenderMenubar(CUIRect MenuBar)
 	Ui()->DoLabel(&Info, aBuf, 10.0f, TEXTALIGN_MR);
 
 	static int s_HelpButton = 0;
-	if(DoButton_Editor(&s_HelpButton, "?", 0, &Help, BUTTONFLAG_LEFT, "[F1] Open the DDNet Wiki page for the map editor in a web browser."))
+	if(DoButton_Editor(&s_HelpButton, "?", 0, &Help, BUTTONFLAG_LEFT, m_QuickActionShowHelp.Description()))
 	{
 		m_QuickActionShowHelp.Call();
 	}
@@ -4216,9 +4216,6 @@ void CEditor::UpdateColorPipette()
 
 void CEditor::RenderMousePointer()
 {
-	if(!m_ShowMousePointer)
-		return;
-
 	if(m_MouseAxisLockState == EAxisLock::HORIZONTAL)
 	{
 		m_CursorType = CURSOR_RESIZE_H;
@@ -4608,11 +4605,6 @@ void CEditor::OnInit(CGameClient *pGameClient)
 	m_pTextRender = pGameClient->TextRender();
 	m_pStorage = pGameClient->Storage();
 	m_pSound = pGameClient->Sound();
-	m_UI.Init(pGameClient->Kernel());
-	m_UI.SetDispatchInputCallback([this](const IInput::CEvent &Event) {
-		OnInput(Event);
-	});
-	m_RenderMap.Init(m_pGraphics, m_pTextRender);
 
 	Reset();
 	AddDefaultMap();
@@ -4843,24 +4835,7 @@ void CEditor::UpdateMapDisplayNames()
 
 void CEditor::OnUpdate()
 {
-	CUIElementBase::Init(Ui()); // update static pointer because game and editor use separate UI
-
 	m_pContainerPannedLast = m_pContainerPanned;
-
-	// handle mouse movement
-	vec2 CursorRel = vec2(0.0f, 0.0f);
-	IInput::ECursorType CursorType = Input()->CursorRelative(&CursorRel.x, &CursorRel.y);
-	if(CursorType != IInput::CURSOR_NONE)
-	{
-		Ui()->ConvertMouseMove(&CursorRel.x, &CursorRel.y, CursorType);
-		MouseAxisLock(CursorRel);
-		Ui()->OnCursorMove(CursorRel.x, CursorRel.y);
-	}
-
-	// handle key presses
-	Input()->ConsumeEvents([&](const IInput::CEvent &Event) {
-		OnInput(Event);
-	});
 
 	MapView()->UpdateMouseWorld();
 	LayerSelector()->UpdateHoveredTiles();
@@ -4871,9 +4846,20 @@ void CEditor::OnUpdate()
 		Component.OnUpdate();
 }
 
+void CEditor::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
+{
+	vec2 CursorRel = vec2(x, y);
+	Ui()->ConvertMouseMove(&CursorRel.x, &CursorRel.y, CursorType);
+	MouseAxisLock(CursorRel);
+	Ui()->OnCursorMove(CursorRel.x, CursorRel.y);
+}
+
 void CEditor::OnInput(const IInput::CEvent &Event)
 {
-	if(m_Dialog == DIALOG_NONE && CLineInput::GetActiveInput() == nullptr && Event.m_Key == KEY_F1)
+	if(m_Dialog == DIALOG_NONE &&
+		CLineInput::GetActiveInput() == nullptr &&
+		Input()->ModifierIsPressed() &&
+		Event.m_Key == KEY_F1)
 	{
 		if((Event.m_Flags & IInput::FLAG_PRESS) != 0 && (Event.m_Flags & IInput::FLAG_REPEAT) == 0)
 		{
@@ -4906,9 +4892,6 @@ void CEditor::OnRender()
 		m_GuiActive = !m_GuiActive;
 	}
 
-	if(Input()->KeyPress(KEY_F10))
-		m_ShowMousePointer = false;
-
 	if(Map()->m_EnvelopeEvaluator.m_Animate)
 		Map()->m_EnvelopeEvaluator.m_AnimateTime = Client()->GlobalTime() - Map()->m_EnvelopeEvaluator.m_AnimateStart;
 
@@ -4923,20 +4906,11 @@ void CEditor::OnRender()
 
 	MapView()->ResetMouseDeltaWorld();
 
-	if(Input()->KeyPress(KEY_F10))
-	{
-		Graphics()->TakeScreenshot(nullptr);
-		m_ShowMousePointer = true;
-	}
-
 	if(g_Config.m_Debug)
 		Ui()->DebugRender(2.0f, Ui()->Screen()->h - 27.0f);
 
 	Ui()->FinishCheck();
 	Ui()->ClearHotkeys();
-	Input()->Clear();
-
-	CLineInput::RenderCandidates();
 
 #if defined(CONF_DEBUG)
 	Map()->CheckIntegrity();
@@ -5038,6 +5012,16 @@ bool CEditor::Load(const char *pFilename, int StorageType)
 		log_info("editor/load", "Loaded map '%s'", Map()->m_aFilename);
 	}
 	return Result;
+}
+
+CUi *CEditor::Ui()
+{
+	return GameClient()->Ui();
+}
+
+CRenderMap *CEditor::RenderMap()
+{
+	return GameClient()->RenderMap();
 }
 
 CEditorMap *CEditor::Map()
