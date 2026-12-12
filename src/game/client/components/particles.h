@@ -64,6 +64,7 @@ struct CParticle
 class CParticles : public CComponent
 {
 	friend class CGameClient;
+	friend class CViewer;
 
 public:
 	enum
@@ -76,7 +77,7 @@ public:
 		NUM_GROUPS
 	};
 
-	CParticles();
+	explicit CParticles(bool Replay = false);
 	int Sizeof() const override { return sizeof(*this); }
 
 	void Add(int Group, CParticle *pPart, float TimePassed = 0.f);
@@ -86,6 +87,7 @@ public:
 	void OnInit() override;
 
 private:
+	const bool m_Replay;
 	int m_ParticleQuadContainerIndex;
 	int m_ExtraParticleQuadContainerIndex;
 

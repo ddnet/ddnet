@@ -766,6 +766,30 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
 }
 
+void CNamePlates::RenderRecordedNamePlate(int ClientId, vec2 Position, const char *pName, const char *pClan, bool Local, float Alpha)
+{
+	const bool ShowName = Local ? g_Config.m_ClNamePlatesOwn : g_Config.m_ClNamePlates;
+	if(!ShowName || !*pName || Alpha <= 0.0f)
+		return;
+	CNamePlateData Data{};
+	Data.m_InGame = true;
+	Data.m_Color = ColorRGBA(1.0f, 1.0f, 1.0f, Alpha);
+	Data.m_ShowName = true;
+	str_copy(Data.m_aName, pName);
+	Data.m_FontSize = 18.0f + 20.0f * g_Config.m_ClNamePlatesSize / 100.0f;
+	Data.m_ShowClientId = g_Config.m_Debug || g_Config.m_ClNamePlatesIds;
+	Data.m_ClientId = ClientId;
+	Data.m_ClientIdSeparateLine = g_Config.m_ClNamePlatesIdsSeparateLine;
+	Data.m_FontSizeClientId = Data.m_ClientIdSeparateLine ? (18.0f + 20.0f * g_Config.m_ClNamePlatesIdsSize / 100.0f) : Data.m_FontSize;
+	Data.m_ShowClan = g_Config.m_ClNamePlatesClan;
+	str_copy(Data.m_aClan, pClan);
+	Data.m_FontSizeClan = 18.0f + 20.0f * g_Config.m_ClNamePlatesClanSize / 100.0f;
+
+	CNamePlate &NamePlate = m_pData->m_aNamePlates[ClientId];
+	NamePlate.Update(*GameClient(), Data);
+	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
+}
+
 void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 {
 	const float FontSize = 18.0f + 20.0f * g_Config.m_ClNamePlatesSize / 100.0f;

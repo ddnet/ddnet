@@ -82,6 +82,7 @@ public:
 				"assets/particles",
 				"audio",
 				"communityicons",
+				"ddfile-viewer",
 				"downloadedmaps",
 				"downloadedskins",
 				"mapres",

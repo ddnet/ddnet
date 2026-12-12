@@ -94,6 +94,23 @@ void CPlayers::RenderHand6(const CTeeRenderInfo *pInfo, vec2 HandPos, float Hand
 	Graphics()->RenderQuadContainerAsSprite(m_WeaponEmoteQuadContainerIndex, NUM_WEAPONS * 2 + 1, HandPos.x, HandPos.y);
 }
 
+static float InterpolateCharacterAngle(const CNetObj_Character &Previous, const CNetObj_Character &Current, float Intra)
+{
+	float EndAngle = Current.m_Angle;
+	if(Current.m_Angle > 256.0f * pi && Previous.m_Angle < 0)
+		EndAngle -= 256.0f * 2 * pi;
+	else if(Current.m_Angle < 0 && Previous.m_Angle > 256.0f * pi)
+		EndAngle += 256.0f * 2 * pi;
+	return mix((float)Previous.m_Angle, EndAngle, Intra) / 256.0f;
+}
+
+float CPlayers::GetSnapshotTargetAngle(const CNetObj_Character &Previous, const CNetObj_Character &Current, float Intra, const vec2 *pPreviousTarget, const vec2 *pCurrentTarget)
+{
+	if(pCurrentTarget)
+		return angle(pPreviousTarget ? mix(*pPreviousTarget, *pCurrentTarget, Intra) : *pCurrentTarget);
+	return InterpolateCharacterAngle(Previous, Current, Intra);
+}
+
 float CPlayers::GetPlayerTargetAngle(
 	const CNetObj_Character *pPrevChar,
 	const CNetObj_Character *pPlayerChar,
@@ -126,37 +143,14 @@ float CPlayers::GetPlayerTargetAngle(
 
 	if(ClientId >= 0 && GameClient()->m_Snap.m_aCharacters[ClientId].m_HasExtendedDisplayInfo)
 	{
-		const CNetObj_DDNetCharacter *pExtendedData = &GameClient()->m_Snap.m_aCharacters[ClientId].m_ExtendedData;
-		const CNetObj_DDNetCharacter *pPrevExtendedData = GameClient()->m_Snap.m_aCharacters[ClientId].m_pPrevExtendedData;
-		if(pPrevExtendedData)
-		{
-			float MixX = mix((float)pPrevExtendedData->m_TargetX, (float)pExtendedData->m_TargetX, Intra);
-			float MixY = mix((float)pPrevExtendedData->m_TargetY, (float)pExtendedData->m_TargetY, Intra);
-			return angle(vec2(MixX, MixY));
-		}
-		else
-		{
-			return angle(vec2(pExtendedData->m_TargetX, pExtendedData->m_TargetY));
-		}
+		const auto &Character = GameClient()->m_Snap.m_aCharacters[ClientId];
+		const vec2 Target(Character.m_ExtendedData.m_TargetX, Character.m_ExtendedData.m_TargetY);
+		vec2 PreviousTarget;
+		if(Character.m_pPrevExtendedData)
+			PreviousTarget = vec2(Character.m_pPrevExtendedData->m_TargetX, Character.m_pPrevExtendedData->m_TargetY);
+		return GetSnapshotTargetAngle(*pPrevChar, *pPlayerChar, Intra, Character.m_pPrevExtendedData ? &PreviousTarget : nullptr, &Target);
 	}
-	else
-	{
-		// If the player moves their weapon through top, then change
-		// the end angle by 2*Pi, so that the mix function will use the
-		// short path and not the long one.
-		if(pPlayerChar->m_Angle > (256.0f * pi) && pPrevChar->m_Angle < 0)
-		{
-			return mix((float)pPrevChar->m_Angle, (float)(pPlayerChar->m_Angle - 256.0f * 2 * pi), Intra) / 256.0f;
-		}
-		else if(pPlayerChar->m_Angle < 0 && pPrevChar->m_Angle > (256.0f * pi))
-		{
-			return mix((float)pPrevChar->m_Angle, (float)(pPlayerChar->m_Angle + 256.0f * 2 * pi), Intra) / 256.0f;
-		}
-		else
-		{
-			return mix((float)pPrevChar->m_Angle, (float)pPlayerChar->m_Angle, Intra) / 256.0f;
-		}
-	}
+	return GetSnapshotTargetAngle(*pPrevChar, *pPlayerChar, Intra, nullptr, nullptr);
 }
 
 void CPlayers::RenderHookCollLine(
@@ -175,12 +169,7 @@ void CPlayers::RenderHookCollLine(
 	if(!GameClient()->m_GameInfo.m_AllowHookColl)
 		return;
 
-	bool Local = GameClient()->m_Snap.m_LocalClientId == ClientId;
-
-#if defined(CONF_VIDEORECORDER)
-	if(IVideo::Current() && !g_Config.m_ClVideoShowHookCollOther && !Local)
-		return;
-#endif
+	const bool Local = GameClient()->m_Snap.m_LocalClientId == ClientId;
 
 	bool Aim = (Player.m_PlayerFlags & PLAYERFLAG_AIM);
 	if(!Client()->ServerCapAnyPlayerFlag())
@@ -198,36 +187,56 @@ void CPlayers::RenderHookCollLine(
 	if(GameClient()->PredictDummy() && g_Config.m_ClDummyCopyMoves && GameClient()->m_aLocalIds[!g_Config.m_ClDummy] == ClientId)
 		Aim = false; // don't use unpredicted with copy moves
 
-	bool AlwaysRenderHookColl = (Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther) == 2;
-	bool RenderHookCollPlayer = Aim && (Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther) > 0;
 	if(Local && Client()->State() != IClient::STATE_DEMOPLAYBACK)
-		RenderHookCollPlayer = GameClient()->m_Controls.m_aShowHookColl[g_Config.m_ClDummy] && g_Config.m_ClShowHookCollOwn > 0;
-
+		Aim = GameClient()->m_Controls.m_aShowHookColl[g_Config.m_ClDummy];
 	if(GameClient()->PredictDummy() && g_Config.m_ClDummyCopyMoves &&
 		GameClient()->m_aLocalIds[!g_Config.m_ClDummy] == ClientId && GameClient()->m_Controls.m_aShowHookColl[g_Config.m_ClDummy] &&
 		Client()->State() != IClient::STATE_DEMOPLAYBACK)
-	{
-		RenderHookCollPlayer = g_Config.m_ClShowHookCollOther > 0;
-	}
+		Aim = true;
 
+	const int Mode = Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther;
+	if(Mode == 0 || (Mode != 2 && !Aim))
+		return;
+
+	const auto &Data = GameClient()->m_aClients[ClientId];
+	const float Intra = Data.m_IsPredicted ? Client()->PredIntraGameTick(g_Config.m_ClDummy) : Client()->IntraGameTick(g_Config.m_ClDummy);
+	const int LocalId = GameClient()->m_aLocalIds[g_Config.m_ClDummy];
+	// Use our own tuning as a heuristic for players whose tuning the client does not know.
+	const CTuningParams &Tuning = Data.m_IsPredicted ? Data.m_Predicted.m_Tuning :
+							   (in_range(LocalId, 0, MAX_CLIENTS - 1) ? GameClient()->m_aClients[LocalId].m_Predicted.m_Tuning : GameClient()->m_aTuning[g_Config.m_ClDummy]);
+	const float Alpha = GameClient()->IsOtherTeam(ClientId) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
+	RenderHookCollLine(ScreenRect, *Collision(), Tuning,
+		{Data.m_RenderPos, direction(GetPlayerTargetAngle(&Prev, &Player, ClientId, Intra)), GameClient()->m_Camera.m_Zoom, Alpha, Client()->GameTickSpeed(), Local, Aim},
+		[&](vec2 From, vec2 To, vec2 &End, vec2 *pPlayerPosition) {
+			return GameClient()->IntersectCharacter(From, To, End, ClientId, pPlayerPosition);
+		});
+}
+
+void CPlayers::RenderHookCollLine(const CScreenRect &ScreenRect, const CCollision &MapCollision, const CTuningParams &Tuning,
+	const CHookCollLine &Line, const FHookIntersection &IntersectCharacter)
+{
+#if defined(CONF_VIDEORECORDER)
+	if(IVideo::Current() && !g_Config.m_ClVideoShowHookCollOther && !Line.m_Local)
+		return;
+#endif
+
+	const int Mode = Line.m_Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther;
+	const bool AlwaysRenderHookColl = Mode == 2;
+	const bool RenderHookCollPlayer = Line.m_Aim && Mode > 0;
 	if(!AlwaysRenderHookColl && !RenderHookCollPlayer)
 		return;
 
-	float Intra = GameClient()->m_aClients[ClientId].m_IsPredicted ? Client()->PredIntraGameTick(g_Config.m_ClDummy) : Client()->IntraGameTick(g_Config.m_ClDummy);
-	float Angle = GetPlayerTargetAngle(&Prev, &Player, ClientId, Intra);
-
-	vec2 Position = GameClient()->m_aClients[ClientId].m_RenderPos;
-	vec2 Direction = direction(Angle);
-
-	// When the other player isn't predicted, we don't know their tunes.
-	// Use our own tunes instead. This is wrong, but a good heuristic.
-	const CCharacterCore &PlayerCore = GameClient()->m_aClients[ClientId].m_IsPredicted ? GameClient()->m_aClients[ClientId].m_Predicted : GameClient()->m_aClients[GameClient()->m_aLocalIds[g_Config.m_ClDummy]].m_Predicted;
-	float HookLength = PlayerCore.m_Tuning.m_HookLength;
-	float HookFireSpeed = PlayerCore.m_Tuning.m_HookFireSpeed;
+	const float Alpha = Line.m_Alpha * (g_Config.m_ClHookCollAlpha / 100.0f);
+	if(Alpha <= 0.0f)
+		return;
+	const vec2 Position = Line.m_Position;
+	const vec2 Direction = Line.m_Direction;
+	const float HookLength = Tuning.m_HookLength;
+	const float HookFireSpeed = Tuning.m_HookFireSpeed;
 
 	// Check, if the player is outside the screen-rect
 	// If the map contains hook teleports, we are out of luck since we don't know if it will enter the screen at any point.
-	if(!Collision()->HasHookTeleIns())
+	if(!MapCollision.HasHookTeleIns())
 	{
 		const float MaxHookReach = HookLength + HookFireSpeed;
 
@@ -255,7 +264,7 @@ void CPlayers::RenderHookCollLine(
 	ColorRGBA HookCollColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClHookCollColorNoColl));
 	std::vector<IGraphics::CLineItem> vLineSegments;
 
-	const int MaxHookTicks = 5 * Client()->GameTickSpeed(); // calculating above 5 seconds is very expensive and unlikely to happen
+	const int MaxHookTicks = 5 * Line.m_TickSpeed; // calculating above 5 seconds is very expensive and unlikely to happen
 
 	auto AddHookPlayerSegment = [&](const vec2 &StartPos, const vec2 &EndPos, const vec2 &HookablePlayerPosition, const vec2 &HitPos) {
 		HookCollColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClHookCollColorTeeColl));
@@ -298,9 +307,9 @@ void CPlayers::RenderHookCollLine(
 			{
 				vec2 RetractingHookEndPos = BasePos + normalize(SegmentEndPos - BasePos) * HookLength;
 				// you can't hook a player, if the hook is behind solids, however you miss the solids as well
-				int Hit = Collision()->IntersectLineTeleHook(SegmentStartPos, RetractingHookEndPos, &HitPos, nullptr, &Tele);
+				int Hit = MapCollision.IntersectLineTeleHook(SegmentStartPos, RetractingHookEndPos, &HitPos, nullptr, &Tele);
 
-				if(GameClient()->IntersectCharacter(SegmentStartPos, HitPos, RetractingHookEndPos, ClientId, &IntersectedPlayerPosition) != -1)
+				if(IntersectCharacter(SegmentStartPos, HitPos, RetractingHookEndPos, &IntersectedPlayerPosition) != -1)
 				{
 					AddHookPlayerSegment(LineStartPos, SegmentEndPos, IntersectedPlayerPosition, RetractingHookEndPos);
 					break;
@@ -328,10 +337,10 @@ void CPlayers::RenderHookCollLine(
 		}
 
 		// check for map collisions
-		int Hit = Collision()->IntersectLineTeleHook(SegmentStartPos, SegmentEndPos, &HitPos, nullptr, &Tele);
+		int Hit = MapCollision.IntersectLineTeleHook(SegmentStartPos, SegmentEndPos, &HitPos, nullptr, &Tele);
 
 		// check if we intersect a player
-		if(GameClient()->IntersectCharacter(SegmentStartPos, HitPos, SegmentEndPos, ClientId, &IntersectedPlayerPosition) != -1)
+		if(IntersectCharacter(SegmentStartPos, HitPos, SegmentEndPos, &IntersectedPlayerPosition) != -1)
 		{
 			AddHookPlayerSegment(LineStartPos, HitPos, IntersectedPlayerPosition, SegmentEndPos);
 			break;
@@ -367,7 +376,7 @@ void CPlayers::RenderHookCollLine(
 		HookEnteredTelehook = true;
 
 		// check tele outs
-		const std::vector<vec2> &vTeleOuts = Collision()->TeleOuts(Tele - 1);
+		const std::vector<vec2> &vTeleOuts = MapCollision.TeleOuts(Tele - 1);
 		if(vTeleOuts.empty())
 		{
 			// the hook gets stuck, this is a feature or a bug
@@ -414,12 +423,8 @@ void CPlayers::RenderHookCollLine(
 	}
 
 	// Render hook coll line
-	const int HookCollSize = Local ? g_Config.m_ClHookCollSize : g_Config.m_ClHookCollSizeOther;
+	const int HookCollSize = Line.m_Local ? g_Config.m_ClHookCollSize : g_Config.m_ClHookCollSizeOther;
 
-	float Alpha = GameClient()->IsOtherTeam(ClientId) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
-	Alpha *= (float)g_Config.m_ClHookCollAlpha / 100;
-	if(Alpha <= 0.0f)
-		return;
 	ColorRGBA HookCollTipColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClHookCollTipColor, true));
 
 	Graphics()->TextureClear();
@@ -429,7 +434,7 @@ void CPlayers::RenderHookCollLine(
 		vLineQuadSegments.reserve(vLineSegments.size());
 
 		float LineWidth = 0.5f + (float)(HookCollSize - 1) * 0.25f;
-		const vec2 PerpToAngle = normalize(vec2(Direction.y, -Direction.x)) * GameClient()->m_Camera.m_Zoom;
+		const vec2 PerpToAngle = normalize(vec2(Direction.y, -Direction.x)) * Line.m_Zoom;
 
 		auto ConvertLineSegments = [&](const IGraphics::CLineItem &LineSegment) {
 			vec2 DrawInitPos(LineSegment.m_X0, LineSegment.m_Y0);
@@ -512,12 +517,6 @@ void CPlayers::RenderHook(
 	else
 		Position = mix(vec2(Prev.m_X, Prev.m_Y), vec2(Player.m_X, Player.m_Y), Intra);
 
-	// draw hook
-	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
-	if(ClientId < 0)
-		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.5f);
-
-	vec2 Pos = Position;
 	vec2 HookPos;
 
 	if(in_range(pPlayerChar->m_HookedPlayer, MAX_CLIENTS - 1))
@@ -525,6 +524,17 @@ void CPlayers::RenderHook(
 	else
 		HookPos = mix(vec2(Prev.m_HookX, Prev.m_HookY), vec2(Player.m_HookX, Player.m_HookY), Intra);
 
+	DrawHook(ScreenRect, RenderInfo, Position, HookPos, ColorRGBA(1.0f, 1.0f, 1.0f, Alpha), ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+}
+
+void CPlayers::RenderRecordedHook(const CScreenRect &ScreenRect, const CTeeRenderInfo &RenderInfo, vec2 Position, vec2 HookPos)
+{
+	const ColorRGBA White(1.0f, 1.0f, 1.0f, 1.0f);
+	DrawHook(ScreenRect, RenderInfo, Position, HookPos, White, RenderInfo.m_ColorBody);
+}
+
+void CPlayers::DrawHook(const CScreenRect &ScreenRect, const CTeeRenderInfo &RenderInfo, vec2 Pos, vec2 HookPos, ColorRGBA ChainColor, ColorRGBA HandColor)
+{
 	if((Pos.x < ScreenRect.m_TopLeft.x && HookPos.x < ScreenRect.m_TopLeft.x) ||
 		(Pos.x > ScreenRect.m_BottomRight.x && HookPos.x > ScreenRect.m_BottomRight.x) ||
 		(Pos.y < ScreenRect.m_TopLeft.y && HookPos.y < ScreenRect.m_TopLeft.y) ||
@@ -538,7 +548,8 @@ void CPlayers::RenderHook(
 	Graphics()->QuadsSetRotation(angle(Dir) + pi);
 	// render head
 	int QuadOffset = NUM_WEAPONS * 2 + 2;
-	Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
+	Graphics()->SetColor(ChainColor);
+
 	Graphics()->RenderQuadContainerAsSprite(m_WeaponEmoteQuadContainerIndex, QuadOffset, HookPos.x, HookPos.y);
 
 	// render chain
@@ -557,9 +568,15 @@ void CPlayers::RenderHook(
 	Graphics()->RenderQuadContainerAsSpriteMultiple(m_WeaponEmoteQuadContainerIndex, QuadOffset, HookChainCount, s_aHookChainRenderInfo);
 
 	Graphics()->QuadsSetRotation(0);
-	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	Graphics()->SetColor(HandColor);
+	RenderHand(&RenderInfo, Pos, -Dir, -pi / 2, vec2(20, 0), ChainColor.a);
+}
 
-	RenderHand(&RenderInfo, Position, normalize(HookPos - Pos), -pi / 2, vec2(20, 0), Alpha);
+void CPlayers::RenderRecordedTee(const CScreenRect &ScreenRect, const CNetObj_Character &Previous, const CNetObj_Character &Current,
+	const CTeeRenderInfo &RenderInfo, float Intra, float AttackTime, bool Inactive)
+{
+	const CRecordedTee Recording{AttackTime, Inactive};
+	RenderPlayer(ScreenRect, &Previous, &Current, &RenderInfo, -1, Intra, &Recording);
 }
 
 void CPlayers::RenderPlayer(
@@ -568,7 +585,8 @@ void CPlayers::RenderPlayer(
 	const CNetObj_Character *pPlayerChar,
 	const CTeeRenderInfo *pRenderInfo,
 	int ClientId,
-	float Intra)
+	float Intra,
+	const CRecordedTee *pRecording)
 {
 	CNetObj_Character Prev;
 	CNetObj_Character Player;
@@ -586,10 +604,10 @@ void CPlayers::RenderPlayer(
 
 	CTeeRenderInfo RenderInfo = *pRenderInfo;
 
-	const bool Paused = GameClient()->IsWorldPaused() || GameClient()->IsDemoPlaybackPaused();
-	bool Local = GameClient()->m_Snap.m_LocalClientId == ClientId;
-	bool OtherTeam = GameClient()->IsOtherTeam(ClientId);
-	float Alpha = (OtherTeam || ClientId < 0) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
+	const bool Paused = !pRecording && (GameClient()->IsWorldPaused() || GameClient()->IsDemoPlaybackPaused());
+	const bool Local = !pRecording && GameClient()->m_Snap.m_LocalClientId == ClientId;
+	const bool OtherTeam = !pRecording && GameClient()->IsOtherTeam(ClientId);
+	float Alpha = (OtherTeam || (ClientId < 0 && !pRecording)) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
 	if(ClientId == -2) // ghost
 		Alpha = g_Config.m_ClRaceGhostAlpha / 100.0f;
 	// TODO: snd_game_volume_others
@@ -603,7 +621,7 @@ void CPlayers::RenderPlayer(
 
 	static float s_LastGameTickTime = Client()->GameTickTime(g_Config.m_ClDummy);
 	static float s_LastPredIntraTick = Client()->PredIntraGameTick(g_Config.m_ClDummy);
-	if(!Paused)
+	if(!pRecording && !Paused)
 	{
 		s_LastGameTickTime = Client()->GameTickTime(g_Config.m_ClDummy);
 		s_LastPredIntraTick = Client()->PredIntraGameTick(g_Config.m_ClDummy);
@@ -612,7 +630,11 @@ void CPlayers::RenderPlayer(
 	bool PredictLocalWeapons = false;
 	float AttackTime = (Client()->PrevGameTick(g_Config.m_ClDummy) - Player.m_AttackTick) / (float)Client()->GameTickSpeed() + Client()->GameTickTime(g_Config.m_ClDummy);
 	float LastAttackTime = (Client()->PrevGameTick(g_Config.m_ClDummy) - Player.m_AttackTick) / (float)Client()->GameTickSpeed() + s_LastGameTickTime;
-	if(ClientId >= 0 && GameClient()->m_aClients[ClientId].m_IsPredictedLocal && GameClient()->AntiPingGunfire())
+	if(pRecording)
+	{
+		AttackTime = LastAttackTime = pRecording->m_AttackTime;
+	}
+	else if(ClientId >= 0 && GameClient()->m_aClients[ClientId].m_IsPredictedLocal && GameClient()->AntiPingGunfire())
 	{
 		PredictLocalWeapons = true;
 		AttackTime = (Client()->PredIntraGameTick(g_Config.m_ClDummy) + (Client()->PredGameTick(g_Config.m_ClDummy) - 1 - Player.m_AttackTick)) / (float)Client()->GameTickSpeed();
@@ -620,12 +642,13 @@ void CPlayers::RenderPlayer(
 	}
 	float AttackTicksPassed = AttackTime * (float)Client()->GameTickSpeed();
 
-	float Angle = GetPlayerTargetAngle(&Prev, &Player, ClientId, Intra);
+	float Angle = pRecording ? InterpolateCharacterAngle(Prev, Player, Intra) : GetPlayerTargetAngle(&Prev, &Player, ClientId, Intra);
 
 	vec2 Direction = direction(Angle);
 	vec2 Vel = mix(vec2(Prev.m_VelX / 256.0f, Prev.m_VelY / 256.0f), vec2(Player.m_VelX / 256.0f, Player.m_VelY / 256.0f), Intra);
 
-	GameClient()->m_Flow.Add(Position, Vel * 100.0f, 10.0f);
+	if(!pRecording)
+		GameClient()->m_Flow.Add(Position, Vel * 100.0f, 10.0f);
 
 	RenderInfo.m_GotAirJump = Player.m_Jumped & 2 ? false : true;
 
@@ -635,7 +658,7 @@ void CPlayers::RenderPlayer(
 	bool InAir = !Collision()->CheckPoint(Player.m_X, Player.m_Y + 16);
 	bool Running = Player.m_VelX >= 5000 || Player.m_VelX <= -5000;
 	bool WantOtherDir = (Player.m_Direction == -1 && Vel.x > 0) || (Player.m_Direction == 1 && Vel.x < 0);
-	bool Inactive = ClientId >= 0 && (GameClient()->m_aClients[ClientId].m_Afk || GameClient()->m_aClients[ClientId].m_Paused);
+	bool Inactive = pRecording ? pRecording->m_Inactive : ClientId >= 0 && (GameClient()->m_aClients[ClientId].m_Afk || GameClient()->m_aClients[ClientId].m_Paused);
 
 	// evaluate animation
 	float WalkTime = std::fmod(Position.x, 100.0f) / 100.0f;
@@ -681,7 +704,7 @@ void CPlayers::RenderPlayer(
 		State.Add(&g_pData->m_aAnimations[ANIM_NINJA_SWING], std::clamp(LastAttackTime * 2.0f, 0.0f, 1.0f), 1.0f);
 
 	// do skidding
-	if(!InAir && WantOtherDir && length(Vel * 50) > 500.0f)
+	if(!pRecording && !InAir && WantOtherDir && length(Vel * 50) > 500.0f)
 		GameClient()->m_Effects.SkidTrail(Position, Vel, Player.m_Direction, Alpha, Volume);
 
 	// draw gun
@@ -736,27 +759,29 @@ void CPlayers::RenderPlayer(
 				{
 					Graphics()->QuadsSetRotation(-pi / 2 - State.GetAttach()->m_Angle * pi * 2.0f);
 					WeaponPosition.x -= g_pData->m_Weapons.m_aId[CurrentWeapon].m_Offsetx;
-					GameClient()->m_Effects.PowerupShine(WeaponPosition + vec2(32.0f, 0.0f), vec2(32.0f, 12.0f), Alpha);
+					if(!pRecording)
+						GameClient()->m_Effects.PowerupShine(WeaponPosition + vec2(32.0f, 0.0f), vec2(32.0f, 12.0f), Alpha);
 				}
 				else
 				{
 					Graphics()->QuadsSetRotation(-pi / 2 + State.GetAttach()->m_Angle * pi * 2.0f);
-					GameClient()->m_Effects.PowerupShine(WeaponPosition - vec2(32.0f, 0.0f), vec2(32.0f, 12.0f), Alpha);
+					if(!pRecording)
+						GameClient()->m_Effects.PowerupShine(WeaponPosition - vec2(32.0f, 0.0f), vec2(32.0f, 12.0f), Alpha);
 				}
 				Graphics()->RenderQuadContainerAsSprite(m_WeaponEmoteQuadContainerIndex, QuadOffset, WeaponPosition.x, WeaponPosition.y);
 
 				// HADOKEN
 				if(AttackTime <= 1.0f / 6.0f && g_pData->m_Weapons.m_aId[CurrentWeapon].m_NumSpriteMuzzles)
 				{
-					int IteX = rand() % g_pData->m_Weapons.m_aId[CurrentWeapon].m_NumSpriteMuzzles;
-					static int s_LastIteX = IteX;
-					if(Paused)
+					const int NumMuzzles = g_pData->m_Weapons.m_aId[CurrentWeapon].m_NumSpriteMuzzles;
+					int IteX = pRecording ? (unsigned)Player.m_AttackTick % NumMuzzles : rand() % NumMuzzles;
+					if(!pRecording)
 					{
-						IteX = s_LastIteX;
-					}
-					else
-					{
-						s_LastIteX = IteX;
+						static int s_LastIteX = IteX;
+						if(Paused)
+							IteX = s_LastIteX;
+						else
+							s_LastIteX = IteX;
 					}
 					if(g_pData->m_Weapons.m_aId[CurrentWeapon].m_aSpriteMuzzles[IteX])
 					{
@@ -814,15 +839,15 @@ void CPlayers::RenderPlayer(
 						AlphaMuzzle = mix(2.0f, 0.0f, std::clamp(t, 0.0f, 1.0f));
 					}
 
-					int IteX = rand() % g_pData->m_Weapons.m_aId[CurrentWeapon].m_NumSpriteMuzzles;
-					static int s_LastIteX = IteX;
-					if(Paused)
+					const int NumMuzzles = g_pData->m_Weapons.m_aId[CurrentWeapon].m_NumSpriteMuzzles;
+					int IteX = pRecording ? (unsigned)Player.m_AttackTick % NumMuzzles : rand() % NumMuzzles;
+					if(!pRecording)
 					{
-						IteX = s_LastIteX;
-					}
-					else
-					{
-						s_LastIteX = IteX;
+						static int s_LastIteX = IteX;
+						if(Paused)
+							IteX = s_LastIteX;
+						else
+							s_LastIteX = IteX;
 					}
 					if(AlphaMuzzle > 0.0f && g_pData->m_Weapons.m_aId[CurrentWeapon].m_aSpriteMuzzles[IteX])
 					{
@@ -851,7 +876,7 @@ void CPlayers::RenderPlayer(
 	}
 
 	// render the "shadow" tee
-	if(g_Config.m_ClUnpredictedShadow == 3 || (Local && g_Config.m_ClUnpredictedShadow == 1) || (!Local && g_Config.m_ClUnpredictedShadow == 2))
+	if(!pRecording && (g_Config.m_ClUnpredictedShadow == 3 || (Local && g_Config.m_ClUnpredictedShadow == 1) || (!Local && g_Config.m_ClUnpredictedShadow == 2)))
 	{
 		vec2 ShadowPosition = Position;
 		if(ClientId >= 0)
@@ -864,6 +889,8 @@ void CPlayers::RenderPlayer(
 	}
 
 	RenderTools()->RenderTee(&State, &RenderInfo, Player.m_Emote, Direction, Position, Alpha);
+	if(pRecording)
+		return;
 
 	float TeeAnimScale, TeeBaseSize;
 	CRenderTools::GetRenderTeeAnimScaleAndBaseSize(&RenderInfo, TeeAnimScale, TeeBaseSize);

@@ -16,6 +16,7 @@ private:
 
 public:
 	void RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *pPlayerInfo, float Alpha);
+	void RenderRecordedNamePlate(int ClientId, vec2 Position, const char *pName, const char *pClan, bool Local, float Alpha);
 	void RenderNamePlatePreview(vec2 Position, int Dummy);
 	void ResetNamePlates();
 	int Sizeof() const override { return sizeof(*this); }

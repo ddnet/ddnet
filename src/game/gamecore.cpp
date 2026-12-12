@@ -614,6 +614,25 @@ void CCharacterCore::Move()
 	m_Pos = NewPos;
 }
 
+void CCharacterCore::EvolveSnapshot(CNetObj_Character &Character, int Tick, CCollision *pCollision)
+{
+	CWorldCore World;
+	CCharacterCore Core{};
+	CTeamsCore Teams{};
+	Core.Init(&World, pCollision, &Teams);
+	Core.Read(&Character);
+	Core.m_ActiveWeapon = Character.m_Weapon;
+
+	while(Character.m_Tick < Tick)
+	{
+		++Character.m_Tick;
+		Core.Tick(false);
+		Core.Move();
+		Core.Quantize();
+	}
+	Core.Write(&Character);
+}
+
 void CCharacterCore::Write(CNetObj_CharacterCore *pObjCore) const
 {
 	pObjCore->m_X = round_to_int(m_Pos.x);

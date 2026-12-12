@@ -16,11 +16,24 @@
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
 
-CEffects::CEffects()
+CEffects::CEffects(CParticles *pReplayParticles) :
+	m_pReplayParticles(pReplayParticles)
 {
 	m_Add5hz = false;
 	m_Add50hz = false;
 	m_Add100hz = false;
+}
+
+CParticles &CEffects::Particles()
+{
+	return m_pReplayParticles ? *m_pReplayParticles : GameClient()->m_Particles;
+}
+
+void CEffects::SetReplayClock(double PreviousTick, double Tick)
+{
+	constexpr double TicksPerFlake = static_cast<double>(SERVER_TICK_SPEED) / 5.0;
+	m_Add5hz = std::floor(PreviousTick / TicksPerFlake) < std::floor(Tick / TicksPerFlake);
+	m_Add50hz = std::floor(PreviousTick) < std::floor(Tick);
 }
 
 void CEffects::AirJump(vec2 Pos, float Alpha, float Volume)
@@ -40,10 +53,10 @@ void CEffects::AirJump(vec2 Pos, float Alpha, float Volume)
 	p.m_FlowAffected = 0.0f;
 	p.m_Color.a = Alpha;
 	p.m_StartAlpha = Alpha;
-	GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+	Particles().Add(CParticles::GROUP_GENERAL, &p);
 
 	p.m_Pos = Pos + vec2(6.0f, 16.0f);
-	GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+	Particles().Add(CParticles::GROUP_GENERAL, &p);
 
 	if(g_Config.m_SndGame)
 		GameClient()->m_Sounds.PlayAt(CSounds::CHN_WORLD, SOUND_PLAYER_AIRJUMP, Volume, Pos);
@@ -74,7 +87,7 @@ void CEffects::PowerupShine(vec2 Pos, vec2 Size, float Alpha)
 	p.m_FlowAffected = 0.0f;
 	p.m_Color.a = Alpha;
 	p.m_StartAlpha = Alpha;
-	GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+	Particles().Add(CParticles::GROUP_GENERAL, &p);
 }
 
 void CEffects::FreezingFlakes(vec2 Pos, vec2 Size, float Alpha)
@@ -101,7 +114,7 @@ void CEffects::FreezingFlakes(vec2 Pos, vec2 Size, float Alpha)
 	p.m_Collides = false;
 	p.m_Color.a = Alpha;
 	p.m_StartAlpha = Alpha;
-	GameClient()->m_Particles.Add(CParticles::GROUP_EXTRA, &p);
+	Particles().Add(CParticles::GROUP_EXTRA, &p);
 }
 
 void CEffects::SparkleTrail(vec2 Pos, float Alpha)
@@ -121,7 +134,7 @@ void CEffects::SparkleTrail(vec2 Pos, float Alpha)
 	p.m_StartAlpha = Alpha;
 	p.m_EndAlpha = std::min(0.2f, Alpha);
 	p.m_Collides = false;
-	GameClient()->m_Particles.Add(CParticles::GROUP_TRAIL_EXTRA, &p);
+	Particles().Add(CParticles::GROUP_TRAIL_EXTRA, &p);
 }
 
 void CEffects::SmokeTrail(vec2 Pos, vec2 Vel, float Alpha, float TimePassed)
@@ -141,7 +154,7 @@ void CEffects::SmokeTrail(vec2 Pos, vec2 Vel, float Alpha, float TimePassed)
 	p.m_Gravity = random_float(-500.0f);
 	p.m_Color.a = Alpha;
 	p.m_StartAlpha = Alpha;
-	GameClient()->m_Particles.Add(CParticles::GROUP_PROJECTILE_TRAIL, &p, TimePassed);
+	Particles().Add(CParticles::GROUP_PROJECTILE_TRAIL, &p, TimePassed);
 }
 
 void CEffects::SkidTrail(vec2 Pos, vec2 Vel, int Direction, float Alpha, float Volume)
@@ -160,7 +173,7 @@ void CEffects::SkidTrail(vec2 Pos, vec2 Vel, int Direction, float Alpha, float V
 		p.m_Gravity = random_float(-500.0f);
 		p.m_Color = ColorRGBA(0.75f, 0.75f, 0.75f, Alpha);
 		p.m_StartAlpha = Alpha;
-		GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+		Particles().Add(CParticles::GROUP_GENERAL, &p);
 	}
 	if(g_Config.m_SndGame)
 	{
@@ -188,7 +201,7 @@ void CEffects::BulletTrail(vec2 Pos, float Alpha, float TimePassed)
 	p.m_Friction = 0.7f;
 	p.m_Color.a *= Alpha;
 	p.m_StartAlpha = Alpha;
-	GameClient()->m_Particles.Add(CParticles::GROUP_PROJECTILE_TRAIL, &p, TimePassed);
+	Particles().Add(CParticles::GROUP_PROJECTILE_TRAIL, &p, TimePassed);
 }
 
 void CEffects::PlayerSpawn(vec2 Pos, float Alpha, float Volume)
@@ -209,9 +222,9 @@ void CEffects::PlayerSpawn(vec2 Pos, float Alpha, float Volume)
 		p.m_Friction = 0.7f;
 		p.m_Color = ColorRGBA(0xb5 / 255.0f, 0x50 / 255.0f, 0xcb / 255.0f, Alpha);
 		p.m_StartAlpha = Alpha;
-		GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+		Particles().Add(CParticles::GROUP_GENERAL, &p);
 	}
-	if(g_Config.m_SndGame)
+	if(!m_pReplayParticles && g_Config.m_SndGame)
 		GameClient()->m_Sounds.PlayAt(CSounds::CHN_WORLD, SOUND_PLAYER_SPAWN, Volume, Pos);
 }
 
@@ -251,6 +264,11 @@ void CEffects::PlayerDeath(vec2 Pos, int ClientId, float Alpha)
 		}
 	}
 
+	PlayerDeath(Pos, BloodColor, Alpha);
+}
+
+void CEffects::PlayerDeath(vec2 Pos, ColorRGBA BloodColor, float Alpha)
+{
 	for(int i = 0; i < 64; i++)
 	{
 		CParticle p;
@@ -267,7 +285,7 @@ void CEffects::PlayerDeath(vec2 Pos, int ClientId, float Alpha)
 		p.m_Friction = 0.8f;
 		p.m_Color = BloodColor.Multiply(random_float(0.75f, 1.0f)).WithAlpha(0.75f * Alpha);
 		p.m_StartAlpha = Alpha;
-		GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+		Particles().Add(CParticles::GROUP_GENERAL, &p);
 	}
 }
 
@@ -300,7 +318,7 @@ void CEffects::Confetti(vec2 Pos, float Alpha)
 		ColorRGBA c = aConfettiColors[(rand() % std::size(aConfettiColors))];
 		p.m_Color = c.WithMultipliedAlpha(0.75f * Alpha);
 		p.m_StartAlpha = Alpha;
-		GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+		Particles().Add(CParticles::GROUP_GENERAL, &p);
 	}
 
 	// broader confettis
@@ -321,22 +339,25 @@ void CEffects::Confetti(vec2 Pos, float Alpha)
 		ColorRGBA c = aConfettiColors[(rand() % std::size(aConfettiColors))];
 		p.m_Color = c.WithMultipliedAlpha(0.75f * Alpha);
 		p.m_StartAlpha = Alpha;
-		GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+		Particles().Add(CParticles::GROUP_GENERAL, &p);
 	}
 }
 
 void CEffects::Explosion(vec2 Pos, float Alpha)
 {
 	// add to flow
-	for(int y = -8; y <= 8; y++)
-		for(int x = -8; x <= 8; x++)
-		{
-			if(x == 0 && y == 0)
-				continue;
+	if(!m_pReplayParticles)
+	{
+		for(int y = -8; y <= 8; y++)
+			for(int x = -8; x <= 8; x++)
+			{
+				if(x == 0 && y == 0)
+					continue;
 
-			float a = 1 - (length(vec2(x, y)) / length(vec2(8.0f, 8.0f)));
-			GameClient()->m_Flow.Add(Pos + vec2(x, y) * 16.0f, normalize(vec2(x, y)) * 5000.0f * a, 10.0f);
-		}
+				float a = 1 - (length(vec2(x, y)) / length(vec2(8.0f, 8.0f)));
+				GameClient()->m_Flow.Add(Pos + vec2(x, y) * 16.0f, normalize(vec2(x, y)) * 5000.0f * a, 10.0f);
+			}
+	}
 
 	// add the explosion
 	CParticle p;
@@ -349,7 +370,7 @@ void CEffects::Explosion(vec2 Pos, float Alpha)
 	p.m_Rot = random_angle();
 	p.m_Color.a = Alpha;
 	p.m_StartAlpha = Alpha;
-	GameClient()->m_Particles.Add(CParticles::GROUP_EXPLOSIONS, &p);
+	Particles().Add(CParticles::GROUP_EXPLOSIONS, &p);
 
 	// Nudge position slightly to edge of closest tile so the
 	// smoke doesn't get stuck inside the tile.
@@ -387,7 +408,7 @@ void CEffects::Explosion(vec2 Pos, float Alpha)
 		p.m_Friction = 0.4f;
 		p.m_Color = ColorRGBA(1.0f, 1.0f, 1.0f).Multiply(random_float(0.5f, 0.75f)).WithAlpha(Alpha);
 		p.m_StartAlpha = p.m_Color.a;
-		GameClient()->m_Particles.Add(CParticles::GROUP_GENERAL, &p);
+		Particles().Add(CParticles::GROUP_GENERAL, &p);
 	}
 }
 
@@ -404,8 +425,8 @@ void CEffects::HammerHit(vec2 Pos, float Alpha, float Volume)
 	p.m_Rot = random_angle();
 	p.m_Color.a = Alpha;
 	p.m_StartAlpha = Alpha;
-	GameClient()->m_Particles.Add(CParticles::GROUP_EXPLOSIONS, &p);
-	if(g_Config.m_SndGame)
+	Particles().Add(CParticles::GROUP_EXPLOSIONS, &p);
+	if(!m_pReplayParticles && g_Config.m_SndGame)
 		GameClient()->m_Sounds.PlayAt(CSounds::CHN_WORLD, SOUND_HAMMER_HIT, Volume, Pos);
 }
 

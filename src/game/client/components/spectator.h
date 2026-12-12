@@ -6,17 +6,24 @@
 
 #include <engine/console.h>
 
+#include <generated/protocol.h>
+
 #include <game/client/component.h>
+#include <game/client/render.h>
 #include <game/client/ui.h>
+
+#include <array>
 
 class CSpectator : public CComponent
 {
+public:
 	enum
 	{
 		MULTI_VIEW = -4,
 		NO_SELECTION = -3,
 	};
 
+private:
 	bool m_Active;
 	bool m_WasActive;
 
@@ -38,6 +45,21 @@ class CSpectator : public CComponent
 	static void ConMultiView(IConsole::IResult *pResult, void *pUserData);
 
 public:
+	struct CReplayPlayer
+	{
+		CNetObj_PlayerInfo m_Info{};
+		CTeeRenderInfo m_Tee;
+		const char *m_pName = nullptr;
+		int m_Team = 0;
+		bool m_Active = false;
+		bool m_Viewed = false;
+	};
+	void RenderReplaySelector(const CReplayPlayer *pPlayers, int CurrentId, vec2 &Mouse, int &Selection, bool HasFollow);
+
+private:
+	void RenderSelector(const CNetObj_PlayerInfo *const *ppPlayers, int CurrentId, vec2 &SelectorMouse, int &Selection, const CReplayPlayer *pReplayPlayers = nullptr, bool ReplayHasFollow = false);
+
+public:
 	CSpectator();
 	int Sizeof() const override { return sizeof(*this); }
 
@@ -50,6 +72,7 @@ public:
 
 	void Spectate(int SpectatorId);
 	void SpectateClosest();
+	static int FindClosestTee(vec2 Position, const std::array<const CNetObj_Character *, MAX_CLIENTS> &aCharacters);
 
 	bool IsActive() const { return m_Active; }
 };

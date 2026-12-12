@@ -31,7 +31,7 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 
 	void Play(int Channel, int SoundId);
-	void PlayAt(int Channel, int SoundId, vec2 Position);
+	ISound::CVoiceHandle PlayAt(int Channel, int SoundId, vec2 Position);
 	void StopAll();
 
 	void OnMapLoad() override;
