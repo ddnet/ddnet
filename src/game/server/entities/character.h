@@ -245,7 +245,7 @@ public:
 	vec2 m_TeleGunPos;
 	bool m_TeleGunTeleport;
 	bool m_IsBlueTeleGunTeleport;
-	int m_StrongWeakId;
+	uint8_t m_StrongWeakId;
 
 	int m_SpawnTick;
 	int m_WeaponChangeTick;
