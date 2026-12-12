@@ -134,7 +134,8 @@ public:
 		class CInput
 		{
 		public:
-			int m_aData[MAX_INPUT_SIZE];
+			// Inputs larger than MIN_INPUT_SIZE are accepted but not stored.
+			int m_aData[MIN_INPUT_SIZE];
 			int m_GameTick; // the tick that was chosen for the input
 		};
 
