@@ -280,6 +280,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	};
 	std::optional<CReplayZoom> m_ReplayZoom;
 	void SelectReplayCamera(int Id, bool Click);
+	void SpectateClosestReplayTee();
 	void UpdateReplayMultiView(vec2 &Center, float &Zoom);
 	CBindSlot m_ReplaySelectorBind = EMPTY_BIND_SLOT;
 	CBindSlot m_ReplayScoreboardBind = EMPTY_BIND_SLOT;

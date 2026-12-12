@@ -1397,6 +1397,15 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	if(ReplaySelectorOpen() || (m_ReplayScoreboardBind != EMPTY_BIND_SLOT && Event.m_Key != KEY_ESCAPE))
 		return true;
 
+	if(Event.m_Key == KEY_MOUSE_1 && g_Config.m_ClSpectatorMouseclicks && !ControlsVisible() && m_ReplaySpectatorId != CSpectator::MULTI_VIEW)
+	{
+		if(m_ReplaySpectatorId == SPEC_FREEVIEW)
+			SpectateClosestReplayTee();
+		else
+			SelectReplayCamera(SPEC_FREEVIEW, false);
+		return true;
+	}
+
 	std::string_view Bind = pBind;
 	const size_t CommandOffset = std::min(Bind.find_first_not_of(" \t"), Bind.size());
 	Bind.remove_prefix(CommandOffset);
@@ -1422,12 +1431,18 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 		return true;
 	}
 
+	const bool Closest = str_comp(pBind, "spectate_closest") == 0;
 	const bool Previous = str_comp(pBind, "spectate_previous") == 0;
-	if(!Previous && str_comp(pBind, "spectate_next") != 0)
+	if(!Closest && !Previous && str_comp(pBind, "spectate_next") != 0)
 		return false;
 	// The demo controls also use the left and right arrows by default.
 	if(g_Config.m_ClDemoKeyboardShortcuts && (Event.m_Key == KEY_LEFT || Event.m_Key == KEY_RIGHT))
 		return false;
+	if(Closest)
+	{
+		SpectateClosestReplayTee();
+		return true;
+	}
 	const int Focus = ReplayFocus();
 	const int Direction = Previous ? -1 : 1;
 	for(int Step = 1; Step <= MAX_CLIENTS; ++Step)
@@ -2029,6 +2044,29 @@ void CViewer::OnRender()
 	}
 	RenderPlaybackUi();
 	Graphics()->MapScreen(SavedScreen);
+}
+
+void CViewer::SpectateClosestReplayTee()
+{
+	if(m_ReplaySpectatorId == CSpectator::MULTI_VIEW)
+		return;
+
+	const int Focus = m_ReplaySpectatorId == SPEC_FREEVIEW ? -1 : ReplayFocus();
+	vec2 Position = m_ReplayCameraCenter;
+	if(Focus >= 0)
+	{
+		const auto &Character = *m_Current.m_aCharacters[Focus];
+		Position = vec2(Character.m_X, Character.m_Y);
+	}
+
+	std::array<const CNetObj_Character *, MAX_CLIENTS> aCharacters{};
+	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+	{
+		if(Id != Focus && m_Current.m_aCharacters[Id] && m_Current.m_aPlayerInfos[Id] &&
+			m_Current.m_aPlayerInfos[Id]->m_Team != TEAM_SPECTATORS)
+			aCharacters[Id] = &*m_Current.m_aCharacters[Id];
+	}
+	SelectReplayCamera(CSpectator::FindClosestTee(Position, aCharacters), false);
 }
 
 void CViewer::SelectReplayCamera(int Id, bool Click)

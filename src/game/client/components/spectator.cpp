@@ -18,6 +18,7 @@
 #include <game/client/gameclient.h>
 #include <game/localization.h>
 
+#include <cmath>
 #include <limits>
 
 bool CSpectator::CanChangeSpectatorId()
@@ -694,9 +695,7 @@ void CSpectator::SpectateClosest()
 		return;
 
 	const CGameClient::CSnapState &Snap = GameClient()->m_Snap;
-	int SpectatorId = Snap.m_SpecInfo.m_SpectatorId;
-
-	int NewSpectatorId = -1;
+	const int SpectatorId = Snap.m_SpecInfo.m_SpectatorId;
 
 	vec2 CurPosition = GameClient()->m_Camera.m_Center;
 	if(SpectatorId != SPEC_FREEVIEW && Snap.m_aCharacters[SpectatorId].m_Active)
@@ -705,23 +704,35 @@ void CSpectator::SpectateClosest()
 		CurPosition = vec2(CurCharacter.m_X, CurCharacter.m_Y);
 	}
 
-	int ClosestDistance = std::numeric_limits<int>::max();
-	for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
+	const int LocalId = Client()->State() != IClient::STATE_DEMOPLAYBACK ? Snap.m_LocalClientId : -1;
+	std::array<const CNetObj_Character *, MAX_CLIENTS> aCharacters{};
+	for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
 	{
-		if(ClientId == SpectatorId || !Snap.m_aCharacters[ClientId].m_Active || !Snap.m_apPlayerInfos[ClientId] || Snap.m_apPlayerInfos[ClientId]->m_Team == TEAM_SPECTATORS)
-			continue;
+		if(ClientId != SpectatorId && ClientId != LocalId && Snap.m_aCharacters[ClientId].m_Active &&
+			Snap.m_apPlayerInfos[ClientId] && Snap.m_apPlayerInfos[ClientId]->m_Team != TEAM_SPECTATORS)
+			aCharacters[ClientId] = &Snap.m_aCharacters[ClientId].m_Cur;
+	}
+	const int ClosestId = FindClosestTee(CurPosition, aCharacters);
+	if(ClosestId >= 0)
+		Spectate(ClosestId);
+}
 
-		if(Client()->State() != IClient::STATE_DEMOPLAYBACK && ClientId == Snap.m_LocalClientId)
+int CSpectator::FindClosestTee(vec2 Position, const std::array<const CNetObj_Character *, MAX_CLIENTS> &aCharacters)
+{
+	int ClosestId = NO_SELECTION;
+	float ClosestDistance = std::numeric_limits<float>::infinity();
+	for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
+	{
+		const auto *pCharacter = aCharacters[ClientId];
+		if(!pCharacter)
 			continue;
-
-		const CNetObj_Character &MaybeClosestCharacter = Snap.m_aCharacters[ClientId].m_Cur;
-		int Distance = distance(CurPosition, vec2(MaybeClosestCharacter.m_X, MaybeClosestCharacter.m_Y));
-		if(NewSpectatorId == -1 || Distance < ClosestDistance)
+		// Preserve the whole-unit distance and client ID tie break used for spectating.
+		const float Distance = std::floor(distance(Position, vec2(pCharacter->m_X, pCharacter->m_Y)));
+		if(Distance < ClosestDistance)
 		{
-			NewSpectatorId = ClientId;
+			ClosestId = ClientId;
 			ClosestDistance = Distance;
 		}
 	}
-	if(NewSpectatorId > -1)
-		Spectate(NewSpectatorId);
+	return ClosestId;
 }
