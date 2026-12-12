@@ -169,12 +169,7 @@ void CPlayers::RenderHookCollLine(
 	if(!GameClient()->m_GameInfo.m_AllowHookColl)
 		return;
 
-	bool Local = GameClient()->m_Snap.m_LocalClientId == ClientId;
-
-#if defined(CONF_VIDEORECORDER)
-	if(IVideo::Current() && !g_Config.m_ClVideoShowHookCollOther && !Local)
-		return;
-#endif
+	const bool Local = GameClient()->m_Snap.m_LocalClientId == ClientId;
 
 	bool Aim = (Player.m_PlayerFlags & PLAYERFLAG_AIM);
 	if(!Client()->ServerCapAnyPlayerFlag())
@@ -192,36 +187,56 @@ void CPlayers::RenderHookCollLine(
 	if(GameClient()->PredictDummy() && g_Config.m_ClDummyCopyMoves && GameClient()->m_aLocalIds[!g_Config.m_ClDummy] == ClientId)
 		Aim = false; // don't use unpredicted with copy moves
 
-	bool AlwaysRenderHookColl = (Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther) == 2;
-	bool RenderHookCollPlayer = Aim && (Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther) > 0;
 	if(Local && Client()->State() != IClient::STATE_DEMOPLAYBACK)
-		RenderHookCollPlayer = GameClient()->m_Controls.m_aShowHookColl[g_Config.m_ClDummy] && g_Config.m_ClShowHookCollOwn > 0;
-
+		Aim = GameClient()->m_Controls.m_aShowHookColl[g_Config.m_ClDummy];
 	if(GameClient()->PredictDummy() && g_Config.m_ClDummyCopyMoves &&
 		GameClient()->m_aLocalIds[!g_Config.m_ClDummy] == ClientId && GameClient()->m_Controls.m_aShowHookColl[g_Config.m_ClDummy] &&
 		Client()->State() != IClient::STATE_DEMOPLAYBACK)
-	{
-		RenderHookCollPlayer = g_Config.m_ClShowHookCollOther > 0;
-	}
+		Aim = true;
 
+	const int Mode = Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther;
+	if(Mode == 0 || (Mode != 2 && !Aim))
+		return;
+
+	const auto &Data = GameClient()->m_aClients[ClientId];
+	const float Intra = Data.m_IsPredicted ? Client()->PredIntraGameTick(g_Config.m_ClDummy) : Client()->IntraGameTick(g_Config.m_ClDummy);
+	const int LocalId = GameClient()->m_aLocalIds[g_Config.m_ClDummy];
+	// Use our own tuning as a heuristic for players whose tuning the client does not know.
+	const CTuningParams &Tuning = Data.m_IsPredicted ? Data.m_Predicted.m_Tuning :
+							   (in_range(LocalId, 0, MAX_CLIENTS - 1) ? GameClient()->m_aClients[LocalId].m_Predicted.m_Tuning : GameClient()->m_aTuning[g_Config.m_ClDummy]);
+	const float Alpha = GameClient()->IsOtherTeam(ClientId) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
+	RenderHookCollLine(ScreenRect, *Collision(), Tuning,
+		{Data.m_RenderPos, direction(GetPlayerTargetAngle(&Prev, &Player, ClientId, Intra)), GameClient()->m_Camera.m_Zoom, Alpha, Client()->GameTickSpeed(), Local, Aim},
+		[&](vec2 From, vec2 To, vec2 &End, vec2 *pPlayerPosition) {
+			return GameClient()->IntersectCharacter(From, To, End, ClientId, pPlayerPosition);
+		});
+}
+
+void CPlayers::RenderHookCollLine(const CScreenRect &ScreenRect, const CCollision &MapCollision, const CTuningParams &Tuning,
+	const CHookCollLine &Line, const FHookIntersection &IntersectCharacter)
+{
+#if defined(CONF_VIDEORECORDER)
+	if(IVideo::Current() && !g_Config.m_ClVideoShowHookCollOther && !Line.m_Local)
+		return;
+#endif
+
+	const int Mode = Line.m_Local ? g_Config.m_ClShowHookCollOwn : g_Config.m_ClShowHookCollOther;
+	const bool AlwaysRenderHookColl = Mode == 2;
+	const bool RenderHookCollPlayer = Line.m_Aim && Mode > 0;
 	if(!AlwaysRenderHookColl && !RenderHookCollPlayer)
 		return;
 
-	float Intra = GameClient()->m_aClients[ClientId].m_IsPredicted ? Client()->PredIntraGameTick(g_Config.m_ClDummy) : Client()->IntraGameTick(g_Config.m_ClDummy);
-	float Angle = GetPlayerTargetAngle(&Prev, &Player, ClientId, Intra);
-
-	vec2 Position = GameClient()->m_aClients[ClientId].m_RenderPos;
-	vec2 Direction = direction(Angle);
-
-	// When the other player isn't predicted, we don't know their tunes.
-	// Use our own tunes instead. This is wrong, but a good heuristic.
-	const CCharacterCore &PlayerCore = GameClient()->m_aClients[ClientId].m_IsPredicted ? GameClient()->m_aClients[ClientId].m_Predicted : GameClient()->m_aClients[GameClient()->m_aLocalIds[g_Config.m_ClDummy]].m_Predicted;
-	float HookLength = PlayerCore.m_Tuning.m_HookLength;
-	float HookFireSpeed = PlayerCore.m_Tuning.m_HookFireSpeed;
+	const float Alpha = Line.m_Alpha * (g_Config.m_ClHookCollAlpha / 100.0f);
+	if(Alpha <= 0.0f)
+		return;
+	const vec2 Position = Line.m_Position;
+	const vec2 Direction = Line.m_Direction;
+	const float HookLength = Tuning.m_HookLength;
+	const float HookFireSpeed = Tuning.m_HookFireSpeed;
 
 	// Check, if the player is outside the screen-rect
 	// If the map contains hook teleports, we are out of luck since we don't know if it will enter the screen at any point.
-	if(!Collision()->HasHookTeleIns())
+	if(!MapCollision.HasHookTeleIns())
 	{
 		const float MaxHookReach = HookLength + HookFireSpeed;
 
@@ -249,7 +264,7 @@ void CPlayers::RenderHookCollLine(
 	ColorRGBA HookCollColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClHookCollColorNoColl));
 	std::vector<IGraphics::CLineItem> vLineSegments;
 
-	const int MaxHookTicks = 5 * Client()->GameTickSpeed(); // calculating above 5 seconds is very expensive and unlikely to happen
+	const int MaxHookTicks = 5 * Line.m_TickSpeed; // calculating above 5 seconds is very expensive and unlikely to happen
 
 	auto AddHookPlayerSegment = [&](const vec2 &StartPos, const vec2 &EndPos, const vec2 &HookablePlayerPosition, const vec2 &HitPos) {
 		HookCollColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClHookCollColorTeeColl));
@@ -292,9 +307,9 @@ void CPlayers::RenderHookCollLine(
 			{
 				vec2 RetractingHookEndPos = BasePos + normalize(SegmentEndPos - BasePos) * HookLength;
 				// you can't hook a player, if the hook is behind solids, however you miss the solids as well
-				int Hit = Collision()->IntersectLineTeleHook(SegmentStartPos, RetractingHookEndPos, &HitPos, nullptr, &Tele);
+				int Hit = MapCollision.IntersectLineTeleHook(SegmentStartPos, RetractingHookEndPos, &HitPos, nullptr, &Tele);
 
-				if(GameClient()->IntersectCharacter(SegmentStartPos, HitPos, RetractingHookEndPos, ClientId, &IntersectedPlayerPosition) != -1)
+				if(IntersectCharacter(SegmentStartPos, HitPos, RetractingHookEndPos, &IntersectedPlayerPosition) != -1)
 				{
 					AddHookPlayerSegment(LineStartPos, SegmentEndPos, IntersectedPlayerPosition, RetractingHookEndPos);
 					break;
@@ -322,10 +337,10 @@ void CPlayers::RenderHookCollLine(
 		}
 
 		// check for map collisions
-		int Hit = Collision()->IntersectLineTeleHook(SegmentStartPos, SegmentEndPos, &HitPos, nullptr, &Tele);
+		int Hit = MapCollision.IntersectLineTeleHook(SegmentStartPos, SegmentEndPos, &HitPos, nullptr, &Tele);
 
 		// check if we intersect a player
-		if(GameClient()->IntersectCharacter(SegmentStartPos, HitPos, SegmentEndPos, ClientId, &IntersectedPlayerPosition) != -1)
+		if(IntersectCharacter(SegmentStartPos, HitPos, SegmentEndPos, &IntersectedPlayerPosition) != -1)
 		{
 			AddHookPlayerSegment(LineStartPos, HitPos, IntersectedPlayerPosition, SegmentEndPos);
 			break;
@@ -361,7 +376,7 @@ void CPlayers::RenderHookCollLine(
 		HookEnteredTelehook = true;
 
 		// check tele outs
-		const std::vector<vec2> &vTeleOuts = Collision()->TeleOuts(Tele - 1);
+		const std::vector<vec2> &vTeleOuts = MapCollision.TeleOuts(Tele - 1);
 		if(vTeleOuts.empty())
 		{
 			// the hook gets stuck, this is a feature or a bug
@@ -408,12 +423,8 @@ void CPlayers::RenderHookCollLine(
 	}
 
 	// Render hook coll line
-	const int HookCollSize = Local ? g_Config.m_ClHookCollSize : g_Config.m_ClHookCollSizeOther;
+	const int HookCollSize = Line.m_Local ? g_Config.m_ClHookCollSize : g_Config.m_ClHookCollSizeOther;
 
-	float Alpha = GameClient()->IsOtherTeam(ClientId) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
-	Alpha *= (float)g_Config.m_ClHookCollAlpha / 100;
-	if(Alpha <= 0.0f)
-		return;
 	ColorRGBA HookCollTipColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClHookCollTipColor, true));
 
 	Graphics()->TextureClear();
@@ -423,7 +434,7 @@ void CPlayers::RenderHookCollLine(
 		vLineQuadSegments.reserve(vLineSegments.size());
 
 		float LineWidth = 0.5f + (float)(HookCollSize - 1) * 0.25f;
-		const vec2 PerpToAngle = normalize(vec2(Direction.y, -Direction.x)) * GameClient()->m_Camera.m_Zoom;
+		const vec2 PerpToAngle = normalize(vec2(Direction.y, -Direction.x)) * Line.m_Zoom;
 
 		auto ConvertLineSegments = [&](const IGraphics::CLineItem &LineSegment) {
 			vec2 DrawInitPos(LineSegment.m_X0, LineSegment.m_Y0);

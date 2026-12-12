@@ -7,6 +7,11 @@
 #include <game/client/component.h>
 #include <game/client/render.h>
 
+#include <functional>
+
+class CCollision;
+class CTuningParams;
+
 class CPlayers : public CComponent
 {
 	friend class CGhost;
@@ -53,6 +58,20 @@ class CPlayers : public CComponent
 	std::shared_ptr<CManagedTeeRenderInfo> m_pSpectatorTeeRenderInfo;
 
 public:
+	struct CHookCollLine
+	{
+		vec2 m_Position;
+		vec2 m_Direction;
+		float m_Zoom;
+		float m_Alpha;
+		int m_TickSpeed;
+		bool m_Local;
+		bool m_Aim;
+	};
+	using FHookIntersection = std::function<int(vec2, vec2, vec2 &, vec2 *)>;
+	void RenderHookCollLine(const CScreenRect &ScreenRect, const CCollision &MapCollision, const CTuningParams &Tuning,
+		const CHookCollLine &Line, const FHookIntersection &IntersectCharacter);
+
 	void RenderRecordedTee(const CScreenRect &ScreenRect, const CNetObj_Character &Previous, const CNetObj_Character &Current,
 		const CTeeRenderInfo &RenderInfo, float Intra, float AttackTime, bool Inactive);
 	void RenderRecordedHook(const CScreenRect &ScreenRect, const CTeeRenderInfo &RenderInfo, vec2 Position, vec2 HookPos);

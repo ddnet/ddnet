@@ -135,6 +135,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	CFrame m_Previous;
 	CTuningParams m_ReplayTuning;
 	std::optional<CTuningParams> m_PendingReplayTuning;
+	std::optional<std::array<int, MAX_CLIENTS>> m_PendingReplayTeams;
 	CHud::CSpeedChange m_ReplaySpeedChange;
 	int m_ReplayHudPlayer = -1;
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
@@ -216,6 +217,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		CFrame m_Current;
 		CFrame m_Previous;
 		CTuningParams m_Tuning;
+		std::array<int, MAX_CLIENTS> m_aTeams;
 		int m_Checkpoint;
 		int m_SliceBegin;
 		int m_SliceEnd;
@@ -272,7 +274,9 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
 	int ReplayHudFocus() const;
+	int ReplaySuperTeam() const;
 	bool IsOtherReplayTeam(int Id) const;
+	float ReplayTargetAngle(int Id) const;
 	int m_ReplaySpectatorId = SPEC_FOLLOW;
 	std::array<int, MAX_CLIENTS> m_aReplayTeams{};
 	std::array<bool, MAX_CLIENTS> m_aReplayViewed{};
@@ -298,8 +302,10 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void RenderReplayScoreboard();
 	void FindStartPosition();
 	void ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick);
-	void RenderDemoScene();
-	void RenderReplayHud();
+	CGameInfo ReplayGameInfo() const;
+	void RenderDemoScene(const CGameInfo &Mode);
+	void RenderReplayHookCollisions(const CScreenRect &Screen, const CCollision &MapCollision, int Id, float Zoom);
+	void RenderReplayHud(const CGameInfo &Mode);
 	void RenderReplayCursor();
 	void RenderPlaybackUi();
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;

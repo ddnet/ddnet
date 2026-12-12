@@ -71,7 +71,9 @@
 #include "components/viewer/viewer.h"
 #include "components/voting.h"
 
+#include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class IMap;
@@ -672,6 +674,7 @@ public:
 	CTeamsCore m_Teams;
 
 	int IntersectCharacter(vec2 HookPos, vec2 NewPos, vec2 &NewPos2, int OwnId, vec2 *pPlayerPosition = nullptr);
+	static int IntersectCharacter(vec2 HookPos, vec2 NewPos, vec2 &NewPos2, vec2 *pPlayerPosition, const std::function<std::optional<vec2>(int)> &GetPosition);
 
 	int LastRaceTick() const;
 	int CurrentRaceTime() const;

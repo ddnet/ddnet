@@ -3352,32 +3352,28 @@ IGameClient *CreateGameClient()
 
 int CGameClient::IntersectCharacter(vec2 HookPos, vec2 NewPos, vec2 &NewPos2, int OwnId, vec2 *pPlayerPosition)
 {
+	return IntersectCharacter(HookPos, NewPos, NewPos2, pPlayerPosition, [this, OwnId](int Id) -> std::optional<vec2> {
+		const auto &Owner = m_aClients[OwnId];
+		const auto &Data = m_aClients[Id];
+		const auto &Character = m_Snap.m_aCharacters[Id];
+		if(Id == OwnId || !Data.m_Active || !Character.m_Active)
+			return std::nullopt;
+		if(!Data.m_Super && !Owner.m_Super && (!m_Teams.SameTeam(Id, OwnId) || Data.m_Solo || Owner.m_Solo || Owner.m_HookHitDisabled))
+			return std::nullopt;
+		return mix(vec2(Character.m_Prev.m_X, Character.m_Prev.m_Y), vec2(Character.m_Cur.m_X, Character.m_Cur.m_Y), Client()->IntraGameTick(g_Config.m_ClDummy));
+	});
+}
+
+int CGameClient::IntersectCharacter(vec2 HookPos, vec2 NewPos, vec2 &NewPos2, vec2 *pPlayerPosition, const std::function<std::optional<vec2>(int)> &GetPosition)
+{
 	float Distance = 0.0f;
 	int ClosestId = -1;
-
-	const CClientData &OwnClientData = m_aClients[OwnId];
-
-	for(int i = 0; i < MAX_CLIENTS; i++)
+	for(int i = 0; i < MAX_CLIENTS; ++i)
 	{
-		if(i == OwnId)
+		const auto Candidate = GetPosition(i);
+		if(!Candidate)
 			continue;
-
-		const CClientData &Data = m_aClients[i];
-
-		if(!Data.m_Active || !m_Snap.m_aCharacters[i].m_Active)
-			continue;
-
-		CNetObj_Character Prev = m_Snap.m_aCharacters[i].m_Prev;
-		CNetObj_Character Player = m_Snap.m_aCharacters[i].m_Cur;
-
-		vec2 Position = mix(vec2(Prev.m_X, Prev.m_Y), vec2(Player.m_X, Player.m_Y), Client()->IntraGameTick(g_Config.m_ClDummy));
-
-		bool IsOneSuper = Data.m_Super || OwnClientData.m_Super;
-		bool IsOneSolo = Data.m_Solo || OwnClientData.m_Solo;
-
-		if(!IsOneSuper && (!m_Teams.SameTeam(i, OwnId) || IsOneSolo || OwnClientData.m_HookHitDisabled))
-			continue;
-
+		const vec2 Position = *Candidate;
 		vec2 ClosestPoint;
 		if(closest_point_on_line(HookPos, NewPos, Position, ClosestPoint))
 		{
