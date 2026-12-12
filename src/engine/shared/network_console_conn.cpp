@@ -44,10 +44,7 @@ int CConsoleNetConnection::Init(NETSOCKET Socket, const NETADDR *pAddr)
 {
 	Reset();
 
-	if(net_set_non_blocking(Socket) != 0)
-	{
-		return -1;
-	}
+	net_set_non_blocking(Socket);
 
 	m_Socket = Socket;
 	SetPeerAddr(pAddr);
