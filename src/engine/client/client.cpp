@@ -5209,13 +5209,19 @@ int main(int argc, const char **argv)
 	if(pStorage->FileExists(CONFIG_FILE, IStorage::TYPE_ALL))
 	{
 		pConsole->SetUnknownCommandCallback(SaveUnknownCommandCallback, pClient);
-		if(!pConsole->ExecuteFile(CONFIG_FILE, IConsole::CLIENT_ID_UNSPECIFIED))
+		auto ExecResult = pConsole->ExecuteFile(CONFIG_FILE, IConsole::CLIENT_ID_UNSPECIFIED);
+		if(ExecResult == IConsole::EConExecResult::NOT_EXECUTED)
 		{
 			const char *pError = "Failed to load config from '" CONFIG_FILE "'.";
 			log_error("client", "%s", pError);
 			pClient->ShowMessageBox({.m_pTitle = "Config File Error", .m_pMessage = pError});
 			PerformAllCleanup();
 			return -1;
+		}
+		else if(ExecResult != EConExecResult::EXECUTED)
+		{
+			const char *pWarning = "Configfile '" CONFIG_FILE "' partially not executed, it may contain unknown commands.";
+			log_warn("client", "%s", pWarning);
 		}
 		pConsole->SetUnknownCommandCallback(IConsole::EmptyUnknownCommandCallback, nullptr);
 	}
