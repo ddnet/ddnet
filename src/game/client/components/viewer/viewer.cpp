@@ -1397,7 +1397,7 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 		m_ReplayScoreboardBind = Slot;
 		return true;
 	}
-	if(ReplaySelectorOpen() || (m_ReplayScoreboardBind != EMPTY_BIND_SLOT && Event.m_Key != KEY_ESCAPE))
+	if(ReplaySelectorOpen())
 		return true;
 
 	if(Event.m_Key == KEY_MOUSE_1 && g_Config.m_ClSpectatorMouseclicks && !ControlsVisible() && m_ReplaySpectatorId != CSpectator::MULTI_VIEW)
@@ -1426,7 +1426,7 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 
 	if(str_comp(pBind, "+spectate") == 0 || str_comp(pBind, "toggle_scoreboard_cursor; +spectate") == 0)
 	{
-		if(ControlsVisible())
+		if(ControlsVisible() || m_ReplayScoreboardBind != EMPTY_BIND_SLOT)
 			return false;
 		m_ReplaySelectorBind = Slot;
 		m_ReplaySelectorHover = CSpectator::NO_SELECTION;
@@ -1509,7 +1509,7 @@ bool CViewer::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 	if(!Active())
 		return false;
 	if(m_ReplaySpectatorId == SPEC_FREEVIEW && PlaybackVisible() && !ControlsVisible() &&
-		!ReplaySelectorOpen() && !m_ArchivePickerOpen && m_ReplayScoreboardBind == EMPTY_BIND_SLOT)
+		!ReplaySelectorOpen() && !m_ArchivePickerOpen)
 	{
 		const int Sensitivity = CursorType == IInput::CURSOR_MOUSE ? g_Config.m_InpMousesens : g_Config.m_InpControllerSens;
 		m_ReplayCameraCenter += vec2(x, y) * (m_ReplayCameraZoom * Sensitivity / 100.0f);
