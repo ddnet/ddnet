@@ -5,6 +5,8 @@
 
 #include <engine/shared/config.h>
 
+#include <algorithm>
+
 CNameBan::CNameBan(const char *pName, const char *pReason, int Distance, bool IsSubstring) :
 	m_Distance(Distance), m_IsSubstring(IsSubstring)
 {
@@ -42,17 +44,18 @@ void CNameBans::Ban(const char *pName, const char *pReason, const int Distance, 
 
 void CNameBans::Unban(const char *pName)
 {
-	auto ToRemove = std::remove_if(m_vNameBans.begin(), m_vNameBans.end(), [pName](const CNameBan &Ban) { return str_comp(Ban.m_aName, pName) == 0; });
-	if(ToRemove == m_vNameBans.end())
+	const auto It = std::find_if(m_vNameBans.begin(), m_vNameBans.end(), [pName](const CNameBan &Ban) {
+		return str_comp(Ban.m_aName, pName) == 0;
+	});
+	if(It == m_vNameBans.end())
 	{
 		log_error("name_ban", "name ban '%s' not found", pName);
+		return;
 	}
-	else
-	{
-		log_info("name_ban", "removed name='%s' distance=%d is_substring=%d reason='%s'",
-			(*ToRemove).m_aName, (*ToRemove).m_Distance, (*ToRemove).m_IsSubstring, (*ToRemove).m_aReason);
-		m_vNameBans.erase(ToRemove, m_vNameBans.end());
-	}
+
+	log_info("name_ban", "removed name='%s' distance=%d is_substring=%d reason='%s'",
+		It->m_aName, It->m_Distance, It->m_IsSubstring, It->m_aReason);
+	m_vNameBans.erase(It);
 }
 
 void CNameBans::Dump() const
