@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 
 // CSnapshot
@@ -108,18 +109,24 @@ private:
 		MAX_NETOBJSIZES = 64
 	};
 	short m_aItemSizes[MAX_NETOBJSIZES];
-	uint64_t m_aSnapshotDataRate[CSnapshot::MAX_TYPE + 1];
-	uint64_t m_aSnapshotDataUpdates[CSnapshot::MAX_TYPE + 1];
+	// Per-item-type statistics, only filled when unpacking a delta (client and
+	// demo playback, not the server), so allocate them on first use.
+	std::unique_ptr<uint64_t[]> m_pSnapshotDataRate;
+	std::unique_ptr<uint64_t[]> m_pSnapshotDataUpdates;
 	CData m_Empty;
 
 	static void UndiffItem(const int *pPast, const int *pDiff, int *pOut, int Size, uint64_t *pDataRate);
+
+	// Returns the statistics arrays, allocating (and zeroing) them on first use.
+	uint64_t *SnapshotDataRate();
+	uint64_t *SnapshotDataUpdates();
 
 public:
 	static int DiffItem(const int *pPast, const int *pCurrent, int *pOut, int Size);
 	CSnapshotDelta();
 	CSnapshotDelta(const CSnapshotDelta &Old);
-	uint64_t GetDataRate(int Index) const { return m_aSnapshotDataRate[Index]; }
-	uint64_t GetDataUpdates(int Index) const { return m_aSnapshotDataUpdates[Index]; }
+	uint64_t GetDataRate(int Index) const;
+	uint64_t GetDataUpdates(int Index) const;
 	void SetStaticsize(int ItemType, size_t Size);
 	const CData *EmptyDelta() const;
 	int CreateDelta(const CSnapshot *pFrom, const CSnapshot *pTo, CSnapshotDeltaBuffer *pDstData);
