@@ -117,9 +117,9 @@ CClient::CClient() :
 {
 	m_StateStartTime = time_get();
 	for(auto &DemoRecorder : m_aDemoRecorders)
-		DemoRecorder = CDemoRecorder(&m_SnapshotDelta);
+		DemoRecorder = CDemoRecorderLazy(&m_SnapshotDelta);
 	for(auto &DemoRecorder : m_aDemoRecordersSixup)
-		DemoRecorder = CDemoRecorder(&m_SnapshotDeltaSixup);
+		DemoRecorder = CDemoRecorderLazy(&m_SnapshotDeltaSixup);
 	m_LastRenderTime = time_get();
 	mem_zero(m_aInputs, sizeof(m_aInputs));
 	mem_zero(m_aapSnapshots, sizeof(m_aapSnapshots));
@@ -4323,7 +4323,7 @@ void CClient::DemoRecorder_AddDemoMarker(int Recorder)
 	}
 }
 
-CDemoRecorder (&CClient::DemoRecorders())[RECORDER_MAX]
+CDemoRecorderLazy (&CClient::DemoRecorders())[RECORDER_MAX]
 {
 	if(IsSixup())
 	{
