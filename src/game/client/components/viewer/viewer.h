@@ -15,6 +15,7 @@
 
 #include <game/client/component.h>
 #include <game/client/components/binds.h>
+#include <game/client/components/camera.h>
 #include <game/client/components/effects.h>
 #include <game/client/components/hud.h>
 #include <game/client/components/particles.h>
@@ -55,6 +56,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 		int m_FeetColor = 0;
 		bool m_Frozen = false;
 		bool m_Inactive = false;
+		bool m_Paused = false;
 	};
 
 	struct CFrame
@@ -276,6 +278,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	std::array<bool, MAX_CLIENTS> m_aReplayViewed{};
 	vec2 m_ReplayCameraCenter{};
 	float m_ReplayCameraZoom = 1.0f;
+	CCursorInfo m_ReplayCursor;
 	struct CReplayZoom
 	{
 		float m_From;
@@ -297,6 +300,7 @@ class CViewer : public CComponent, private CDemoPlayer::IListener
 	void ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick);
 	void RenderDemoScene();
 	void RenderReplayHud();
+	void RenderReplayCursor();
 	void RenderPlaybackUi();
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) override;

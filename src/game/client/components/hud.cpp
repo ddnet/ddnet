@@ -606,49 +606,37 @@ void CHud::RenderTeambalanceWarning()
 
 void CHud::RenderCursor()
 {
-	int CurWeapon = 0;
-	vec2 TargetPos;
-	float Alpha = 1.0f;
-
 	const vec2 Center = GameClient()->m_Camera.m_Center;
-	CScreenRect ScreenRect = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0, 0, Graphics()->ScreenAspect(), 1.0f);
-	Graphics()->MapScreen(ScreenRect);
-
 	if(Client()->State() != IClient::STATE_DEMOPLAYBACK && GameClient()->m_Snap.m_pLocalCharacter)
 	{
-		// Render local cursor
-		CurWeapon = std::max(0, GameClient()->m_aClients[GameClient()->m_Snap.m_LocalClientId].m_Predicted.m_ActiveWeapon);
-		TargetPos = GameClient()->m_Controls.m_aTargetPos[g_Config.m_ClDummy];
+		Graphics()->MapScreen(Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0, 0, Graphics()->ScreenAspect(), 1.0f));
+		const int Weapon = GameClient()->m_aClients[GameClient()->m_Snap.m_LocalClientId].m_Predicted.m_ActiveWeapon;
+		RenderWeaponCursor(std::max(0, Weapon), GameClient()->m_Controls.m_aTargetPos[g_Config.m_ClDummy], 1.0f);
 	}
-	else
+	else if((GameClient()->m_Snap.m_SpecInfo.m_Active && GameClient()->m_Snap.m_SpecInfo.m_SpectatorId != SPEC_FREEVIEW) || Client()->State() == IClient::STATE_DEMOPLAYBACK)
 	{
-		// Render spec cursor
-		if(!g_Config.m_ClSpecCursor || !GameClient()->m_CursorInfo.IsAvailable())
-			return;
-
-		bool RenderSpecCursor = (GameClient()->m_Snap.m_SpecInfo.m_Active && GameClient()->m_Snap.m_SpecInfo.m_SpectatorId != SPEC_FREEVIEW) || Client()->State() == IClient::STATE_DEMOPLAYBACK;
-
-		if(!RenderSpecCursor)
-			return;
-
-		// Calculate factor to keep cursor on screen
-		const vec2 HalfSize = Center - ScreenRect.m_TopLeft;
-		const vec2 ScreenPos = (GameClient()->m_CursorInfo.WorldTarget() - Center) / GameClient()->m_Camera.m_Zoom;
-		const float ClampFactor = std::max({
-			1.0f,
-			absolute(ScreenPos.x / HalfSize.x),
-			absolute(ScreenPos.y / HalfSize.y),
-		});
-
-		CurWeapon = std::max(0, GameClient()->m_CursorInfo.Weapon() % NUM_WEAPONS);
-		TargetPos = ScreenPos / ClampFactor + Center;
-		if(ClampFactor != 1.0f)
-			Alpha /= 2.0f;
+		RenderSpectatorCursor(GameClient()->m_CursorInfo, Center, GameClient()->m_Camera.m_Zoom);
 	}
+}
 
+void CHud::RenderSpectatorCursor(const CCursorInfo &Cursor, vec2 Center, float Zoom)
+{
+	if(!g_Config.m_ClSpecCursor || !Cursor.IsAvailable())
+		return;
+
+	const CScreenRect ScreenRect = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0, 0, Graphics()->ScreenAspect(), 1.0f);
+	Graphics()->MapScreen(ScreenRect);
+	const vec2 HalfSize = Center - ScreenRect.m_TopLeft;
+	const vec2 ScreenPos = (Cursor.WorldTarget() - Center) / Zoom;
+	const float ClampFactor = std::max({1.0f, absolute(ScreenPos.x / HalfSize.x), absolute(ScreenPos.y / HalfSize.y)});
+	RenderWeaponCursor(std::max(0, Cursor.Weapon() % NUM_WEAPONS), ScreenPos / ClampFactor + Center, ClampFactor == 1.0f ? 1.0f : 0.5f);
+}
+
+void CHud::RenderWeaponCursor(int Weapon, vec2 Position, float Alpha)
+{
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
-	Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpriteWeaponCursors[CurWeapon]);
-	Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_aCursorOffset[CurWeapon], TargetPos.x, TargetPos.y);
+	Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpriteWeaponCursors[Weapon]);
+	Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_aCursorOffset[Weapon], Position.x, Position.y);
 }
 
 void CHud::PrepareAmmoHealthAndArmorQuads()

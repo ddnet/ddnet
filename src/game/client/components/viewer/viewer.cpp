@@ -1628,6 +1628,7 @@ void CViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 			{
 				const auto &Info = *static_cast<const CNetObj_DDNetPlayer *>(pObject);
 				Appearance.m_Inactive = (Info.m_Flags & (EXPLAYERFLAG_AFK | EXPLAYERFLAG_PAUSED)) != 0;
+				Appearance.m_Paused = (Info.m_Flags & EXPLAYERFLAG_PAUSED) != 0;
 				Appearance.m_FinishTimeSeconds = Info.m_FinishTimeSeconds;
 				Appearance.m_FinishTimeMillis = Info.m_FinishTimeMillis;
 				break;
@@ -1790,6 +1791,7 @@ void CViewer::StopReplayVoices()
 
 void CViewer::ResetReplayEffects()
 {
+	m_ReplayCursor.Reset();
 	m_ReplayCheckpoint = -1;
 	m_QueuedEvents.clear();
 	m_LastEffectTick.reset();
@@ -2065,6 +2067,7 @@ void CViewer::OnRender()
 	{
 		RenderDemoScene();
 		RenderReplayHud();
+		RenderReplayCursor();
 	}
 	RenderPlaybackUi();
 	Graphics()->MapScreen(SavedScreen);
@@ -2399,6 +2402,26 @@ void CViewer::RenderReplayHud()
 	const bool ScoreboardActive = m_ReplayScoreboardBind != EMPTY_BIND_SLOT && !m_ArchivePickerOpen;
 	GameClient()->m_Hud.RenderReplay(*m_Current.m_GameInfo, Playback.m_Info.m_CurrentTick, Movement, Focus < 0,
 		Focus == m_ReplayHudPlayer ? m_ReplaySpeedChange : CHud::CSpeedChange{}, ScoreboardActive, ReplayHud, Mode, MapCollision);
+}
+
+void CViewer::RenderReplayCursor()
+{
+	const int Focus = ReplayHudFocus();
+	if(Focus < 0 || !m_Current.HasAim(Focus) || !m_Current.m_aPlayerInfos[Focus] ||
+		(!g_Config.m_Debug && m_Current.m_aAppearance[Focus].m_Paused))
+	{
+		m_ReplayCursor.Reset();
+		return;
+	}
+
+	const auto &Playback = *m_pPlayer->Info();
+	const auto &Camera = m_Current.m_aCameraInfo[Focus];
+	const bool HasPreviousTarget = m_Previous.m_aExtendedCharacters[Focus].has_value();
+	m_ReplayCursor.Update(Focus, m_Current.m_aCharacters[Focus]->m_Weapon, CharacterPosition(Focus), m_Current.m_aAimTargets[Focus],
+		HasPreviousTarget ? &m_Previous.m_aAimTargets[Focus] : nullptr, Playback.m_Info.m_CurrentTick,
+		std::clamp(Playback.m_IntraTick, 0.0f, 1.0f), Playback.m_IntraTickSincePrev, Playback.m_Info.m_Paused,
+		Camera ? Camera->m_Deadzone : 0.0f, Camera ? Camera->m_FollowFactor : 0.0f, Camera ? Camera->m_Zoom / 1000.0f : 1.0f);
+	GameClient()->m_Hud.RenderSpectatorCursor(m_ReplayCursor, m_ReplayCameraCenter, m_ReplayCameraZoom);
 }
 
 void CViewer::RenderPlaybackUi()

@@ -12,6 +12,7 @@
 
 class CCharacterCore;
 class CCollision;
+class CCursorInfo;
 class CGameInfo;
 class CTuningParams;
 
@@ -80,6 +81,7 @@ public:
 		const char *m_pSpectatorName = nullptr;
 	};
 
+	void RenderSpectatorCursor(const CCursorInfo &Cursor, vec2 Center, float Zoom);
 	void RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
 		const CReplayHud &ReplayHud, const CGameInfo &Mode, const CCollision &MapCollision);
 
@@ -99,6 +101,7 @@ private:
 	float m_aPlayerPrevPosition[2];
 
 	void RenderCursor();
+	void RenderWeaponCursor(int Weapon, vec2 Position, float Alpha);
 
 	void RenderTextInfo();
 	void RenderConnectionWarning();

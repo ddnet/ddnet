@@ -713,8 +713,7 @@ void CGameClient::OnReset()
 	m_LastFollowFactor = 0.0f;
 	m_LastDummyConnected = false;
 
-	m_CursorInfo.m_CursorOwnerId = -1;
-	m_CursorInfo.m_NumSamples = 0;
+	m_CursorInfo.Reset();
 
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnReset();
@@ -3615,104 +3614,100 @@ void CGameClient::UpdatePrediction()
 
 void CGameClient::UpdateSpectatorCursor()
 {
-	int CursorOwnerId = m_Snap.m_LocalClientId;
-	if(m_Snap.m_SpecInfo.m_Active)
+	const int Id = m_Snap.m_SpecInfo.m_Active ? m_Snap.m_SpecInfo.m_SpectatorId : m_Snap.m_LocalClientId;
+	if(m_MultiView.IsActivated() || !in_range(Id, 0, MAX_CLIENTS - 1))
 	{
-		CursorOwnerId = m_Snap.m_SpecInfo.m_SpectatorId;
-	}
-
-	if(CursorOwnerId != m_CursorInfo.m_CursorOwnerId)
-	{
-		// reset cursor sample count upon changing spectating character
-		m_CursorInfo.m_NumSamples = 0;
-		m_CursorInfo.m_CursorOwnerId = CursorOwnerId;
-	}
-
-	if(m_MultiView.IsActivated() || CursorOwnerId < 0 || CursorOwnerId >= MAX_CLIENTS)
-	{
-		// do not show spec cursor in multi-view
-		m_CursorInfo.m_Available = false;
-		m_CursorInfo.m_NumSamples = 0;
+		m_CursorInfo.Reset();
 		return;
 	}
 
-	const CSnapState::CCharacterInfo &CharInfo = m_Snap.m_aCharacters[CursorOwnerId];
-	const CClientData &CursorOwnerClient = m_aClients[CursorOwnerId];
-	if(!CharInfo.m_HasExtendedDisplayInfo || !CursorOwnerClient.m_Active || (!g_Config.m_Debug && CursorOwnerClient.m_Paused))
+	const auto &Character = m_Snap.m_aCharacters[Id];
+	const auto &Data = m_aClients[Id];
+	if(!Character.m_HasExtendedDisplayInfo || !Data.m_Active || (!g_Config.m_Debug && Data.m_Paused))
 	{
-		// hide cursor when the spectating player is paused
-		m_CursorInfo.m_Available = false;
-		m_CursorInfo.m_NumSamples = 0;
+		m_CursorInfo.Reset();
 		return;
 	}
 
-	m_CursorInfo.m_Available = true;
-	m_CursorInfo.m_Position = CursorOwnerClient.m_RenderPos;
-	m_CursorInfo.m_Weapon = CharInfo.m_Cur.m_Weapon;
+	const vec2 Target(Character.m_ExtendedData.m_TargetX, Character.m_ExtendedData.m_TargetY);
+	const auto *pPrevious = Character.m_pPrevExtendedData;
+	const vec2 PreviousTarget = pPrevious ? vec2(pPrevious->m_TargetX, pPrevious->m_TargetY) : Target;
+	// If we are in auto spec mode, use camera zoom to smooth out cursor transitions.
+	const float Zoom = (m_Camera.m_Zooming && m_Camera.m_AutoSpecCameraZooming) ? m_Camera.m_Zoom : m_Snap.m_SpecInfo.m_Zoom;
+	m_CursorInfo.Update(Id, Character.m_Cur.m_Weapon, Data.m_RenderPos, Target, pPrevious ? &PreviousTarget : nullptr, Client()->GameTick(g_Config.m_ClDummy),
+		Client()->IntraGameTick(g_Config.m_ClDummy), Client()->IntraGameTickSincePrev(g_Config.m_ClDummy),
+		IsDemoPlaybackPaused(), m_Snap.m_SpecInfo.m_Deadzone, m_Snap.m_SpecInfo.m_FollowFactor, Zoom);
+}
 
-	const vec2 Target = vec2(CharInfo.m_ExtendedData.m_TargetX, CharInfo.m_ExtendedData.m_TargetY);
+void CCursorInfo::Reset()
+{
+	m_CursorOwnerId = -1;
+	m_NumSamples = 0;
+	m_Available = false;
+}
 
-	if(IsDemoPlaybackPaused())
+void CCursorInfo::Update(int Owner, int Weapon, vec2 Position, vec2 Target, const vec2 *pPreviousTarget, int Tick, float Intra, float IntraSincePrev,
+	bool Paused, float Deadzone, float FollowFactor, float Zoom)
+{
+	if(Owner != m_CursorOwnerId)
 	{
-		m_CursorInfo.m_CursorOwnerId = -1;
-		m_CursorInfo.m_NumSamples = 0;
-		const vec2 TargetNew = vec2(CharInfo.m_ExtendedData.m_TargetX, CharInfo.m_ExtendedData.m_TargetY);
-		if(CharInfo.m_pPrevExtendedData)
-		{
-			const vec2 TargetOld = vec2(CharInfo.m_pPrevExtendedData->m_TargetX, CharInfo.m_pPrevExtendedData->m_TargetY);
-			m_CursorInfo.m_Target = mix(TargetOld, TargetNew, Client()->IntraGameTick(g_Config.m_ClDummy));
-		}
-		else
-		{
-			m_CursorInfo.m_Target = TargetNew;
-		}
+		m_NumSamples = 0;
+		m_CursorOwnerId = Owner;
+	}
+
+	m_Available = true;
+	m_Position = Position;
+	m_Weapon = Weapon;
+	if(Paused)
+	{
+		m_CursorOwnerId = -1;
+		m_NumSamples = 0;
+		m_Target = pPreviousTarget ? mix(*pPreviousTarget, Target, Intra) : Target;
 	}
 	else
 	{
 		// interpolate cursor positions
-		const double Tick = Client()->GameTick(g_Config.m_ClDummy);
-
-		const bool HasSample = m_CursorInfo.m_NumSamples > 0;
-		const vec2 LastInput = HasSample ? m_CursorInfo.m_aTargetSamplesData[m_CursorInfo.m_NumSamples - 1] : vec2(0.0f, 0.0f);
-		const double LastTime = HasSample ? m_CursorInfo.m_aTargetSamplesTime[m_CursorInfo.m_NumSamples - 1] : 0.0;
-		bool NewSample = LastInput != Target || LastTime + CCursorInfo::REST_THRESHOLD < Tick;
+		const bool HasSample = m_NumSamples > 0;
+		const vec2 LastInput = HasSample ? m_aTargetSamplesData[m_NumSamples - 1] : vec2(0.0f, 0.0f);
+		const double LastTime = HasSample ? m_aTargetSamplesTime[m_NumSamples - 1] : 0.0;
+		bool NewSample = !HasSample || LastInput != Target || LastTime + CCursorInfo::REST_THRESHOLD < Tick;
 
 		if(LastTime > Tick)
 		{
 			// clear samples when time flows backwards
-			m_CursorInfo.m_NumSamples = 0;
+			m_NumSamples = 0;
 			NewSample = true;
 		}
 
-		if(m_CursorInfo.m_NumSamples == 0)
+		if(m_NumSamples == 0)
 		{
-			m_CursorInfo.m_aTargetSamplesTime[0] = Tick - CCursorInfo::INTERP_DELAY;
-			m_CursorInfo.m_aTargetSamplesData[0] = Target;
+			m_aTargetSamplesTime[0] = Tick - CCursorInfo::INTERP_DELAY;
+			m_aTargetSamplesData[0] = Target;
 		}
 
 		if(NewSample)
 		{
-			if(m_CursorInfo.m_NumSamples == CCursorInfo::CURSOR_SAMPLES)
+			if(m_NumSamples == CCursorInfo::CURSOR_SAMPLES)
 			{
-				m_CursorInfo.m_NumSamples--;
-				mem_move(m_CursorInfo.m_aTargetSamplesTime, m_CursorInfo.m_aTargetSamplesTime + 1, m_CursorInfo.m_NumSamples * sizeof(double));
-				mem_move(m_CursorInfo.m_aTargetSamplesData, m_CursorInfo.m_aTargetSamplesData + 1, m_CursorInfo.m_NumSamples * sizeof(vec2));
+				m_NumSamples--;
+				mem_move(m_aTargetSamplesTime, m_aTargetSamplesTime + 1, m_NumSamples * sizeof(double));
+				mem_move(m_aTargetSamplesData, m_aTargetSamplesData + 1, m_NumSamples * sizeof(vec2));
 			}
-			m_CursorInfo.m_aTargetSamplesTime[m_CursorInfo.m_NumSamples] = Tick;
-			m_CursorInfo.m_aTargetSamplesData[m_CursorInfo.m_NumSamples] = Target;
-			m_CursorInfo.m_NumSamples++;
+			m_aTargetSamplesTime[m_NumSamples] = Tick;
+			m_aTargetSamplesData[m_NumSamples] = Target;
+			m_NumSamples++;
 		}
 
 		// using double to avoid precision loss when converting int tick to decimal type
-		const double DisplayTime = Tick - CCursorInfo::INTERP_DELAY + double(Client()->IntraGameTickSincePrev(g_Config.m_ClDummy));
+		const double DisplayTime = Tick - CCursorInfo::INTERP_DELAY + double(IntraSincePrev);
 		double aTime[CCursorInfo::SAMPLE_FRAME_WINDOW];
 		vec2 aData[CCursorInfo::SAMPLE_FRAME_WINDOW];
 
 		// find the available sample timing
-		int Index = m_CursorInfo.m_NumSamples;
-		for(int i = 0; i < m_CursorInfo.m_NumSamples; i++)
+		int Index = m_NumSamples;
+		for(int i = 0; i < m_NumSamples; i++)
 		{
-			if(m_CursorInfo.m_aTargetSamplesTime[i] > DisplayTime)
+			if(m_aTargetSamplesTime[i] > DisplayTime)
 			{
 				Index = i;
 				break;
@@ -3725,36 +3720,34 @@ void CGameClient::UpdateSpectatorCursor()
 			const int SampleIndex = Index + Offset;
 			if(SampleIndex < 0)
 			{
-				aTime[i] = m_CursorInfo.m_aTargetSamplesTime[0] + CCursorInfo::REST_THRESHOLD * Offset;
-				aData[i] = m_CursorInfo.m_aTargetSamplesData[0];
+				aTime[i] = m_aTargetSamplesTime[0] + CCursorInfo::REST_THRESHOLD * Offset;
+				aData[i] = m_aTargetSamplesData[0];
 			}
-			else if(SampleIndex >= m_CursorInfo.m_NumSamples)
+			else if(SampleIndex >= m_NumSamples)
 			{
-				aTime[i] = m_CursorInfo.m_aTargetSamplesTime[m_CursorInfo.m_NumSamples - 1] + CCursorInfo::REST_THRESHOLD * (Offset + 1);
-				aData[i] = m_CursorInfo.m_aTargetSamplesData[m_CursorInfo.m_NumSamples - 1];
+				aTime[i] = m_aTargetSamplesTime[m_NumSamples - 1] + CCursorInfo::REST_THRESHOLD * (Offset + 1);
+				aData[i] = m_aTargetSamplesData[m_NumSamples - 1];
 			}
 			else
 			{
-				aTime[i] = m_CursorInfo.m_aTargetSamplesTime[SampleIndex];
-				aData[i] = m_CursorInfo.m_aTargetSamplesData[SampleIndex];
+				aTime[i] = m_aTargetSamplesTime[SampleIndex];
+				aData[i] = m_aTargetSamplesData[SampleIndex];
 			}
 		}
 
-		m_CursorInfo.m_Target = mix_polynomial(aTime, aData, CCursorInfo::SAMPLE_FRAME_WINDOW, DisplayTime, vec2(0.0f, 0.0f));
+		m_Target = mix_polynomial(aTime, aData, CCursorInfo::SAMPLE_FRAME_WINDOW, DisplayTime, vec2(0.0f, 0.0f));
 	}
 
 	vec2 TargetCameraOffset(0, 0);
-	float l = length(m_CursorInfo.m_Target);
+	float l = length(m_Target);
 
 	if(l > 0.0001f) // make sure that this isn't 0
 	{
-		float OffsetAmount = std::max(l - m_Snap.m_SpecInfo.m_Deadzone, 0.0f) * (m_Snap.m_SpecInfo.m_FollowFactor / 100.0f);
-		TargetCameraOffset = normalize(m_CursorInfo.m_Target) * OffsetAmount;
+		float OffsetAmount = std::max(l - Deadzone, 0.0f) * (FollowFactor / 100.0f);
+		TargetCameraOffset = normalize(m_Target) * OffsetAmount;
 	}
 
-	// if we are in auto spec mode, use camera zoom to smooth out cursor transitions
-	const float Zoom = (m_Camera.m_Zooming && m_Camera.m_AutoSpecCameraZooming) ? m_Camera.m_Zoom : m_Snap.m_SpecInfo.m_Zoom;
-	m_CursorInfo.m_WorldTarget = m_CursorInfo.m_Position + (m_CursorInfo.m_Target - TargetCameraOffset) * Zoom + TargetCameraOffset;
+	m_WorldTarget = m_Position + (m_Target - TargetCameraOffset) * Zoom + TargetCameraOffset;
 }
 
 void CGameClient::UpdateRenderedCharacters()
