@@ -1769,7 +1769,7 @@ void CGameConsole::ConConsolePageDown(IConsole::IResult *pResult, void *pUserDat
 void CGameConsole::ConConsolePageTop(IConsole::IResult *pResult, void *pUserData)
 {
 	CInstance *pConsole = ((CGameConsole *)pUserData)->CurrentConsole();
-	pConsole->m_BacklogCurLine += pConsole->GetLinesToScroll(-1, pConsole->m_LinesRendered);
+	pConsole->m_BacklogCurLine += pConsole->GetLinesToScroll(-1, -1);
 	pConsole->m_HasSelection = false;
 }
 
