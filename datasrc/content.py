@@ -284,6 +284,7 @@ container.pickups.Add(Pickup("armor_laser"))
 container.pickups.Add(Pickup("armor_ninja"))
 container.pickups.Add(Pickup("weapon"))
 container.pickups.Add(Pickup("ninja", 90, 90))
+container.pickups.Add(Pickup("freeze"))
 
 set_particles = SpriteSet("particles", image_particles, 8, 8)
 set_game = SpriteSet("game", image_game, 32, 16)
