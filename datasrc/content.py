@@ -46,14 +46,6 @@ class Sprite(Struct):
 		self.h = Int(h)
 
 
-class Pickup(Struct):
-	def __init__(self, name="", respawntime=15, spawndelay=0):
-		Struct.__init__(self, "CDataPickupspec")
-		self.name = String(name)
-		self.respawntime = Int(respawntime)
-		self.spawndelay = Int(spawndelay)
-
-
 class AnimKeyframe(Struct):
 	def __init__(self, time=0, x=0, y=0, angle=0):
 		Struct.__init__(self, "CAnimKeyframe")
@@ -183,7 +175,6 @@ class DataContainer(Struct):
 		Struct.__init__(self, "CDataContainer")
 		self.sounds = Array(SoundSet())
 		self.images = Array(Image())
-		self.pickups = Array(Pickup())
 		self.spritesets = Array(SpriteSet())
 		self.sprites = Array(Sprite())
 		self.animations = Array(Animation())
@@ -275,15 +266,6 @@ container.images.Add(image_strongweak)
 container.images.Add(image_hud)
 container.images.Add(image_extras)
 container.images.Add(Image("raceflag", "race_flag.png"))
-
-container.pickups.Add(Pickup("health"))
-container.pickups.Add(Pickup("armor"))
-container.pickups.Add(Pickup("armor_shotgun"))
-container.pickups.Add(Pickup("armor_grenade"))
-container.pickups.Add(Pickup("armor_laser"))
-container.pickups.Add(Pickup("armor_ninja"))
-container.pickups.Add(Pickup("weapon"))
-container.pickups.Add(Pickup("ninja", 90, 90))
 
 set_particles = SpriteSet("particles", image_particles, 8, 8)
 set_game = SpriteSet("game", image_game, 32, 16)
