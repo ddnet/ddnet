@@ -281,6 +281,7 @@ size_t IHttpRequest::OnData(const char *pData, size_t DataSize)
 	// e.g. curl can only guarantee it if the server sets a Content-Length header.
 	if(m_MaxResponseSize >= 0 && m_ResponseLength + DataSize > (uint64_t)m_MaxResponseSize)
 	{
+		m_ResponseTooLarge = true;
 		return 0;
 	}
 
