@@ -414,8 +414,8 @@ void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, const CLayerTiles *pGame
 	int UpdateToX = std::clamp(X + Width + 3 * pConf->m_EndX, 0, pLayer->m_Width);
 	int UpdateToY = std::clamp(Y + Height + 3 * pConf->m_EndY, 0, pLayer->m_Height);
 
-	CLayerTiles *pUpdateLayer = new CLayerTiles(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
-	CLayerTiles *pUpdateGame = new CLayerTiles(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
+	std::unique_ptr<CLayerTiles> pUpdateLayer = std::make_unique<CLayerTiles>(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
+	std::unique_ptr<CLayerTiles> pUpdateGame = std::make_unique<CLayerTiles>(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
 
 	for(int y = UpdateFromY; y < UpdateToY; y++)
 	{
@@ -436,7 +436,7 @@ void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, const CLayerTiles *pGame
 		}
 	}
 
-	Proceed(pUpdateLayer, pUpdateGame, ReferenceId, ConfigId, Seed, UpdateFromX, UpdateFromY);
+	Proceed(pUpdateLayer.get(), pUpdateGame.get(), ReferenceId, ConfigId, Seed, UpdateFromX, UpdateFromY);
 
 	for(int y = CommitFromY; y < CommitToY; y++)
 	{
@@ -450,9 +450,6 @@ void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, const CLayerTiles *pGame
 			pLayer->RecordStateChange(x, y, PreviousLayer, *pOutLayer);
 		}
 	}
-
-	delete pUpdateLayer;
-	delete pUpdateGame;
 }
 
 void CAutomapper::AutoMap(CLayerTiles *pLayer, const CLayerTiles *pReadLayer, const CRun *pRun, size_t RunIndex, bool IsFilterable, int Seed, int SeedOffsetX, int SeedOffsetY) const
