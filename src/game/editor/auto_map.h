@@ -5,6 +5,8 @@
 
 #include <vector>
 
+class CLayerTiles;
+
 class CAutomapper : public CMapObject
 {
 	class CIndexInfo
@@ -77,15 +79,15 @@ public:
 	void Load(const char *pTileName);
 	void Unload();
 	int CheckIndexFlag(int Flag, const char *pFlag, bool CheckNone) const;
-	void ProceedLocalized(class CLayerTiles *pLayer, class CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed = 0, int X = 0, int Y = 0, int Width = -1, int Height = -1);
-	void Proceed(class CLayerTiles *pLayer, class CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed = 0, int SeedOffsetX = 0, int SeedOffsetY = 0);
+	void ProceedLocalized(CLayerTiles *pLayer, const CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed = 0, int X = 0, int Y = 0, int Width = -1, int Height = -1);
+	void Proceed(CLayerTiles *pLayer, const CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed = 0, int SeedOffsetX = 0, int SeedOffsetY = 0);
 	int ConfigNamesNum() const { return m_vConfigs.size(); }
 	const char *GetConfigName(int Index) const;
 
 	bool IsLoaded() const { return m_FileLoaded; }
 
 private:
-	void AutoMap(class CLayerTiles *pLayer, const class CLayerTiles *pReadLayer, const CRun *pRun, size_t RunIndex, bool IsFilterable, int Seed, int SeedOffsetX, int SeedOffsetY) const;
+	void AutoMap(CLayerTiles *pLayer, const CLayerTiles *pReadLayer, const CRun *pRun, size_t RunIndex, bool IsFilterable, int Seed, int SeedOffsetX, int SeedOffsetY) const;
 
 	std::vector<CConfiguration> m_vConfigs;
 	bool m_FileLoaded = false;

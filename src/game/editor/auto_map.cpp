@@ -391,7 +391,7 @@ const char *CAutomapper::GetConfigName(int Index) const
 	return m_vConfigs[Index].m_aName;
 }
 
-void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed, int X, int Y, int Width, int Height)
+void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, const CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed, int X, int Y, int Width, int Height)
 {
 	if(!m_FileLoaded || pLayer->m_Readonly || ConfigId < 0 || ConfigId >= (int)m_vConfigs.size())
 		return;
@@ -414,8 +414,8 @@ void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, CLayerTiles *pGameLayer,
 	int UpdateToX = std::clamp(X + Width + 3 * pConf->m_EndX, 0, pLayer->m_Width);
 	int UpdateToY = std::clamp(Y + Height + 3 * pConf->m_EndY, 0, pLayer->m_Height);
 
-	CLayerTiles *pUpdateLayer = new CLayerTiles(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
-	CLayerTiles *pUpdateGame = new CLayerTiles(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
+	std::unique_ptr<CLayerTiles> pUpdateLayer = std::make_unique<CLayerTiles>(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
+	std::unique_ptr<CLayerTiles> pUpdateGame = std::make_unique<CLayerTiles>(pLayer->Map(), UpdateToX - UpdateFromX, UpdateToY - UpdateFromY);
 
 	for(int y = UpdateFromY; y < UpdateToY; y++)
 	{
@@ -436,7 +436,7 @@ void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, CLayerTiles *pGameLayer,
 		}
 	}
 
-	Proceed(pUpdateLayer, pUpdateGame, ReferenceId, ConfigId, Seed, UpdateFromX, UpdateFromY);
+	Proceed(pUpdateLayer.get(), pUpdateGame.get(), ReferenceId, ConfigId, Seed, UpdateFromX, UpdateFromY);
 
 	for(int y = CommitFromY; y < CommitToY; y++)
 	{
@@ -444,25 +444,12 @@ void CAutomapper::ProceedLocalized(CLayerTiles *pLayer, CLayerTiles *pGameLayer,
 		{
 			const CTile *pInLayer = &pUpdateLayer->m_pTiles[(y - UpdateFromY) * pUpdateLayer->m_Width + x - UpdateFromX];
 			CTile *pOutLayer = &pLayer->m_pTiles[y * pLayer->m_Width + x];
-			CTile PreviousLayer = *pOutLayer;
+			const CTile PreviousLayer = *pOutLayer;
 			pOutLayer->m_Index = pInLayer->m_Index;
 			pOutLayer->m_Flags = pInLayer->m_Flags;
 			pLayer->RecordStateChange(x, y, PreviousLayer, *pOutLayer);
-
-			if(x >= pGameLayer->m_Width || y >= pGameLayer->m_Height)
-				continue;
-
-			const CTile *pInGame = &pUpdateGame->m_pTiles[(y - UpdateFromY) * pUpdateGame->m_Width + x - UpdateFromX];
-			CTile *pOutGame = &pGameLayer->m_pTiles[y * pGameLayer->m_Width + x];
-			CTile PreviousGame = *pOutGame;
-			pOutGame->m_Index = pInGame->m_Index;
-			pOutGame->m_Flags = pInGame->m_Flags;
-			pGameLayer->RecordStateChange(x, y, PreviousGame, *pOutGame);
 		}
 	}
-
-	delete pUpdateLayer;
-	delete pUpdateGame;
 }
 
 void CAutomapper::AutoMap(CLayerTiles *pLayer, const CLayerTiles *pReadLayer, const CRun *pRun, size_t RunIndex, bool IsFilterable, int Seed, int SeedOffsetX, int SeedOffsetY) const
@@ -485,7 +472,7 @@ void CAutomapper::AutoMap(CLayerTiles *pLayer, const CLayerTiles *pReadLayer, co
 				{
 					if(pTile->m_Index != 0 && IsFilterable) // TODO: This is a lazy workaround
 					{
-						CTile Previous = *pTile;
+						const CTile Previous = *pTile;
 						pTile->m_Index = 0;
 						pTile->m_Flags = pIndexRule->m_Flag;
 						pLayer->RecordStateChange(x, y, Previous, *pTile);
@@ -554,7 +541,7 @@ void CAutomapper::AutoMap(CLayerTiles *pLayer, const CLayerTiles *pReadLayer, co
 				if(RespectRules && PassesModuloCheck &&
 					(pIndexRule->m_RandomProbability >= 1.0f || HashLocation(Seed, RunIndex, i, x + SeedOffsetX, y + SeedOffsetY) < HASH_MAX * pIndexRule->m_RandomProbability))
 				{
-					CTile Previous = *pTile;
+					const CTile Previous = *pTile;
 					pTile->m_Index = pIndexRule->m_Id;
 					pTile->m_Flags = pIndexRule->m_Flag;
 					pLayer->RecordStateChange(x, y, Previous, *pTile);
@@ -564,7 +551,7 @@ void CAutomapper::AutoMap(CLayerTiles *pLayer, const CLayerTiles *pReadLayer, co
 	}
 }
 
-void CAutomapper::Proceed(CLayerTiles *pLayer, CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed, int SeedOffsetX, int SeedOffsetY)
+void CAutomapper::Proceed(CLayerTiles *pLayer, const CLayerTiles *pGameLayer, int ReferenceId, int ConfigId, int Seed, int SeedOffsetX, int SeedOffsetY)
 {
 	if(!m_FileLoaded || pLayer->m_Readonly || ConfigId < 0 || ConfigId >= (int)m_vConfigs.size())
 		return;
@@ -572,7 +559,7 @@ void CAutomapper::Proceed(CLayerTiles *pLayer, CLayerTiles *pGameLayer, int Refe
 	if(Seed == 0)
 		Seed = rand();
 
-	CConfiguration *pConf = &m_vConfigs[ConfigId];
+	const CConfiguration *pConf = &m_vConfigs[ConfigId];
 	pLayer->ClearHistory();
 
 	const int LayerWidth = pLayer->m_Width;
@@ -585,11 +572,11 @@ void CAutomapper::Proceed(CLayerTiles *pLayer, CLayerTiles *pGameLayer, int Refe
 	// for every run: copy tiles, automap, overwrite tiles
 	for(size_t h = 0; h < pConf->m_vRuns.size(); ++h)
 	{
-		CRun *pRun = &pConf->m_vRuns[h];
+		const CRun *pRun = &pConf->m_vRuns[h];
 		bool IsFilterable = h == 0 && ReferenceId >= 0;
 
 		// don't make copy if it's requested
-		CLayerTiles *pBuffer = IsFilterable ? pGameLayer : pLayer;
+		const CLayerTiles *pBuffer = IsFilterable ? pGameLayer : pLayer;
 		if(pRun->m_AutomapCopy)
 		{
 			std::unique_ptr<CLayerTiles> pCopiedLayer = std::make_unique<CLayerTiles>(pLayer->Map(), LayerWidth, LayerHeight);
