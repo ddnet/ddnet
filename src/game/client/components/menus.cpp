@@ -1678,8 +1678,8 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		Ui()->DoLabel(&Label, Localize("Video name:"), 12.8f, TEXTALIGN_ML);
 		Ui()->DoEditBox(&m_DemoRenderInput, &TextBox, 12.8f);
 
-		// Warn about disconnect if online
-		if(Client()->State() == IClient::STATE_ONLINE)
+		// The regular demo renderer disconnects before it opens the demo.
+		if(!m_aViewerCutPath[0] && Client()->State() == IClient::STATE_ONLINE)
 		{
 			Box.HSplitBottom(10.0f, &Box, nullptr);
 			Box.HSplitBottom(20.0f, &Box, &Row);

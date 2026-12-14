@@ -1400,7 +1400,7 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 		}
 	}
 
-	if(!(Event.m_Flags & IInput::FLAG_PRESS) || Event.m_Flags & IInput::FLAG_REPEAT || Event.m_Key == KEY_UNKNOWN ||
+	if(!(Event.m_Flags & IInput::FLAG_PRESS) || Event.m_Key == KEY_UNKNOWN ||
 		!PlaybackVisible() || m_ArchivePickerOpen || Ui()->IsPopupOpen() ||
 		GameClient()->m_GameConsole.IsActive() || GameClient()->m_Menus.ViewerCutPopupOpen())
 		return ReplaySelectorOpen();
@@ -1409,6 +1409,13 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	const auto &Binds = GameClient()->m_Binds;
 	const CBindSlot Slot = Binds.GetBindForKeyPress(Event.m_Key, Modifiers);
 	const char *pBind = Slot == EMPTY_BIND_SLOT ? "" : Binds.Get(Slot);
+	std::string_view Bind = pBind;
+	const size_t CommandOffset = std::min(Bind.find_first_not_of(" \t"), Bind.size());
+	Bind.remove_prefix(CommandOffset);
+	const bool ZoomStep = Bind == "zoom+" || Bind == "zoom-" || Bind.starts_with("zoom+ ") || Bind.starts_with("zoom- ");
+	const bool ZoomBind = ZoomStep || Bind == "zoom" || Bind.starts_with("zoom ");
+	if((Event.m_Flags & IInput::FLAG_REPEAT) && !ZoomStep)
+		return ReplaySelectorOpen();
 	if(!ControlsVisible() && str_comp(pBind, "+scoreboard") == 0)
 	{
 		m_ReplaySelectorBind = EMPTY_BIND_SLOT;
@@ -1427,11 +1434,6 @@ bool CViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 		return true;
 	}
 
-	std::string_view Bind = pBind;
-	const size_t CommandOffset = std::min(Bind.find_first_not_of(" \t"), Bind.size());
-	Bind.remove_prefix(CommandOffset);
-	const bool ZoomBind = Bind == "zoom" || Bind == "zoom+" || Bind == "zoom-" ||
-			      Bind.starts_with("zoom ") || Bind.starts_with("zoom+ ") || Bind.starts_with("zoom- ");
 	const bool EntitiesBind = Bind.starts_with("toggle cl_overlay_entities ") || Bind.starts_with("cl_overlay_entities ");
 	const bool Wheel = Event.m_Key == KEY_MOUSE_WHEEL_UP || Event.m_Key == KEY_MOUSE_WHEEL_DOWN;
 	// The visible demo controls use the wheel for playback speed.
@@ -2409,7 +2411,7 @@ void CViewer::RenderDemoScene(const CGameInfo &Mode)
 		const auto &Appearance = m_Current.m_aAppearance[Id];
 		const float Alpha = g_Config.m_ClNamePlatesAlways ? 1.0f :
 								    std::clamp(1.0f - std::pow(distance(Aim, Position) / 200.0f, 16.0f), 0.0f, 1.0f);
-		GameClient()->m_NamePlates.RenderRecordedNamePlate(Id, Position, Appearance.m_aName, Appearance.m_aClan, Id == m_Current.m_LocalId, Alpha);
+		GameClient()->m_NamePlates.RenderRecordedNamePlate(Id, Position, Appearance.m_aName, Appearance.m_aClan, Id == m_Current.m_LocalId, Alpha, *m_Current.m_aCharacters[Id]);
 	}
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	Graphics()->QuadsSetRotation(0);

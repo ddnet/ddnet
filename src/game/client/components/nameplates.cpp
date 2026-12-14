@@ -48,6 +48,32 @@ public:
 	bool m_ShowHookStrongWeakId;
 	int m_HookStrongWeakId;
 	float m_FontSizeHookStrongWeak;
+
+	static int DirectionMode()
+	{
+		int ShowDirection = g_Config.m_ClShowDirection;
+#if defined(CONF_VIDEORECORDER)
+		if(IVideo::Current())
+			ShowDirection = g_Config.m_ClVideoShowDirection;
+#endif
+		return ShowDirection;
+	}
+
+	void SetDirection(int Direction, bool Jump)
+	{
+		m_DirLeft = Direction == -1;
+		m_DirJump = Jump;
+		m_DirRight = Direction == 1;
+	}
+
+	void PrepareDirection(bool Local)
+	{
+		const int Mode = DirectionMode();
+		dbg_assert(Mode >= 0 && Mode <= 3, "ShowDirectionConfig invalid");
+		m_ShowDirection = Mode == 2 || Mode == (Local ? 3 : 1);
+		m_FontSizeDirection = 18.0f + 20.0f * g_Config.m_ClDirectionSize / 100.0f;
+		SetDirection(0, false);
+	}
 };
 
 // Part Types
@@ -656,7 +682,6 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	Data.m_FontSizeClan = 18.0f + 20.0f * g_Config.m_ClNamePlatesClanSize / 100.0f;
 
 	Data.m_FontSizeHookStrongWeak = 18.0f + 20.0f * g_Config.m_ClNamePlatesStrongSize / 100.0f;
-	Data.m_FontSizeDirection = 18.0f + 20.0f * g_Config.m_ClDirectionSize / 100.0f;
 
 	if(g_Config.m_ClNamePlatesAlways == 0)
 		Alpha *= std::clamp(1.0f - std::pow(distance(GameClient()->m_Controls.m_aTargetPos[g_Config.m_ClDummy], Position) / 200.0f, 16.0f), 0.0f, 1.0f);
@@ -682,52 +707,24 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	}
 	Data.m_Color.a = Alpha;
 
-	int ShowDirectionConfig = g_Config.m_ClShowDirection;
-#if defined(CONF_VIDEORECORDER)
-	if(IVideo::Current())
-		ShowDirectionConfig = g_Config.m_ClVideoShowDirection;
-#endif
-	Data.m_DirLeft = Data.m_DirJump = Data.m_DirRight = false;
-	switch(ShowDirectionConfig)
-	{
-	case 0: // Off
-		Data.m_ShowDirection = false;
-		break;
-	case 1: // Others
-		Data.m_ShowDirection = !pPlayerInfo->m_Local;
-		break;
-	case 2: // Everyone
-		Data.m_ShowDirection = true;
-		break;
-	case 3: // Only self
-		Data.m_ShowDirection = pPlayerInfo->m_Local;
-		break;
-	default:
-		dbg_assert_failed("ShowDirectionConfig invalid");
-	}
+	Data.PrepareDirection(pPlayerInfo->m_Local);
 	if(Data.m_ShowDirection)
 	{
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK &&
 			pPlayerInfo->m_ClientId == GameClient()->m_aLocalIds[!g_Config.m_ClDummy])
 		{
 			const auto &InputData = GameClient()->m_Controls.m_aInputData[!g_Config.m_ClDummy];
-			Data.m_DirLeft = InputData.m_Direction == -1;
-			Data.m_DirJump = InputData.m_Jump == 1;
-			Data.m_DirRight = InputData.m_Direction == 1;
+			Data.SetDirection(InputData.m_Direction, InputData.m_Jump == 1);
 		}
 		else if(Client()->State() != IClient::STATE_DEMOPLAYBACK && pPlayerInfo->m_Local) // Always render local input when not in demo playback
 		{
 			const auto &InputData = GameClient()->m_Controls.m_aInputData[g_Config.m_ClDummy];
-			Data.m_DirLeft = InputData.m_Direction == -1;
-			Data.m_DirJump = InputData.m_Jump == 1;
-			Data.m_DirRight = InputData.m_Direction == 1;
+			Data.SetDirection(InputData.m_Direction, InputData.m_Jump == 1);
 		}
 		else
 		{
 			const auto &Character = GameClient()->m_Snap.m_aCharacters[pPlayerInfo->m_ClientId];
-			Data.m_DirLeft = Character.m_Cur.m_Direction == -1;
-			Data.m_DirJump = Character.m_Cur.m_Jumped & 1;
-			Data.m_DirRight = Character.m_Cur.m_Direction == 1;
+			Data.SetDirection(Character.m_Cur.m_Direction, (Character.m_Cur.m_Jumped & 1) != 0);
 		}
 	}
 
@@ -766,22 +763,26 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
 }
 
-void CNamePlates::RenderRecordedNamePlate(int ClientId, vec2 Position, const char *pName, const char *pClan, bool Local, float Alpha)
+void CNamePlates::RenderRecordedNamePlate(int ClientId, vec2 Position, const char *pName, const char *pClan, bool Local, float Alpha, const CNetObj_Character &Character)
 {
-	const bool ShowName = Local ? g_Config.m_ClNamePlatesOwn : g_Config.m_ClNamePlates;
-	if(!ShowName || !*pName || Alpha <= 0.0f)
+	if(Alpha <= 0.0f)
 		return;
 	CNamePlateData Data{};
+	Data.PrepareDirection(Local);
+	const bool ShowName = *pName && (Local ? g_Config.m_ClNamePlatesOwn : g_Config.m_ClNamePlates);
+	if(!ShowName && !Data.m_ShowDirection)
+		return;
+	Data.SetDirection(Character.m_Direction, (Character.m_Jumped & 1) != 0);
 	Data.m_InGame = true;
 	Data.m_Color = ColorRGBA(1.0f, 1.0f, 1.0f, Alpha);
-	Data.m_ShowName = true;
+	Data.m_ShowName = ShowName;
 	str_copy(Data.m_aName, pName);
 	Data.m_FontSize = 18.0f + 20.0f * g_Config.m_ClNamePlatesSize / 100.0f;
-	Data.m_ShowClientId = g_Config.m_Debug || g_Config.m_ClNamePlatesIds;
+	Data.m_ShowClientId = ShowName && (g_Config.m_Debug || g_Config.m_ClNamePlatesIds);
 	Data.m_ClientId = ClientId;
 	Data.m_ClientIdSeparateLine = g_Config.m_ClNamePlatesIdsSeparateLine;
 	Data.m_FontSizeClientId = Data.m_ClientIdSeparateLine ? (18.0f + 20.0f * g_Config.m_ClNamePlatesIdsSize / 100.0f) : Data.m_FontSize;
-	Data.m_ShowClan = g_Config.m_ClNamePlatesClan;
+	Data.m_ShowClan = ShowName && g_Config.m_ClNamePlatesClan;
 	str_copy(Data.m_aClan, pClan);
 	Data.m_FontSizeClan = 18.0f + 20.0f * g_Config.m_ClNamePlatesClanSize / 100.0f;
 
@@ -882,11 +883,7 @@ void CNamePlates::OnRender()
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 
-	int ShowDirection = g_Config.m_ClShowDirection;
-#if defined(CONF_VIDEORECORDER)
-	if(IVideo::Current())
-		ShowDirection = g_Config.m_ClVideoShowDirection;
-#endif
+	const int ShowDirection = CNamePlateData::DirectionMode();
 	if(!g_Config.m_ClNamePlates && !g_Config.m_ClNamePlatesOwn && ShowDirection == 0)
 		return;
 
