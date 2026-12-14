@@ -3512,21 +3512,7 @@ void CEditor::RenderModebar(CUIRect View)
 	ModeButtons.VSplitLeft(Width, &ModeButtons, nullptr);
 	const float ButtonWidth = Width / 3;
 
-	// mentions
-	if(m_Mentions)
-	{
-		char aBuf[64];
-		if(m_Mentions == 1)
-			str_copy(aBuf, Localize("1 new mention"));
-		else if(m_Mentions <= 9)
-			str_format(aBuf, sizeof(aBuf), Localize("%d new mentions"), m_Mentions);
-		else
-			str_copy(aBuf, Localize("9+ new mentions"));
-
-		TextRender()->TextColor(ColorRGBA(1.0f, 0.0f, 0.0f, 1.0f));
-		Ui()->DoLabel(&Mentions, aBuf, 10.0f, TEXTALIGN_MC);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
-	}
+	Ui()->DoLabelMentions(Mentions, m_Mentions, TEXTALIGN_MC);
 
 	// ingame moved warning
 	if(m_IngameMoved)
