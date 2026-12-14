@@ -1758,7 +1758,8 @@ bool CScoreWorker::SaveTeam(IDbConnection *pSqlServer, const ISqlData *pGameData
 	char aSaveId[UUID_MAXSTRSIZE];
 	FormatUuid(pResult->m_SaveId, aSaveId, UUID_MAXSTRSIZE);
 
-	const char *pSaveState = pResult->m_SavedTeam.GetString();
+	char aSaveState[MAX_SAVE_STRING_LENGTH];
+	const char *pSaveState = pResult->m_SavedTeam.GetString(aSaveState, sizeof(aSaveState));
 	if(!pSaveState)
 	{
 		pResult->m_Status = CScoreSaveResult::SAVE_FAILED;
