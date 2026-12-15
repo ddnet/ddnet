@@ -373,6 +373,18 @@ bool CServerBrowser::SortCompareMap(int Index1, int Index2) const
 	CServerEntry *pIndex2 = m_vpServerlist[Index2];
 	return str_comp(pIndex1->m_Info.m_aMap, pIndex2->m_Info.m_aMap) < 0;
 }
+bool CServerBrowser::SortCompareMapper(int Index1, int Index2) const
+{
+	CServerEntry *pIndex1 = m_vpServerlist[Index1];
+	CServerEntry *pIndex2 = m_vpServerlist[Index2];
+
+	const int Compare = str_comp_nocase(pIndex1->m_Info.m_aMapper, pIndex2->m_Info.m_aMapper);
+
+	if(Compare == 0)
+		return SortCompareMap(Index1, Index2);
+
+	return Compare < 0;
+}
 
 bool CServerBrowser::SortComparePing(int Index1, int Index2) const
 {
@@ -671,6 +683,8 @@ void CServerBrowser::Sort()
 	else if(g_Config.m_BrSort == IServerBrowser::SORT_PING)
 		std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortComparePing));
 	else if(g_Config.m_BrSort == IServerBrowser::SORT_MAP)
+	else if(g_Config.m_BrSort == IServerBrowser::SORT_MAPPER)
+	std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortCompareMapper));
 		std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortCompareMap));
 	else if(g_Config.m_BrSort == IServerBrowser::SORT_NUMFRIENDS)
 		std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortCompareNumFriends));

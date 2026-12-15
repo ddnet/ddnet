@@ -42,6 +42,7 @@ public:
 	char m_aGameType[16];
 	char m_aName[64];
 	char m_aMapName[MAX_MAP_LENGTH];
+	char m_aMapper[128];
 	char m_aVersion[32];
 	bool m_RequiresLogin;
 

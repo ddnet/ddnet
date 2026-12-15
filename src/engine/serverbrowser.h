@@ -120,6 +120,7 @@ public:
 	ColorRGBA m_GametypeColor;
 	char m_aName[64];
 	char m_aMap[MAX_MAP_LENGTH];
+	char m_aMapper[128];
 	int m_MapCrc;
 	int m_MapSize;
 	char m_aVersion[32];
@@ -288,6 +289,7 @@ public:
 		SORT_NUMPLAYERS - Sort after how many players there are on the server.
 		SORT_NUMFRIENDS - Sort after how many friends there are on the server.
 		SORT_FAVORITES - Sort by favorite status, number of players and then ping.
+		SORT_MAPPER,
 	*/
 	enum
 	{

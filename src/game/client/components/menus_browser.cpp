@@ -90,6 +90,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		COL_NAME,
 		COL_GAMETYPE,
 		COL_MAP,
+		COL_MAPPER,
 		COL_FRIENDS,
 		COL_PLAYERS,
 		COL_PING,
@@ -106,6 +107,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		UI_ELEM_MAP_1,
 		UI_ELEM_MAP_2,
 		UI_ELEM_MAP_3,
+		UI_ELEM_MAPPER,
 		UI_ELEM_FINISH_ICON,
 		UI_ELEM_PLAYERS,
 		UI_ELEM_FRIEND_ICON,
@@ -124,6 +126,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		{COL_NAME, IServerBrowser::SORT_NAME, Localizable("Name"), 0, 50.0f, {0}},
 		{COL_GAMETYPE, IServerBrowser::SORT_GAMETYPE, Localizable("Type"), 1, 50.0f, {0}},
 		{COL_MAP, IServerBrowser::SORT_MAP, Localizable("Map"), 1, 120.0f + (Headers.w - 480) / 8, {0}},
+		{COL_MAPPER, IServerBrowser::SORT_MAPPER, Localizable("Mapper"), 1, 60.0f + (Headers.w - 480) / 8, {0}},
 		{COL_FRIENDS, IServerBrowser::SORT_NUMFRIENDS, "", 1, ClickableIconSpace, {0}},
 		{COL_PLAYERS, IServerBrowser::SORT_NUMPLAYERS, Localizable("Players"), 1, 60.0f, {0}},
 		{-1, -1, "", 1, 4.0f, {0}},
@@ -423,6 +426,18 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 				if(!Printed)
 					Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_MAP_1), &Button, pItem->m_aMap, FontSize, TEXTALIGN_ML, Props);
 			}
+			else if(Id == COL_MAPPER)
+{
+	SLabelProperties Props;
+	Props.m_MaxWidth = Button.w;
+	Props.m_StopAtEnd = true;
+	Props.m_EnableWidthCheck = false;
+	Props.m_pTooltipId = &vServerbrowserElementIds[i];
+
+	const char *pMapper = pItem->m_aMapper[0] != '\0' ? pItem->m_aMapper : "-";
+
+	Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_MAPPER), &Button, pMapper, FontSize, TEXTALIGN_ML, Props);
+}
 			else if(Id == COL_FRIENDS)
 			{
 				if(pItem->m_FriendState != IFriends::FRIEND_NO)

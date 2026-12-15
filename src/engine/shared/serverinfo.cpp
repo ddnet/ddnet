@@ -73,6 +73,7 @@ bool CServerInfo2::FromJsonRaw(CServerInfo2 *pOut, const json_value *pJson)
 	const json_value &GameType = ServerInfo["game_type"];
 	const json_value &Name = ServerInfo["name"];
 	const json_value &MapName = ServerInfo["map"]["name"];
+	const json_value &Mapper = ServerInfo["map"]["mapper"];
 	const json_value &Version = ServerInfo["version"];
 	const json_value &Clients = ServerInfo["clients"];
 	const json_value &RequiresLogin = ServerInfo["requires_login"];
@@ -111,6 +112,11 @@ bool CServerInfo2::FromJsonRaw(CServerInfo2 *pOut, const json_value *pJson)
 	str_copy(pOut->m_aGameType, GameType);
 	str_copy(pOut->m_aName, Name);
 	str_copy(pOut->m_aMapName, MapName);
+	pOut->m_aMapper[0] = '\0';
+if(Mapper.type == json_string && !str_has_cc(Mapper))
+{
+	str_copy(pOut->m_aMapper, Mapper);
+}
 	str_copy(pOut->m_aVersion, Version);
 
 	pOut->m_NumClients = 0;
@@ -249,6 +255,7 @@ bool CServerInfo2::operator==(const CServerInfo2 &Other) const
 	Unequal = Unequal || str_comp(m_aGameType, Other.m_aGameType) != 0;
 	Unequal = Unequal || str_comp(m_aName, Other.m_aName) != 0;
 	Unequal = Unequal || str_comp(m_aMapName, Other.m_aMapName) != 0;
+	Unequal = Unequal || str_comp(m_aMapper, Other.m_aMapper) != 0;
 	Unequal = Unequal || str_comp(m_aVersion, Other.m_aVersion) != 0;
 	Unequal = Unequal || m_RequiresLogin != Other.m_RequiresLogin;
 	if(Unequal)
@@ -285,6 +292,7 @@ CServerInfo2::operator CServerInfo() const
 	str_copy(Result.m_aGameType, m_aGameType);
 	str_copy(Result.m_aName, m_aName);
 	str_copy(Result.m_aMap, m_aMapName);
+	str_copy(Result.m_aMapper, m_aMapper);
 	str_copy(Result.m_aVersion, m_aVersion);
 
 	Result.m_vClients.resize(std::min(m_NumClients, (int)SERVERINFO_MAX_CLIENTS));
