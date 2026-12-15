@@ -4753,7 +4753,8 @@ IGameServer *CreateGameServer() { return new CGameContext; }
 
 void CGameContext::OnSetAuthed(int ClientId, CRconRole *pRole)
 {
-	if(m_apPlayers[ClientId] && m_VoteCloseTime && pRole)
+	CPlayer *pPlayer = m_apPlayers[ClientId];
+	if(pPlayer && m_VoteCloseTime && pRole)
 	{
 		char aBuf[512];
 		str_format(aBuf, sizeof(aBuf), "ban %s %d Banned by vote", Server()->ClientAddrString(ClientId, false), g_Config.m_SvVoteKickBantime);
@@ -4761,6 +4762,15 @@ void CGameContext::OnSetAuthed(int ClientId, CRconRole *pRole)
 		{
 			m_VoteEnforce = CGameContext::VOTE_ENFORCE_NO_ADMIN;
 			log_info("game", "Vote aborted by authorized login.");
+		}
+	}
+
+	if(pPlayer && pPlayer->m_Moderating && !pRole)
+	{
+		pPlayer->m_Moderating = false;
+		if(!PlayerModerating())
+		{
+			SendChat(-1, TEAM_ALL, "Server kick/spec votes are no longer actively moderated.");
 		}
 	}
 
