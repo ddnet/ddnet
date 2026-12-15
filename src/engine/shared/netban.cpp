@@ -1,6 +1,7 @@
 #include "netban.h"
 
 #include <base/io.h>
+#include <base/log.h>
 #include <base/math.h>
 
 #include <engine/console.h>
@@ -214,7 +215,7 @@ int CNetBan::Ban(T *pBanPool, const typename T::CDataType *pData, int Seconds, c
 	// do not ban localhost
 	if(NetMatch(pData, &m_LocalhostIpV4) || NetMatch(pData, &m_LocalhostIpV6))
 	{
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "ban failed (localhost)");
+		log_error("net_ban", "ban failed (localhost)");
 		return -1;
 	}
 
@@ -235,7 +236,7 @@ int CNetBan::Ban(T *pBanPool, const typename T::CDataType *pData, int Seconds, c
 		pBanPool->Update(pBan, &Info);
 		char aBuf[256];
 		MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_LIST);
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aBuf);
+		log_info("net_ban", "%s", aBuf);
 		return 1;
 	}
 
@@ -245,11 +246,11 @@ int CNetBan::Ban(T *pBanPool, const typename T::CDataType *pData, int Seconds, c
 	{
 		char aBuf[256];
 		MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_BANADD);
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aBuf);
+		log_info("net_ban", "%s", aBuf);
 		return 0;
 	}
-	else
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "ban failed (full banlist)");
+
+	log_error("net_ban", "ban failed (full banlist)");
 	return -1;
 }
 
@@ -263,19 +264,16 @@ int CNetBan::Unban(T *pBanPool, const typename T::CDataType *pData)
 		char aBuf[256];
 		MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_BANREM);
 		pBanPool->Remove(pBan);
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aBuf);
+		log_info("net_ban", "%s", aBuf);
 		return 0;
 	}
-	else
-	{
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "unban failed (invalid entry)");
-	}
+
+	log_error("net_ban", "unban failed (invalid entry)");
 	return -1;
 }
 
 void CNetBan::Init(IConsole *pConsole, IStorage *pStorage)
 {
-	m_pConsole = pConsole;
 	m_pStorage = pStorage;
 	m_BanAddrPool.Reset();
 	m_BanRangePool.Reset();
@@ -283,13 +281,13 @@ void CNetBan::Init(IConsole *pConsole, IStorage *pStorage)
 	net_host_lookup("localhost", &m_LocalhostIpV4, NETTYPE_IPV4);
 	net_host_lookup("localhost", &m_LocalhostIpV6, NETTYPE_IPV6);
 
-	Console()->Register("ban_range", "s[first ip] s[last ip] ?i[minutes] r[reason]", CFGFLAG_SERVER | CFGFLAG_STORE, ConBanRange, this, "Ban ip range for x minutes for any reason");
-	Console()->Register("unban", "s[ip|entry]", CFGFLAG_SERVER | CFGFLAG_STORE, ConUnban, this, "Unban ip/banlist entry");
-	Console()->Register("unban_range", "s[first ip] s[last ip]", CFGFLAG_SERVER | CFGFLAG_STORE, ConUnbanRange, this, "Unban ip range");
-	Console()->Register("unban_all", "", CFGFLAG_SERVER | CFGFLAG_STORE, ConUnbanAll, this, "Unban all entries");
-	Console()->Register("bans", "?i[page]", CFGFLAG_SERVER, ConBans, this, "Show banlist (page 1 by default, 20 entries per page)");
-	Console()->Register("bans_find", "s[ip]", CFGFLAG_SERVER, ConBansFind, this, "Find all ban records for the specified IP address");
-	Console()->Register("bans_save", "s[file]", CFGFLAG_SERVER | CFGFLAG_STORE, ConBansSave, this, "Save banlist in a file");
+	pConsole->Register("ban_range", "s[first ip] s[last ip] ?i[minutes] r[reason]", CFGFLAG_SERVER | CFGFLAG_STORE, ConBanRange, this, "Ban ip range for x minutes for any reason");
+	pConsole->Register("unban", "s[ip|entry]", CFGFLAG_SERVER | CFGFLAG_STORE, ConUnban, this, "Unban ip/banlist entry");
+	pConsole->Register("unban_range", "s[first ip] s[last ip]", CFGFLAG_SERVER | CFGFLAG_STORE, ConUnbanRange, this, "Unban ip range");
+	pConsole->Register("unban_all", "", CFGFLAG_SERVER | CFGFLAG_STORE, ConUnbanAll, this, "Unban all entries");
+	pConsole->Register("bans", "?i[page]", CFGFLAG_SERVER, ConBans, this, "Show banlist (page 1 by default, 20 entries per page)");
+	pConsole->Register("bans_find", "s[ip]", CFGFLAG_SERVER, ConBansFind, this, "Find all ban records for the specified IP address");
+	pConsole->Register("bans_save", "s[file]", CFGFLAG_SERVER | CFGFLAG_STORE, ConBansSave, this, "Save banlist in a file");
 }
 
 void CNetBan::Update()
@@ -297,17 +295,16 @@ void CNetBan::Update()
 	int64_t Now = time_timestamp();
 
 	// remove expired bans
-	char aBuf[256], aNetStr[256];
 	while(m_BanAddrPool.First() && m_BanAddrPool.First()->m_Info.m_Expires != CBanInfo::EXPIRES_NEVER && m_BanAddrPool.First()->m_Info.m_Expires < Now)
 	{
-		str_format(aBuf, sizeof(aBuf), "ban %s expired", NetToString(&m_BanAddrPool.First()->m_Data, aNetStr, sizeof(aNetStr)));
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aBuf);
+		char aNetStr[256];
+		log_info("net_ban", "ban %s expired", NetToString(&m_BanAddrPool.First()->m_Data, aNetStr, sizeof(aNetStr)));
 		m_BanAddrPool.Remove(m_BanAddrPool.First());
 	}
 	while(m_BanRangePool.First() && m_BanRangePool.First()->m_Info.m_Expires != CBanInfo::EXPIRES_NEVER && m_BanRangePool.First()->m_Info.m_Expires < Now)
 	{
-		str_format(aBuf, sizeof(aBuf), "ban %s expired", NetToString(&m_BanRangePool.First()->m_Data, aNetStr, sizeof(aNetStr)));
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aBuf);
+		char aNetStr[256];
+		log_info("net_ban", "ban %s expired", NetToString(&m_BanRangePool.First()->m_Data, aNetStr, sizeof(aNetStr)));
 		m_BanRangePool.Remove(m_BanRangePool.First());
 	}
 }
@@ -322,7 +319,7 @@ int CNetBan::BanRange(const CNetRange *pRange, int Seconds, const char *pReason)
 	if(pRange->IsValid())
 		return Ban(&m_BanRangePool, pRange, Seconds, pReason, false);
 
-	Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "ban failed (invalid range)");
+	log_error("net_ban", "ban failed (invalid range)");
 	return -1;
 }
 
@@ -336,7 +333,7 @@ int CNetBan::UnbanByRange(const CNetRange *pRange)
 	if(pRange->IsValid())
 		return Unban(&m_BanRangePool, pRange);
 
-	Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "ban failed (invalid range)");
+	log_error("net_ban", "ban failed (invalid range)");
 	return -1;
 }
 
@@ -360,14 +357,12 @@ int CNetBan::UnbanByIndex(int Index)
 		}
 		else
 		{
-			Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "unban failed (invalid index)");
+			log_error("net_ban", "unban failed (invalid index)");
 			return -1;
 		}
 	}
 
-	char aMsg[256];
-	str_format(aMsg, sizeof(aMsg), "unbanned index %i (%s)", Index, aBuf);
-	Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
+	log_info("net_ban", "unbanned index %i (%s)", Index, aBuf);
 	return Result;
 }
 
@@ -425,9 +420,13 @@ void CNetBan::ConBanRange(IConsole::IResult *pResult, void *pUser)
 
 	CNetRange Range;
 	if(net_addr_from_str(&Range.m_LB, pStr1) == 0 && net_addr_from_str(&Range.m_UB, pStr2) == 0)
+	{
 		pThis->BanRange(&Range, Minutes * 60, pReason);
+	}
 	else
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "ban error (invalid range)");
+	{
+		log_error("net_ban", "ban error (invalid range)");
+	}
 }
 
 void CNetBan::ConUnban(IConsole::IResult *pResult, void *pUser)
@@ -443,9 +442,13 @@ void CNetBan::ConUnban(IConsole::IResult *pResult, void *pUser)
 	{
 		NETADDR Addr;
 		if(net_addr_from_str(&Addr, pStr) == 0)
+		{
 			pThis->UnbanByAddr(&Addr);
+		}
 		else
-			pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "unban error (invalid network address)");
+		{
+			log_error("net_ban", "unban error (invalid network address)");
+		}
 	}
 }
 
@@ -458,9 +461,13 @@ void CNetBan::ConUnbanRange(IConsole::IResult *pResult, void *pUser)
 
 	CNetRange Range;
 	if(net_addr_from_str(&Range.m_LB, pStr1) == 0 && net_addr_from_str(&Range.m_UB, pStr2) == 0)
+	{
 		pThis->UnbanByRange(&Range);
+	}
 	else
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "unban error (invalid range)");
+	{
+		log_error("net_ban", "unban error (invalid range)");
+	}
 }
 
 void CNetBan::ConUnbanAll(IConsole::IResult *pResult, void *pUser)
@@ -468,7 +475,7 @@ void CNetBan::ConUnbanAll(IConsole::IResult *pResult, void *pUser)
 	CNetBan *pThis = static_cast<CNetBan *>(pUser);
 
 	pThis->UnbanAll();
-	pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "unbanned all entries");
+	log_error("net_ban", "unbanned all entries");
 }
 
 void CNetBan::ConBans(IConsole::IResult *pResult, void *pUser)
@@ -478,7 +485,7 @@ void CNetBan::ConBans(IConsole::IResult *pResult, void *pUser)
 	const int NumBans = pThis->m_BanAddrPool.Num() + pThis->m_BanRangePool.Num();
 	if(NumBans == 0)
 	{
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "The ban list is empty.");
+		log_info("net_ban", "The ban list is empty.");
 		return;
 	}
 
@@ -486,11 +493,9 @@ void CNetBan::ConBans(IConsole::IResult *pResult, void *pUser)
 	const int NumPages = std::ceil(NumBans / (float)ENTRIES_PER_PAGE);
 	const int Page = pResult->NumArguments() > 0 ? pResult->GetInteger(0) : 1;
 
-	char aBuf[256], aMsg[256];
 	if(Page <= 0 || Page > NumPages)
 	{
-		str_format(aMsg, sizeof(aMsg), "Invalid page number. There %s %d %s available.", NumPages == 1 ? "is" : "are", NumPages, NumPages == 1 ? "page" : "pages");
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
+		log_error("net_ban", "Invalid page number. There %s %d %s available.", NumPages == 1 ? "is" : "are", NumPages, NumPages == 1 ? "page" : "pages");
 		return;
 	}
 
@@ -507,9 +512,9 @@ void CNetBan::ConBans(IConsole::IResult *pResult, void *pUser)
 		{
 			break;
 		}
+		char aBuf[256];
 		pThis->MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_LIST);
-		str_format(aMsg, sizeof(aMsg), "#%i %s", Count, aBuf);
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
+		log_info("net_ban", "#%i %s", Count, aBuf);
 	}
 	for(const CBanRange *pBan = pThis->m_BanRangePool.First(); pBan; pBan = pBan->m_pNext, Count++)
 	{
@@ -521,12 +526,11 @@ void CNetBan::ConBans(IConsole::IResult *pResult, void *pUser)
 		{
 			break;
 		}
+		char aBuf[256];
 		pThis->MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_LIST);
-		str_format(aMsg, sizeof(aMsg), "#%i %s", Count, aBuf);
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
+		log_info("net_ban", "#%i %s", Count, aBuf);
 	}
-	str_format(aMsg, sizeof(aMsg), "%d %s, showing entries %d - %d (page %d/%d)", NumBans, NumBans == 1 ? "ban" : "bans", Start, Count - 1, Page, NumPages);
-	pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
+	log_info("net_ban", "%d %s, showing entries %d - %d (page %d/%d)", NumBans, NumBans == 1 ? "ban" : "bans", Start, Count - 1, Page, NumPages);
 }
 
 void CNetBan::ConBansFind(IConsole::IResult *pResult, void *pUser)
@@ -534,12 +538,11 @@ void CNetBan::ConBansFind(IConsole::IResult *pResult, void *pUser)
 	CNetBan *pThis = static_cast<CNetBan *>(pUser);
 
 	const char *pStr = pResult->GetString(0);
-	char aBuf[256], aMsg[256];
 
 	NETADDR Addr;
 	if(net_addr_from_str(&Addr, pStr) != 0)
 	{
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", "bans_find error (invalid network address)");
+		log_error("net_ban", "bans_find error (invalid network address)");
 		return;
 	}
 
@@ -550,10 +553,9 @@ void CNetBan::ConBansFind(IConsole::IResult *pResult, void *pUser)
 	{
 		if(NetComp(&pBan->m_Data, &Addr) == 0)
 		{
+			char aBuf[256];
 			pThis->MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_LIST);
-			str_format(aMsg, sizeof(aMsg), "#%i %s", Count, aBuf);
-			pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
-
+			log_info("net_ban", "#%i %s", Count, aBuf);
 			Found++;
 		}
 	}
@@ -562,32 +564,31 @@ void CNetBan::ConBansFind(IConsole::IResult *pResult, void *pUser)
 	{
 		if(pThis->NetMatch(&pBan->m_Data, &Addr))
 		{
+			char aBuf[256];
 			pThis->MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_LIST);
-			str_format(aMsg, sizeof(aMsg), "#%i %s", Count, aBuf);
-			pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
-
+			log_info("net_ban", "#%i %s", Count, aBuf);
 			Found++;
 		}
 	}
 
 	if(Found)
-		str_format(aMsg, sizeof(aMsg), "%i ban records found.", Found);
+	{
+		log_info("net_ban", "%i ban records found.", Found);
+	}
 	else
-		str_copy(aMsg, "No ban records found.");
-
-	pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aMsg);
+	{
+		log_info("net_ban", "No ban records found.");
+	}
 }
 
 void CNetBan::ConBansSave(IConsole::IResult *pResult, void *pUser)
 {
 	CNetBan *pThis = static_cast<CNetBan *>(pUser);
 
-	char aBuf[256];
 	IOHANDLE File = pThis->Storage()->OpenFile(pResult->GetString(0), IOFLAG_WRITE, IStorage::TYPE_SAVE);
 	if(!File)
 	{
-		str_format(aBuf, sizeof(aBuf), "failed to save banlist to '%s'", pResult->GetString(0));
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aBuf);
+		log_error("net_ban", "failed to save banlist to '%s'", pResult->GetString(0));
 		return;
 	}
 
@@ -597,6 +598,7 @@ void CNetBan::ConBansSave(IConsole::IResult *pResult, void *pUser)
 	{
 		int Min = pBan->m_Info.m_Expires > -1 ? (pBan->m_Info.m_Expires - Now + 59) / 60 : -1;
 		net_addr_str(&pBan->m_Data, aAddrStr1, sizeof(aAddrStr1), false);
+		char aBuf[256];
 		str_format(aBuf, sizeof(aBuf), "ban %s %i %s", aAddrStr1, Min, pBan->m_Info.m_aReason);
 		io_write(File, aBuf, str_length(aBuf));
 		io_write_newline(File);
@@ -606,12 +608,12 @@ void CNetBan::ConBansSave(IConsole::IResult *pResult, void *pUser)
 		int Min = pBan->m_Info.m_Expires > -1 ? (pBan->m_Info.m_Expires - Now + 59) / 60 : -1;
 		net_addr_str(&pBan->m_Data.m_LB, aAddrStr1, sizeof(aAddrStr1), false);
 		net_addr_str(&pBan->m_Data.m_UB, aAddrStr2, sizeof(aAddrStr2), false);
+		char aBuf[256];
 		str_format(aBuf, sizeof(aBuf), "ban_range %s %s %i %s", aAddrStr1, aAddrStr2, Min, pBan->m_Info.m_aReason);
 		io_write(File, aBuf, str_length(aBuf));
 		io_write_newline(File);
 	}
 
 	io_close(File);
-	str_format(aBuf, sizeof(aBuf), "saved banlist to '%s'", pResult->GetString(0));
-	pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "net_ban", aBuf);
+	log_info("net_ban", "saved banlist to '%s'", pResult->GetString(0));
 }
