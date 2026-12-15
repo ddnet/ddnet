@@ -4238,8 +4238,10 @@ void CGameClient::LoadMapSettings()
 		if(!(pItem->m_Settings > -1))
 			break;
 
-		int Size = Map()->GetDataSize(pItem->m_Settings);
 		char *pSettings = (char *)Map()->GetData(pItem->m_Settings);
+		if(pSettings == nullptr)
+			break;
+		const int Size = Map()->GetDataSize(pItem->m_Settings);
 		char *pNext = pSettings;
 		Console()->SetUnknownCommandCallback(UnknownMapSettingCallback, nullptr);
 		while(pNext < pSettings + Size)
