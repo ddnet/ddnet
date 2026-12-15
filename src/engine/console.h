@@ -148,6 +148,30 @@ public:
 	static LEVEL ToLogLevel(int ConsoleLevel);
 	static int ToLogLevelFilter(int ConsoleLevel);
 
+	/**
+	 * A single parameter of a command's parameter description string, e.g.
+	 * `i[zone] s[tuning] ?f[value]` describes three parameters.
+	 */
+	class CCommandParam
+	{
+	public:
+		// name from the description in brackets, e.g. "zone" for i[zone], may be empty
+		std::string m_Name;
+		// one of the parameter types understood by the console ('i', 'f', 's', 'c', 'r', 'v'),
+		// unknown characters are handled like 's'
+		char m_Type;
+		bool m_Optional;
+	};
+
+	/**
+	 * Parses a command into its individual parameters.
+	 * '?' marks the parameter and all following parameters as optional.
+	 *
+	 * @param pParams Command parameter description string like `i[zone] s[tuning] ?f[value]`.
+	 * @return Parsed command parameters.
+	 */
+	static std::optional<std::vector<CCommandParam>> ParseCommandParams(const char *pParams);
+
 	// DDRace
 
 	virtual bool Cheated() const = 0;
