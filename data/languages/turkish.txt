@@ -398,22 +398,22 @@ Use team colors for name plates
 == İsim etiketlerinde takım renklerini kullan
 
 V-Sync
-== V-Sync
+== Dikey Senkronizasyon
 
 Version
 == Sürüm
 
 Vote command:
-== Komut:
+== Oylama Komutu:
 
 Vote description:
-== Açıklama:
+== Oylama Açıklaması:
 
 Vote no
-== Olumsuz
+== Reddet
 
 Vote yes
-== Olumlu
+== Kabul et
 
 Voting
 == Oylama
@@ -836,7 +836,7 @@ Show others (own team only)
 == Diğerlerini göster (sadece kendi takımını)
 
 AntiPing
-== AntiPing
+== Gecikme önleyici
 
 AntiPing: predict other players
 == AntiPing: diğer oyuncuları tahmin et
@@ -893,7 +893,7 @@ FPM
 == FPM
 
 Spree
-== Spree
+== Çılgın
 
 Best
 == En iyi
@@ -1594,7 +1594,7 @@ Error playing demo
 == Demo oynatılırken hata oluştu
 
 Failed saving the replay!
-== Tekrar kaydedilemedi!
+== Oynanış kaydı kaydedilemedi!
 
 Saving settings to '%s' failed
 == Ayarlar '%s' dosyasına kaydedilemedi
@@ -1735,7 +1735,7 @@ No login required
 == Giriş yapılmasına gerek yok
 
 Netversion
-== Netversion
+== Netversiyon
 
 Player info change cooldown
 == Oyuncu bilgisini değiştirmek için bekleme süresi
@@ -1932,7 +1932,7 @@ Active action
 
 [Direct touch input]
 Aim
-== Aim
+== Nişan
 
 [Direct touch input]
 Fire
@@ -1967,7 +1967,7 @@ Preview 'Hook collisions' being pressed
 == Ön izleme 'Kanca çarpışmaları' gösteriliyor
 
 Aim
-== Aim
+== Nişan
 
 Active: Fire
 == Aktif: Ateş etme
@@ -2041,7 +2041,7 @@ forbidden
 
 [Team status]
 solo
-== solo
+== tek
 
 [Team status]
 allowed
@@ -2424,7 +2424,7 @@ Joystick Action
 
 [Predefined touch button behaviors]
 Joystick Aim
-== Joystick Aim
+== Joystick nişanı
 
 [Predefined touch button behaviors]
 Joystick Fire
@@ -2662,64 +2662,64 @@ Predict events (experimental)
 == Olayları tahmin et (deneysel)
 
 Hold Shift to be more precise.
-== 
+== Daha hassas olmak için Shift tuşuna basılı tut.
 
 Dummy is not connected
-== 
+== Kukla bağlanmadı
 
 [Important alert message]
 Tap to dismiss…
-== 
+== Görmezden gelmek için tıkla…
 
 Initializing layers
-== 
+== Katmanlar işleniyor
 
 [Direct touch input]
 Relative aim
-== 
+== Göreceli nişan
 
 [Predefined touch button behaviors]
 Joystick Relative Aim
-== 
+== Göreceli kontrolcü nişanı
 
 Virtual joystick which only aims and moves the mouse pointer relatively.
-== 
+== Sadece nişan almaya ve fare imlecini göreceli olarak oynatmaya yarayan kontrolcü.
 
 Credits
-== 
+== Katkıda bulunanlar
 
 Teleport to cursor
-== 
+== İmlece ışınlan
 
 Teleport dummy to cursor
-== 
+== Kuklanın imlecine ışınlan
 
 Practice
-== 
+== Pratik
 
 [AntiPing: predict other players]
 Off
-== 
+== Kapalı
 
 [AntiPing: predict other players]
 All
-== 
+== Hepsi
 
 [AntiPing: predict other players]
 Interact
-== 
+== Etkileşim
 
 Always predict frozen players
-== 
+== Donmuş oyuncuları her zaman tahmin et
 
 No country flags match your filter criteria
-== 
+== Filtre kriterlerine uygun ülke yok
 
 Join
-== 
+== Katıl
 
 not bound
-== 
+== atanmamış
 
 Show cursor
-== 
+== İmleci göster

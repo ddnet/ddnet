@@ -1025,7 +1025,7 @@ Reset controls
 == Скінуць налады
 
 Are you sure that you want to reset the controls to their defaults?
-== Вы ўпэўненыя, што хочаце скінуць кіраванне да значэнняў па змаўчанні
+== Вы ўпэўненыя, што хочаце скінуць кіраванне да значэнняў па змаўчанні?
 
 Dummy
 == Даммі
@@ -1486,7 +1486,7 @@ Offline (%d)
 == Афлайн (%d)
 
 Click to select server. Double click to join your friend.
-== Націсніце, как абраць сервер. Націсніце двойчы, каб далучыцца да вашага сябра.
+== Націсніце, каб абраць сервер. Націсніце двойчы, каб далучыцца да вашага сябра.
 
 Click to remove this player from your friends list.
 == Націсніце, как выдаліць гэтага гульца са свайго спіса сяброў.
@@ -1812,7 +1812,7 @@ No demo with this filename exists
 == Дэма з такім імем файла не існуе
 
 "%s" is not compatible with pnglite and cannot be loaded by old DDNet versions:
-== "%s" не сумяшчальный з pnglite и не можа быць загружаны старымі версіямі DDNet
+== "%s" не сумяшчальный з pnglite и не можа быць загружаны старымі версіямі DDNet:
 
 Some fonts could not be loaded. Check the local console for details.
 == Некаторыя шрыфты не атрымалася загрузіць. Для атрымання дэталей праверце лакальную кансоль.
@@ -2148,10 +2148,116 @@ Add friend
 
 [Graphics error]
 Out of VRAM. Try setting 'cl_skins_loaded_max' to a lower value or remove custom assets (skins, entities, etc.), especially those with high resolution.
-== 
+== Не хапае VRAM. Паспрабуйце ўсталяваць 'cl_skins_loaded_max' на меншае значэнне або выдаліць карыстацкія файлы (скіны, энтыты і г.д.), асабліва тыя, якія маюць высокі дазвол.
 
 Press Ctrl+Shift+G to disable debug graphs.
-== 
+== Націсніце Ctrl+Shift+G каб адключыць графікі адладкі.
+
+Save failed!
+== Захаванне не атрымалася!
+
+Dummy is not connected
+== Даммі не падлучаны
+
+[Important alert message]
+Tap to dismiss…
+== Націсніце, каб адхіліць…
+
+[Important alert message]
+Press Esc or Tab to dismiss…
+== Націсніце Esc ці Tab, каб адхіліць…
+
+Server alert
+== Папярэджанне сервера
+
+Moderator alert
+== Папярэджанне мадэратара
+
+Server could not be started
+== Не атрымалася запусціць сервер
+
+Loading map
+== Загрузка карты
+
+Initializing layers
+== Ініцыялізацыя слаёў
+
+Joining Tutorial server
+== Далучэнне да навучальнага сервера
+
+There's an unsaved change in the touch controls editor, you might want to save it.
+== У наладах сэнсарнага кіравання засталася незахаваная змена, магчыма, вы хочаце яе захаваць.
+
+This name cannot be used for files and folders
+== Гэта імя не можа быць выкарыстана для файлаў і тэчак
+
+Could not get server list from master server
+== Не ўдалося атрымаць спіс сервераў ад майстар сервера
+
+There are no Tutorial servers available
+== Няма даступных навучальных сервераў
+
+Retrying…
+== Паўторная спроба…
+
+Error joining Tutorial server
+== Памылка далучэння да навучальнага сервера
+
+Could not find a Tutorial server. Check your internet connection.
+== Не атрымалася знайсці навучальны сервер. Праверце падлучэнне да інтэрнэту.
+
+You're playing on a local server because no online Tutorial server could be found.\n\nYour record will only be saved locally.
+== Вы гуляеце на лакальным серверы, таму што не атрымалася знайсці навучальны сервер анлайн.\n\nВаш рэкорд будзе захаваны толькі лакальна.
+
+Could not find online Tutorial server.\nStarting and connecting to local server…
+== Не атрымалася знайсці навучальны сервер анлайн.\nЗапуск і падлучэнне да лакальнага сервера…
+
+Waiting for local server to start…
+== Чаканне запуску лакальнага сервера…
+
+Error checking player name
+== Памылка пры праверцы імя гульца
+
+Could not check for existing player with your name. Check your internet connection.
+== Не атрымалася праверыць наяўнасць гульца з вашым імем. Праверце падлучэнне да інтэрнэту.
+
+Refresh the demo list
+== Абнавіць спіс дэма
+
+Open the selected folder
+== Адкрыць выбраную тэчку
+
+Play the selected demo
+== Прайграць выбранае дэма
+
+Are you sure that you want to disconnect and play this demo?
+== Вы ўпэўненыя, што хочаце адлучыцца і прайграць гэтае дэма?
+
+Save all changes before turning off the editor?
+== Захаваць усе змены перад выключэннем рэдактара?
+
+Visibility
+== Бачнасць
+
+Width
+== Шырыня
+
+Height
+== Вышыня
+
+[Touch button shape]
+Rectangle
+== Прастакутнік
+
+[Touch button shape]
+Circle
+== Круг
+
+Add command
+== Дадаць каманду
+
+Delete command
+== Выдаліць каманду
 
 Team save in progress. You'll be able to load with '/load %s'
 == 
@@ -2165,85 +2271,17 @@ Team successfully saved by %s. The database connection failed, using generated s
 Team successfully saved by %s. The database connection failed, using generated save code instead to avoid collisions. Use '/load %s' on %s to continue
 == 
 
-Save failed!
-== 
-
 Hold Shift to be more precise.
-== 
-
-Dummy is not connected
 == 
 
 [Spectating]
 Following %d: %s
 == 
 
-[Important alert message]
-Tap to dismiss…
-== 
-
-[Important alert message]
-Press Esc or Tab to dismiss…
-== 
-
-Server alert
-== 
-
-Moderator alert
-== 
-
-Server could not be started
-== 
-
-Loading map
-== 
-
-Initializing layers
-== 
-
-Joining Tutorial server
-== 
-
-There's an unsaved change in the touch controls editor, you might want to save it.
-== 
-
-This name cannot be used for files and folders
-== 
-
 You will be disconnected from the server.
 == 
 
-Could not get server list from master server
-== 
-
-There are no Tutorial servers available
-== 
-
-Retrying…
-== 
-
-Error joining Tutorial server
-== 
-
-Could not find a Tutorial server. Check your internet connection.
-== 
-
-You're playing on a local server because no online Tutorial server could be found.\n\nYour record will only be saved locally.
-== 
-
-Could not find online Tutorial server.\nStarting and connecting to local server…
-== 
-
 Waiting for local server to stop…
-== 
-
-Waiting for local server to start…
-== 
-
-Error checking player name
-== 
-
-Could not check for existing player with your name. Check your internet connection.
 == 
 
 Start and connect to local server
@@ -2266,25 +2304,7 @@ Live
 Go to Live
 == 
 
-Refresh the demo list
-== 
-
-Open the selected folder
-== 
-
-Play the selected demo
-== 
-
-Are you sure that you want to disconnect and play this demo?
-== 
-
-Save all changes before turning off the editor?
-== 
-
 Layout
-== 
-
-Visibility
 == 
 
 Behavior
@@ -2308,21 +2328,7 @@ Deselect
 You'll lose unsaved changes after deselecting.
 == 
 
-Width
-== 
-
-Height
-== 
-
 Shape
-== 
-
-[Touch button shape]
-Rectangle
-== 
-
-[Touch button shape]
-Circle
 == 
 
 [Touch button label type]
@@ -2362,12 +2368,6 @@ Label
 == 
 
 Label type
-== 
-
-Add command
-== 
-
-Delete command
 == 
 
 [Touch button visibility preview]

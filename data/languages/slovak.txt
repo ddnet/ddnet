@@ -2474,6 +2474,9 @@ Add clan
 Add friend
 == Pridať priateľa
 
+Hold Shift to be more precise.
+== Držte Shift pre lepšiu presnosť.
+
 Team save in progress. You'll be able to load with '/load %s'
 == 
 
@@ -2485,9 +2488,6 @@ Team successfully saved by %s. The database connection failed, using generated s
 
 Team successfully saved by %s. The database connection failed, using generated save code instead to avoid collisions. Use '/load %s' on %s to continue
 == 
-
-Hold Shift to be more precise.
-== Držte Shift pre lepšiu presnosť.
 
 Dummy is not connected
 == 
