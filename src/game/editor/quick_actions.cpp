@@ -34,7 +34,7 @@ void CEditor::AddQuadOrSound()
 	CScreenRect GroupRect = pGroup->Mapping();
 	int x = GroupRect.m_TopLeft.x + GroupRect.Width() / 2;
 	int y = GroupRect.m_TopLeft.y + GroupRect.Height() / 2;
-	if(m_Dialog == DIALOG_NONE && CLineInput::GetActiveInput() == nullptr && Input()->KeyPress(KEY_Q) && Input()->ModifierIsPressed())
+	if(Ui()->Enabled() && m_Dialog == DIALOG_NONE && CLineInput::GetActiveInput() == nullptr && Input()->ModifierIsPressed() && Input()->KeyPress(KEY_Q))
 	{
 		x += MapView()->MouseWorldPos().x - (MapView()->GetWorldOffset().x * pGroup->m_ParallaxX / 100) - pGroup->m_OffsetX;
 		y += MapView()->MouseWorldPos().y - (MapView()->GetWorldOffset().y * pGroup->m_ParallaxY / 100) - pGroup->m_OffsetY;
