@@ -38,7 +38,7 @@ void CUi::RenderPopupMenus()
 		const SPopupMenu &PopupMenu = m_vPopupMenus[i];
 		const SPopupMenuId *pId = PopupMenu.m_pId;
 		const bool Inside = MouseInside(&PopupMenu.m_Rect);
-		const bool Active = i == m_vPopupMenus.size() - 1;
+		const bool Active = Enabled() && i == m_vPopupMenus.size() - 1;
 
 		if(Active)
 		{
