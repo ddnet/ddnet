@@ -183,7 +183,7 @@ void CFileBrowser::Render()
 		Ui()->DoLabel(&PathBox, aPathLabel, 10.0f, TEXTALIGN_ML, {.m_MaxWidth = PathBox.w, .m_EllipsisAtEnd = true});
 	}
 
-	m_ListBox.SetActive(!Ui()->IsPopupOpen());
+	m_ListBox.SetActive(Ui()->Enabled() && !Ui()->IsPopupOpen());
 
 	// Filename/filter input
 	if(m_SaveAction)
@@ -199,7 +199,7 @@ void CFileBrowser::Render()
 	{
 		// Filter input when loading
 		Ui()->DoLabel(&FileBoxLabel, "Search:", 10.0f, TEXTALIGN_ML);
-		if(Input()->KeyPress(KEY_F) && Input()->ModifierIsPressed())
+		if(Ui()->Enabled() && Input()->KeyPress(KEY_F) && Input()->ModifierIsPressed())
 		{
 			Ui()->SetActiveItem(&m_FilterInput);
 			m_FilterInput.SelectAll();
