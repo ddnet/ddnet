@@ -1113,7 +1113,8 @@ void CGameContext::AbortVoteKickOnDisconnect(int ClientId)
 {
 	if(m_VoteCloseTime &&
 		(IsKickVote() || IsSpecVote()) &&
-		m_VoteVictim == ClientId)
+		m_VoteVictim == ClientId &&
+		!str_startswith(m_aVoteCommand, "ban "))
 	{
 		m_VoteEnforce = VOTE_ENFORCE_ABORT;
 	}
