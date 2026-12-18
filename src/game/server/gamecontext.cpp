@@ -4054,7 +4054,7 @@ void CGameContext::RegisterChatCommands()
 	Console()->Register("settings", "?s[configname]", CFGFLAG_CHAT | CFGFLAG_SERVER, ConSettings, this, "Shows gameplay information for this server");
 	Console()->Register("help", "?r[command]", CFGFLAG_CHAT | CFGFLAG_SERVER, ConHelp, this, "Shows help to command r, general help if left blank");
 	Console()->Register("info", "", CFGFLAG_CHAT | CFGFLAG_SERVER, ConInfo, this, "Shows info about this server");
-	Console()->Register("list", "?s[filter]", CFGFLAG_CHAT, ConList, this, "List connected players with optional case-insensitive substring matching filter");
+	Console()->Register("list", "?s[filter]", CFGFLAG_CHAT | CFGFLAG_SERVER, ConList, this, "List connected players with optional case-insensitive substring matching filter");
 	Console()->Register("w", "s[player name] r[message]", CFGFLAG_CHAT | CFGFLAG_SERVER | CFGFLAG_NONTEEHISTORIC, ConWhisper, this, "Whisper something to someone (private message)");
 	Console()->Register("whisper", "s[player name] r[message]", CFGFLAG_CHAT | CFGFLAG_SERVER | CFGFLAG_NONTEEHISTORIC, ConWhisper, this, "Whisper something to someone (private message)");
 	Console()->Register("c", "r[message]", CFGFLAG_CHAT | CFGFLAG_SERVER | CFGFLAG_NONTEEHISTORIC, ConConverse, this, "Converse with the last person you whispered to (private message)");
@@ -5199,16 +5199,15 @@ bool CGameContext::IsVersionBanned(int Version)
 	return str_in_list(g_Config.m_SvBannedVersions, ",", aVersion);
 }
 
-void CGameContext::List(int ClientId, const char *pFilter)
+void CGameContext::List(const char *pFilter)
 {
 	int Total = 0;
 	char aBuf[256];
 	int Bufcnt = 0;
 	if(pFilter[0])
-		str_format(aBuf, sizeof(aBuf), "Listing players with \"%s\" in name:", pFilter);
+		log_info("chatresp", "Listing players with \"%s\" in name:", pFilter);
 	else
-		str_copy(aBuf, "Listing all players:");
-	SendChatTarget(ClientId, aBuf);
+		log_info("chatresp", "Listing all players:");
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
 		if(m_apPlayers[i])
@@ -5219,7 +5218,7 @@ void CGameContext::List(int ClientId, const char *pFilter)
 				continue;
 			if(Bufcnt + str_length(pName) + 4 > 256)
 			{
-				SendChatTarget(ClientId, aBuf);
+				log_info("chatresp", "%s", aBuf);
 				Bufcnt = 0;
 			}
 			if(Bufcnt != 0)
@@ -5235,9 +5234,9 @@ void CGameContext::List(int ClientId, const char *pFilter)
 		}
 	}
 	if(Bufcnt != 0)
-		SendChatTarget(ClientId, aBuf);
+		log_info("chatresp", "%s", aBuf);
 	str_format(aBuf, sizeof(aBuf), "%d players online", Total);
-	SendChatTarget(ClientId, aBuf);
+	log_info("chatresp", "%s", aBuf);
 }
 
 int CGameContext::GetClientVersion(int ClientId) const
