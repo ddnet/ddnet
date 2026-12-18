@@ -13,7 +13,8 @@
 
 #include <game/client/gameclient.h>
 
-CParticles::CParticles()
+CParticles::CParticles(bool Replay) :
+	m_Replay(Replay)
 {
 	CParticles::OnReset();
 	m_RenderTrail.m_pParts = this;
@@ -37,11 +38,13 @@ void CParticles::OnReset()
 	m_FirstFree = 0;
 
 	std::fill(std::begin(m_aFirstPart), std::end(m_aFirstPart), -1);
+	if(m_Replay)
+		m_FrictionFraction = 0.0f;
 }
 
 void CParticles::Add(int Group, CParticle *pPart, float TimePassed)
 {
-	if(GameClient()->IsWorldPaused() || GameClient()->IsDemoPlaybackPaused())
+	if(!m_Replay && (GameClient()->IsWorldPaused() || GameClient()->IsDemoPlaybackPaused()))
 	{
 		return;
 	}

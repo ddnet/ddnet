@@ -139,7 +139,7 @@ public:
 	CDemoPlayer *m_pDemoPlayer;
 	CClientSnapshotHandler *m_pClientSnapshotHandler;
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override
 	{
 		m_pClientSnapshotHandler->OnDemoPlayerSnapshot(pData, Size);
 	}

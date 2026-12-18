@@ -4,23 +4,11 @@
 
 void CFreezeBars::RenderFreezeBar(const int ClientId)
 {
-	const float FreezeBarWidth = 64.0f;
-	const float FreezeBarHalfWidth = 32.0f;
-	const float FreezeBarHeight = 16.0f;
-
 	// pCharacter contains the predicted character for local players or the last snap for players who are spectated
 	CCharacterCore *pCharacter = &GameClient()->m_aClients[ClientId].m_Predicted;
 
-	if(pCharacter->m_FreezeEnd <= 0 || pCharacter->m_FreezeStart == 0 || pCharacter->m_FreezeEnd <= pCharacter->m_FreezeStart || !GameClient()->m_Snap.m_aCharacters[ClientId].m_HasExtendedDisplayInfo || (pCharacter->m_IsInFreeze && g_Config.m_ClFreezeBarsAlphaInsideFreeze == 0))
-	{
+	if(!GameClient()->m_Snap.m_aCharacters[ClientId].m_HasExtendedDisplayInfo || GameClient()->m_Snap.m_aCharacters[ClientId].m_ExtendedData.m_FreezeEnd <= 0)
 		return;
-	}
-
-	// only show the freeze bar once the server confirmed the freeze, so mispredicted freezes are not shown
-	if(GameClient()->m_Snap.m_aCharacters[ClientId].m_ExtendedData.m_FreezeEnd <= 0)
-	{
-		return;
-	}
 
 	// the freeze ticks of predicted characters are in predicted time, so compare them against the tick they were predicted to
 	int Tick = Client()->GameTick(g_Config.m_ClDummy);
@@ -33,19 +21,29 @@ void CFreezeBars::RenderFreezeBar(const int ClientId)
 		Tick = Client()->GetPredictionTick();
 	}
 
-	const int64_t Max = (int64_t)pCharacter->m_FreezeEnd - pCharacter->m_FreezeStart;
-	float FreezeProgress = std::clamp<int64_t>(Max - ((int64_t)Tick - pCharacter->m_FreezeStart), 0, Max) / (float)Max;
+	RenderFreezeBar(GameClient()->m_aClients[ClientId].m_RenderPos, Tick, pCharacter->m_FreezeStart, pCharacter->m_FreezeEnd, pCharacter->m_IsInFreeze, GameClient()->IsOtherTeam(ClientId));
+}
+
+void CFreezeBars::RenderFreezeBar(vec2 Position, int Tick, int FreezeStart, int FreezeEnd, bool InFreeze, bool OtherTeam)
+{
+	if(FreezeStart <= 0 || FreezeEnd <= FreezeStart || (InFreeze && g_Config.m_ClFreezeBarsAlphaInsideFreeze == 0))
+		return;
+
+	const float FreezeBarWidth = 64.0f;
+	const float FreezeBarHalfWidth = 32.0f;
+	const float FreezeBarHeight = 16.0f;
+	const int64_t Max = (int64_t)FreezeEnd - FreezeStart;
+	float FreezeProgress = std::clamp<int64_t>(Max - ((int64_t)Tick - FreezeStart), 0, Max) / (float)Max;
 	if(FreezeProgress <= 0.0f)
 	{
 		return;
 	}
 
-	vec2 Position = GameClient()->m_aClients[ClientId].m_RenderPos;
 	Position.x -= FreezeBarHalfWidth;
 	Position.y += 32;
 
-	float Alpha = GameClient()->IsOtherTeam(ClientId) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
-	if(pCharacter->m_IsInFreeze)
+	float Alpha = OtherTeam ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
+	if(InFreeze)
 	{
 		Alpha *= g_Config.m_ClFreezeBarsAlphaInsideFreeze / 100.0f;
 	}

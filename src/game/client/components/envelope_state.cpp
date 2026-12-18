@@ -16,10 +16,14 @@ CEnvelopeState::CEnvelopeState(IMap *pMap, bool OnlineOnly)
 	m_OnlineOnly = OnlineOnly;
 }
 
-void CEnvelopeState::Update()
+void CEnvelopeState::Update(std::optional<std::chrono::nanoseconds> RecordedTime)
 {
 	// offline rendering (like menu background) relies on local time
-	if(!m_OnlineOnly)
+	if(RecordedTime)
+	{
+		m_CachedTime = *RecordedTime;
+	}
+	else if(!m_OnlineOnly)
 	{
 		m_CachedTime = time_get_nanoseconds();
 	}

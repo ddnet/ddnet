@@ -28,14 +28,14 @@ void CMapSounds::Play(int Channel, int SoundId)
 	GameClient()->m_Sounds.PlaySample(Channel, m_aSounds[SoundId], 0, 1.0f);
 }
 
-void CMapSounds::PlayAt(int Channel, int SoundId, vec2 Position)
+ISound::CVoiceHandle CMapSounds::PlayAt(int Channel, int SoundId, vec2 Position)
 {
 	if(!SoundEnabled())
-		return;
+		return {};
 	if(SoundId < 0 || SoundId >= m_Count)
-		return;
+		return {};
 
-	GameClient()->m_Sounds.PlaySampleAt(Channel, m_aSounds[SoundId], 0, 1.0f, Position);
+	return GameClient()->m_Sounds.PlaySampleAt(Channel, m_aSounds[SoundId], 0, 1.0f, Position);
 }
 
 void CMapSounds::StopAll()

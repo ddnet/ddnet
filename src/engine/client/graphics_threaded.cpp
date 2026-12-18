@@ -381,6 +381,11 @@ void CGraphics_Threaded::LoadTextureAddWarning(size_t Width, size_t Height, int 
 	{
 		if(Width == 0 || (Width % 16) != 0 || Height == 0 || (Height % 16) != 0)
 		{
+			if((Flags & IGraphics::TEXLOAD_LOG_TILE_RESIZE) && Width > 0 && Height > 0)
+			{
+				log_warn("gfx", "Resizing map tile texture '%s' (%" PRIzu "x%" PRIzu ") for its 16x16 grid.", pTexName ? pTexName : "(no name)", Width, Height);
+				return;
+			}
 			SWarning NewWarning;
 			char aText[128];
 			str_format(aText, sizeof(aText), "\"%s\"", pTexName ? pTexName : "(no name)");

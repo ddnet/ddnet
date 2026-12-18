@@ -12,6 +12,8 @@
 #endif
 
 // client
+MACRO_CONFIG_INT(ClViewerTeamRank, cl_viewer_teamrank, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Prefer the team rank replay in Viewer")
+MACRO_CONFIG_INT(ClViewerSource, cl_viewer_source, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Prefer the selected recording source in Viewer")
 MACRO_CONFIG_INT(ClPredict, cl_predict, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Predict client movements")
 MACRO_CONFIG_INT(ClPredictDummy, cl_predict_dummy, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Predict dummy movements")
 MACRO_CONFIG_INT(ClPredictEvents, cl_predict_events, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Predict events (sounds, particles)")

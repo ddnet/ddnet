@@ -7,6 +7,7 @@
 #endif
 
 #include <cstddef>
+#include <string>
 
 /**
  * @defgroup Android Android
@@ -77,5 +78,9 @@ void ExecuteAndroidServerCommand(const char *pCommand);
  * @return `true` if the server is running, `false` if the server is stopped.
  */
 bool IsAndroidServerRunning();
+
+// Device approval is stored with an Android Keystore key. nullptr removes the approval.
+std::string ReadAndroidViewerDeviceProof();
+bool StoreAndroidViewerDeviceProof(const char *pProof);
 
 #endif // ANDROID_ANDROID_MAIN_H
