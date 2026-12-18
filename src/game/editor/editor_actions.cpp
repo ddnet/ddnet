@@ -11,6 +11,7 @@
 #include <game/editor/mapitems/layer_quads.h>
 #include <game/editor/mapitems/layer_sounds.h>
 #include <game/editor/mapitems/map.h>
+#include <game/editor/mapitems/sound.h>
 
 CEditorBrushDrawAction::CEditorBrushDrawAction(CEditorMap *pMap, int Group) :
 	IEditorAction(pMap), m_Group(Group)
@@ -1230,6 +1231,10 @@ void CEditorActionAppendMap::Undo()
 	// Delete added sounds
 	while((int)Map()->m_vpSounds.size() > m_PrevInfo.m_Sounds)
 	{
+		if(Map()->m_vpSounds.back()->m_SoundId == Editor()->m_ToolbarPreviewSound)
+		{
+			Editor()->m_ToolbarPreviewSound = -1;
+		}
 		Map()->m_vpSounds.pop_back();
 	}
 
