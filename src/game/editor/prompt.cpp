@@ -53,9 +53,13 @@ void CPrompt::SetInactive()
 
 bool CPrompt::OnInput(const IInput::CEvent &Event)
 {
-	if(Editor()->m_Dialog == DIALOG_NONE && Input()->ModifierIsPressed() && Input()->KeyPress(KEY_P))
+	if(Editor()->m_Dialog == DIALOG_NONE &&
+		Input()->ModifierIsPressed() &&
+		(Event.m_Flags & IInput::FLAG_PRESS) != 0 &&
+		Event.m_Key == KEY_P)
 	{
 		SetActive();
+		return true;
 	}
 	return false;
 }
