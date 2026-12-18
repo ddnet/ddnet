@@ -14,7 +14,7 @@
 == Осталось %i секунд
 
 %s wins!
-== %s победил!
+== %s победил(а)!
 
 Abort
 == Отмена
@@ -29,7 +29,7 @@ All
 == Все
 
 Are you sure that you want to quit?
-== Вы действительно желаете выйти?
+== Вы действительно хотите выйти?
 
 Automatically record demos
 == Записывать демо
@@ -239,7 +239,7 @@ No servers match your filter criteria
 == Нет серверов, подходящих под ваш фильтр
 
 Ok
-== ОК
+== Ок
 
 Parent Folder
 == Родительский каталог
@@ -2691,7 +2691,7 @@ Joystick Relative Aim
 == Относительное прицеливание на джойстике
 
 Virtual joystick which only aims and moves the mouse pointer relatively.
-== 
+== Виртуальный джойстик, который только наводит прицел и мышь относительно движения
 
 Credits
 == Авторы

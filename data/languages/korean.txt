@@ -2691,35 +2691,35 @@ No country flags match your filter criteria
 == 필터에 일치하는 국기가 없음
 
 Hold Shift to be more precise.
-== 
+== Shift 키를 누르고 있으면 미세 조정이 가능합니다.
 
 Dummy is not connected
-== 
+== 더미가 연결되지 않음
 
 [Important alert message]
 Tap to dismiss…
-== 
+== 눌러서 닫기…
 
 Initializing layers
-== 
+== 레이어 초기화 중
 
 Credits
-== 
+== 기여자
 
 Teleport to cursor
-== 
+== 커서 위치로 이동
 
 Teleport dummy to cursor
-== 
+== 커서 위치로 더미 이동
 
 Practice
-== 
+== 연습
 
 Join
-== 
+== 참가
 
 not bound
-== 
+== 지정 안 됨
 
 Show cursor
-== 
+== 커서 표시
