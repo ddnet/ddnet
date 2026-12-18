@@ -234,7 +234,12 @@ def export_settings_commands_table():
 
 	export_block(
 		"Chat Commands",
-		export_commands("chat", [command for command in commands if "CFGFLAG_SERVER" in command["flags"] and "CFGFLAG_CHAT" in command["flags"]]),
+		export_commands("chat", [command for command in commands if "CFGFLAG_CHAT" in command["flags"] and "CMDFLAG_PRACTICE" not in command["flags"]]),
+	)
+
+	export_block(
+		"Practice Commands",
+		export_commands("practice", [command for command in commands if "CFGFLAG_CHAT" in command["flags"] and "CMDFLAG_PRACTICE" in command["flags"]]),
 	)
 
 	export_block(
