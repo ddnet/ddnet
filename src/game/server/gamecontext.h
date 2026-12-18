@@ -336,7 +336,7 @@ public:
 	void SendRename7(int ClientId);
 	void SendSkinChange7(int ClientId);
 
-	void List(int ClientId, const char *pFilter);
+	void List(const char *pFilter);
 
 	void SendTuningParams(int ClientId, int Zone = 0);
 
