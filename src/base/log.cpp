@@ -46,9 +46,16 @@ void log_set_global_logger(ILogger *logger)
 
 void log_global_logger_finish()
 {
+	static std::atomic_flag logger_finished{};
+	if(logger_finished.test_and_set(std::memory_order_acq_rel))
+	{
+		return; // logger already finished or being finished by another thread
+	}
 	ILogger *logger = global_logger.load(std::memory_order_acquire);
 	if(logger)
+	{
 		logger->GlobalFinish();
+	}
 }
 
 void log_set_global_logger_default()
