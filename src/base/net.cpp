@@ -774,7 +774,7 @@ int net_socket_type(NETSOCKET sock)
 	return sock->type;
 }
 
-static int net_set_blocking_impl(NETSOCKET sock, bool blocking)
+static void net_set_blocking_impl(NETSOCKET sock, bool blocking)
 {
 	unsigned long mode = blocking ? 0 : 1;
 	const char *mode_str = blocking ? "blocking" : "non-blocking";
@@ -798,21 +798,19 @@ static int net_set_blocking_impl(NETSOCKET sock, bool blocking)
 #endif
 		}
 	}
-
-	return 0;
 }
 
-int net_set_non_blocking(NETSOCKET sock)
+void net_set_non_blocking(NETSOCKET sock)
 {
-	return net_set_blocking_impl(sock, false);
+	net_set_blocking_impl(sock, false);
 }
 
-int net_set_blocking(NETSOCKET sock)
+void net_set_blocking(NETSOCKET sock)
 {
-	return net_set_blocking_impl(sock, true);
+	net_set_blocking_impl(sock, true);
 }
 
-int net_would_block()
+bool net_would_block()
 {
 #if defined(CONF_FAMILY_WINDOWS)
 	return net_errno() == WSAEWOULDBLOCK;
