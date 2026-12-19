@@ -278,7 +278,7 @@ public:
 	unsigned int m_aCurrentMapSize[NUM_MAP_TYPES];
 	char m_aMapDownloadUrl[256];
 
-	CDemoRecorder m_aDemoRecorder[NUM_RECORDERS];
+	CDemoRecorderLazy m_aDemoRecorder[NUM_RECORDERS];
 	CAuthManager m_AuthManager;
 
 	// start of the second the connection-less server info responses are counted in
