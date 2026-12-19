@@ -519,11 +519,10 @@ void CFutureLogger::Set(std::shared_ptr<ILogger> pLogger)
 {
 	const CLockScope LockScope(m_PendingLock);
 	std::shared_ptr<ILogger> pNullLogger;
-	if(!std::atomic_compare_exchange_strong_explicit(&m_pLogger, &pNullLogger, pLogger, std::memory_order_acq_rel, std::memory_order_acq_rel))
+	if(!std::atomic_compare_exchange_strong_explicit(&m_pLogger, &pNullLogger, std::move(pLogger), std::memory_order_acq_rel, std::memory_order_acq_rel))
 	{
 		dbg_assert_failed("future logger has already been set and can only be set once");
 	}
-	m_pLogger = std::move(pLogger);
 
 	for(const auto &Pending : m_vPending)
 	{
