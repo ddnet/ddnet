@@ -56,7 +56,6 @@
 #include <engine/client/enums.h>
 #include <engine/demo.h>
 #include <engine/discord.h>
-#include <engine/editor.h>
 #include <engine/engine.h>
 #include <engine/favorites.h>
 #include <engine/friends.h>
@@ -77,6 +76,7 @@
 #include <generated/protocolglue.h>
 
 #include <game/client/projectile_data.h>
+#include <game/editor/editor.h>
 #include <game/localization.h>
 #include <game/mapitems.h>
 #include <game/teamscore.h>
@@ -108,7 +108,6 @@ void CGameClient::OnConsoleInit()
 	m_pStorage = Kernel()->RequestInterface<IStorage>();
 	m_pDemoPlayer = Kernel()->RequestInterface<IDemoPlayer>();
 	m_pServerBrowser = Kernel()->RequestInterface<IServerBrowser>();
-	m_pEditor = Kernel()->RequestInterface<IEditor>();
 	m_pFavorites = Kernel()->RequestInterface<IFavorites>();
 	m_pFriends = Kernel()->RequestInterface<IFriends>();
 	m_pFoes = Client()->Foes();
@@ -119,8 +118,8 @@ void CGameClient::OnConsoleInit()
 	m_pHttp = Kernel()->RequestInterface<IHttp>();
 	m_pMap = CreateMap();
 
-	// make a list of all the systems, make sure to add them in the correct render order
-	m_vpAll.insert(m_vpAll.end(), {&m_Skins,
+	m_vpAll.insert(m_vpAll.end(), {
+					      &m_Skins,
 					      &m_Skins7,
 					      &m_CountryFlags,
 					      &m_MapImages,
@@ -162,25 +161,88 @@ void CGameClient::OnConsoleInit()
 					      &m_Scoreboard,
 					      &m_Statboard,
 					      &m_Motd,
+					      &m_Editor,
 					      &m_Menus,
 					      &m_KeyBinder,
 					      &m_GameConsole,
-					      &m_MenuBackground});
+					      &m_MenuBackground,
+				      });
+	// make a list of all the systems in different contexts, make sure to add them in the correct render order
+	m_vpActiveGame.insert(m_vpActiveGame.end(), {
+							    &m_Skins,
+							    &m_Skins7,
+							    &m_CountryFlags,
+							    &m_MapImages,
+							    &m_Effects, // doesn't render anything, just updates effects
+							    &m_Binds,
+							    &m_Binds.m_SpecialBinds,
+							    &m_Controls,
+							    &m_Camera,
+							    &m_MultiView,
+							    &m_Sounds,
+							    &m_Voting,
+							    &m_Particles, // doesn't render anything, just updates all the particles
+							    &m_RaceDemo,
+							    &m_MapSounds,
+							    &m_Censor,
+							    &m_Background, // render instead of m_MapLayersBackground when g_Config.m_ClOverlayEntities == 100
+							    &m_MapLayersBackground, // first to render
+							    &m_Particles.m_RenderTrail,
+							    &m_Particles.m_RenderTrailExtra,
+							    &m_Items,
+							    &m_Ghost,
+							    &m_Players,
+							    &m_MapLayersForeground,
+							    &m_Particles.m_RenderExplosions,
+							    &m_NamePlates,
+							    &m_Particles.m_RenderExtra,
+							    &m_Particles.m_RenderGeneral,
+							    &m_FreezeBars,
+							    &m_DamageInd,
+							    &m_Hud,
+							    &m_Spectator,
+							    &m_Emoticon,
+							    &m_InfoMessages,
+							    &m_Chat,
+							    &m_Broadcast,
+							    &m_ImportantAlert,
+							    &m_DebugHud,
+							    &m_TouchControls,
+							    &m_Scoreboard,
+							    &m_Statboard,
+							    &m_Motd,
+							    &m_Menus,
+							    &m_KeyBinder,
+							    &m_GameConsole,
+							    &m_MenuBackground,
+						    });
+	m_vpActiveEditor.insert(m_vpActiveEditor.end(), {
+								&m_Binds.m_SpecialBinds,
+								&m_Editor,
+								&m_GameConsole,
+							});
 
-	// build the input stack
-	m_vpInput.insert(m_vpInput.end(), {&m_KeyBinder, // this will take over all input when we want to bind a key
-						  &m_Binds.m_SpecialBinds,
-						  &m_GameConsole,
-						  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
-						  &m_Scoreboard,
-						  &m_Motd, // for pressing esc to remove it
-						  &m_Spectator,
-						  &m_Emoticon,
-						  &m_ImportantAlert,
-						  &m_Menus,
-						  &m_Controls,
-						  &m_TouchControls,
-						  &m_Binds});
+	// build the input stacks
+	m_vpInputGame.insert(m_vpInputGame.end(), {
+							  &m_KeyBinder, // this will take over all input when we want to bind a key
+							  &m_Binds.m_SpecialBinds,
+							  &m_GameConsole,
+							  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
+							  &m_Scoreboard,
+							  &m_Motd, // for pressing esc to remove it
+							  &m_Spectator,
+							  &m_Emoticon,
+							  &m_ImportantAlert,
+							  &m_Menus,
+							  &m_Controls,
+							  &m_TouchControls,
+							  &m_Binds,
+						  });
+	m_vpInputEditor.insert(m_vpInputEditor.end(), {
+							      &m_Binds.m_SpecialBinds,
+							      &m_GameConsole,
+							      &m_Editor,
+						      });
 
 	// initialize client data
 	for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
@@ -451,6 +513,22 @@ void CGameClient::OnUpdate()
 {
 	HandleLanguageChanged();
 
+	if(g_Config.m_ClEditor)
+	{
+		if(!m_EditorActive)
+		{
+			Input()->MouseModeRelative();
+			OnActivateEditor();
+			m_Editor.Editor()->OnActivate();
+			m_EditorActive = true;
+		}
+	}
+	else if(m_EditorActive)
+	{
+		m_Editor.Editor()->OnClose();
+		m_EditorActive = false;
+	}
+
 	CUIElementBase::Init(Ui()); // update static pointer because game and editor use separate UI
 
 	// handle mouse movement
@@ -458,7 +536,7 @@ void CGameClient::OnUpdate()
 	IInput::ECursorType CursorType = Input()->CursorRelative(&x, &y);
 	if(CursorType != IInput::CURSOR_NONE)
 	{
-		for(auto &pComponent : m_vpInput)
+		for(auto &pComponent : m_vpInputGame)
 		{
 			if(pComponent->OnCursorMove(x, y, CursorType))
 				break;
@@ -467,7 +545,7 @@ void CGameClient::OnUpdate()
 
 	// handle touch events
 	std::vector<IInput::CTouchFingerState> vTouchFingerStates = Input()->TouchFingerStates();
-	for(auto &pComponent : m_vpInput)
+	for(auto &pComponent : m_vpInputGame)
 	{
 		if(pComponent->OnTouchState(vTouchFingerStates))
 		{
@@ -491,7 +569,7 @@ void CGameClient::OnUpdate()
 		}
 	}
 
-	for(auto &pComponent : m_vpAll)
+	for(auto &pComponent : ActiveComponents())
 	{
 		pComponent->OnUpdate();
 	}
@@ -501,7 +579,7 @@ void CGameClient::OnUpdate()
 
 void CGameClient::OnInput(const IInput::CEvent &Event)
 {
-	for(auto &pComponent : m_vpInput)
+	for(auto &pComponent : InputComponents())
 	{
 		// Events with flag `FLAG_RELEASE` must always be forwarded to all components so keys being
 		// released can be handled in all components also after some components have been disabled.
@@ -718,9 +796,6 @@ void CGameClient::OnReset()
 		pComponent->OnReset();
 	Ui()->OnReset();
 
-	Editor()->ResetMentions();
-	Editor()->ResetIngameMoved();
-
 	Collision()->Unload();
 	Layers()->Unload();
 }
@@ -798,8 +873,10 @@ void CGameClient::OnRender()
 	UpdateSpectatorCursor();
 
 	// render all systems
-	for(auto &pComponent : m_vpAll)
+	for(auto &pComponent : ActiveComponents())
+	{
 		pComponent->OnRender();
+	}
 	Ui()->OnRenderTooltip();
 
 	// clear all events/input for this frame
@@ -1288,7 +1365,7 @@ void CGameClient::OnEnterGame()
 
 void CGameClient::OnGameOver()
 {
-	if(Client()->State() != IClient::STATE_DEMOPLAYBACK && g_Config.m_ClEditor == 0)
+	if(Client()->State() != IClient::STATE_DEMOPLAYBACK && !m_EditorActive)
 		Client()->AutoScreenshot_Start();
 }
 
@@ -1324,6 +1401,25 @@ void CGameClient::OnWindowResize()
 		pComponent->OnWindowResize();
 
 	Ui()->OnWindowResize();
+}
+
+bool CGameClient::HasUnsavedData() const
+{
+	return m_Editor.HasUnsavedData() ||
+	       (g_Config.m_ClConfirmQuitTime >= 0 && CurrentRaceTime() / 60 >= g_Config.m_ClConfirmQuitTime);
+}
+
+bool CGameClient::OnMapDrop(const char *pFilename, int StorageType)
+{
+	return m_Editor.Editor()->OnMapDrop(pFilename, StorageType);
+}
+
+void CGameClient::OnChatMention()
+{
+	if(m_EditorActive)
+	{
+		m_Editor.Editor()->OnChatMention();
+	}
 }
 
 void CGameClient::OnLanguageChange()
@@ -2523,7 +2619,7 @@ std::function<bool(int, int, int, int)> CGameClient::GetScoreComparator(bool Tim
 void CGameClient::UpdateEditorIngameMoved()
 {
 	const bool LocalCharacterMoved = m_Snap.m_pLocalCharacter && m_Snap.m_pLocalPrevCharacter && (m_Snap.m_pLocalCharacter->m_X != m_Snap.m_pLocalPrevCharacter->m_X || m_Snap.m_pLocalCharacter->m_Y != m_Snap.m_pLocalPrevCharacter->m_Y);
-	if(!g_Config.m_ClEditor)
+	if(!m_EditorActive)
 	{
 		m_EditorMovementDelay = 5;
 	}
@@ -2533,7 +2629,7 @@ void CGameClient::UpdateEditorIngameMoved()
 	}
 	if(m_EditorMovementDelay == 0 && LocalCharacterMoved)
 	{
-		Editor()->OnIngameMoved();
+		m_Editor.Editor()->OnIngameMoved();
 	}
 }
 
@@ -4341,6 +4437,16 @@ CNetObjHandler *CGameClient::GetNetObjHandler()
 protocol7::CNetObjHandler *CGameClient::GetNetObjHandler7()
 {
 	return &m_NetObjHandler7;
+}
+
+const std::vector<CComponent *> &CGameClient::ActiveComponents() const
+{
+	return m_EditorActive ? m_vpActiveEditor : m_vpActiveGame;
+}
+
+const std::vector<CComponent *> &CGameClient::InputComponents() const
+{
+	return m_EditorActive ? m_vpInputEditor : m_vpInputGame;
 }
 
 void CGameClient::SnapCollectEntities()
