@@ -74,6 +74,8 @@ public:
 	vec2 m_ViewPos;
 	int m_TuneZone;
 	int m_TuneZoneOld;
+	// tune zone at the position of the character, kept after the character is gone
+	int CharacterTuneZone() const { return m_CharacterTuneZone; }
 
 	// states if the client is chatting, accessing a menu etc.
 	int m_PlayerFlags;
@@ -143,6 +145,7 @@ private:
 
 	const uint32_t m_UniqueClientId;
 	CCharacter *m_pCharacter;
+	int m_CharacterTuneZone = 0;
 	int m_NumInputs;
 	CGameContext *m_pGameServer;
 
