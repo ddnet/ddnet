@@ -1,6 +1,7 @@
 #include <base/crashdump.h>
 #include <base/detect.h>
 #include <base/io.h>
+#include <base/log.h>
 #include <base/logger.h>
 #include <base/os.h>
 #include <base/process.h>
@@ -171,14 +172,31 @@ int main(int argc, const char **argv)
 	// register all console commands
 	pServer->RegisterCommands();
 
+	auto WarnExecResult = [](const EConExecResult &FileExec, const char *pFilename) {
+		if(FileExec == EConExecResult::NOT_EXECUTED)
+		{
+			log_error("server", "Configfile '%s' could not be executed.", pFilename);
+		}
+		else if(FileExec == EConExecResult::PARTIALLY_EXECUTED)
+		{
+			log_warn("server", "Configfile '%s' partially not executed, it may contain unknown commands.", pFilename);
+		}
+		else if(FileExec == EConExecResult::NOTHING_TO_EXECUTE)
+		{
+			log_warn("server", "Configfile '%s' appears to be empty.", pFilename);
+		}
+	};
+
 	// execute autoexec file
 	if(pStorage->FileExists(AUTOEXEC_SERVER_FILE, IStorage::TYPE_ALL))
 	{
-		pConsole->ExecuteFile(AUTOEXEC_SERVER_FILE, IConsole::CLIENT_ID_UNSPECIFIED);
+		auto ExecResult = pConsole->ExecuteFile(AUTOEXEC_SERVER_FILE, IConsole::CLIENT_ID_UNSPECIFIED);
+		WarnExecResult(ExecResult, AUTOEXEC_SERVER_FILE);
 	}
 	else // fallback
 	{
-		pConsole->ExecuteFile(AUTOEXEC_FILE, IConsole::CLIENT_ID_UNSPECIFIED);
+		auto ExecResult = pConsole->ExecuteFile(AUTOEXEC_FILE, IConsole::CLIENT_ID_UNSPECIFIED);
+		WarnExecResult(ExecResult, AUTOEXEC_FILE);
 	}
 
 	// parse the command line arguments

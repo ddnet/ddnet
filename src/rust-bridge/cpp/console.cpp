@@ -97,6 +97,9 @@ static_assert(
 static_assert(
     ::rust::IsRelocatable<::IConsole_FCommandCallback>::value,
     "type IConsole_FCommandCallback should be trivially move constructible and trivially destructible in C++ to be used as an argument of `Register` in Rust");
+static_assert(
+    ::rust::IsRelocatable<::EConExecResult>::value,
+    "type EConExecResult should be trivially move constructible and trivially destructible in C++ to be used as a return value of `ExecuteLine` in Rust");
 
 extern "C" {
 ::std::int32_t cxxbridge1$194$IConsole_IResult$GetInteger(::IConsole_IResult const &self, ::std::uint32_t Index) noexcept {
@@ -129,9 +132,9 @@ void cxxbridge1$194$IConsole_IResult$GetColor(::IConsole_IResult const &self, ::
   return (self.*GetVictim$)(Slot);
 }
 
-void cxxbridge1$194$IConsole$ExecuteLine(::IConsole &self, ::StrRef *pStr, ::std::int32_t ClientId, bool InterpretSemicolons) noexcept {
-  void (::IConsole::*ExecuteLine$)(::StrRef, ::std::int32_t, bool) = &::IConsole::ExecuteLine;
-  (self.*ExecuteLine$)(::std::move(*pStr), ClientId, InterpretSemicolons);
+void cxxbridge1$194$IConsole$ExecuteLine(::IConsole &self, ::StrRef *pStr, ::std::int32_t ClientId, bool InterpretSemicolons, ::EConExecResult *return$) noexcept {
+  ::EConExecResult (::IConsole::*ExecuteLine$)(::StrRef, ::std::int32_t, bool) = &::IConsole::ExecuteLine;
+  new (return$) ::EConExecResult((self.*ExecuteLine$)(::std::move(*pStr), ClientId, InterpretSemicolons));
 }
 
 void cxxbridge1$194$IConsole$Print(::IConsole const &self, ::std::int32_t Level, ::StrRef *pFrom, ::StrRef *pStr, ::ColorRGBA *PrintColor) noexcept {

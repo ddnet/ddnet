@@ -9,6 +9,7 @@
 
 #include <engine/storage.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -17,6 +18,14 @@ static constexpr ColorRGBA CONSOLE_DEFAULT_COLOR = ColorRGBA(1.0f, 1.0f, 1.0f, 1
 
 enum LEVEL : char;
 struct CChecksumData;
+
+enum class EConExecResult : std::uint8_t
+{
+	NOT_EXECUTED = 0, // nothing was executed (i.e. no permission)
+	PARTIALLY_EXECUTED, // some commands were executed, some weren't
+	EXECUTED, // everything was executed
+	NOTHING_TO_EXECUTE, // there was nothing to be executed
+};
 
 class IConsole : public IInterface
 {
@@ -127,10 +136,12 @@ public:
 	virtual void StoreCommands(bool Store) = 0;
 
 	virtual bool LineIsValid(const char *pStr) = 0;
-	virtual void ExecuteLine(const char *pStr, int ClientId, bool InterpretSemicolons = true) = 0;
-	virtual void ExecuteLineFlag(const char *pStr, int FlasgMask, int ClientId, bool InterpretSemicolons = true) = 0;
-	virtual void ExecuteLineStroked(bool Stroke, const char *pStr, int ClientId, bool InterpretSemicolons = true) = 0;
-	virtual bool ExecuteFile(const char *pFilename, int ClientId, bool LogFailure = false, int StorageType = IStorage::TYPE_ALL) = 0;
+
+	using EConExecResult = ::EConExecResult;
+	virtual EConExecResult ExecuteLine(const char *pStr, int ClientId, bool InterpretSemicolons = true) = 0;
+	virtual EConExecResult ExecuteLineFlag(const char *pStr, int FlasgMask, int ClientId, bool InterpretSemicolons = true) = 0;
+	virtual EConExecResult ExecuteLineStroked(bool Stroke, const char *pStr, int ClientId, bool InterpretSemicolons = true) = 0;
+	virtual EConExecResult ExecuteFile(const char *pFilename, int ClientId, bool LogFailure = false, int StorageType = IStorage::TYPE_ALL) = 0;
 
 	/**
 	 * @deprecated Prefer using the `log_*` functions from base/log.h instead of this function for the following reasons:
