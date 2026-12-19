@@ -552,122 +552,138 @@ void CConsole::ExecuteLineStroked(bool Stroke, const char *pStr, int ClientId, b
 	}
 }
 
-bool CConsole::ExecuteCommand(bool Stroke, CCommand *pCommand, CResult *pResult)
+bool CConsole::IsExecutionAllowed(CCommand *pCommand, CResult *pResult)
 {
 	if(pResult->m_ClientId == IConsole::CLIENT_ID_GAME && !(pCommand->m_Flags & CFGFLAG_GAME))
 	{
-		if(!Stroke)
-			return true;
 		char aBuf[CMDLINE_LENGTH + 64];
 		str_format(aBuf, sizeof(aBuf), "Command '%s' cannot be executed from a map.", pResult->m_pCommand);
 		Print(OUTPUT_LEVEL_STANDARD, "console", aBuf);
+		return false;
 	}
 	else if(pResult->m_ClientId == IConsole::CLIENT_ID_NO_GAME && pCommand->m_Flags & CFGFLAG_GAME)
 	{
-		if(!Stroke)
-			return true;
 		char aBuf[CMDLINE_LENGTH + 64];
 		str_format(aBuf, sizeof(aBuf), "Command '%s' cannot be executed from a non-map config file.", pResult->m_pCommand);
 		Print(OUTPUT_LEVEL_STANDARD, "console", aBuf);
 		str_format(aBuf, sizeof(aBuf), "Hint: Put the command in '%s.cfg' instead of '%s.map.cfg' ", g_Config.m_SvMap, g_Config.m_SvMap);
 		Print(OUTPUT_LEVEL_STANDARD, "console", aBuf);
+		return false;
 	}
-	else if(CanUseCommand(pResult->m_ClientId, pCommand))
-	{
-		int IsStrokeCommand = 0;
-		if(pResult->m_pCommand[0] == '+')
-		{
-			// insert the stroke direction token
-			pResult->AddArgument(m_apStrokeStr[static_cast<int>(Stroke)]);
-			IsStrokeCommand = 1;
-		}
-
-		if(!Stroke && !IsStrokeCommand)
-			return true;
-
-		if(int Error = ParseArgs(pResult, pCommand->m_pParams))
-		{
-			char aBuf[CMDLINE_LENGTH + 64];
-			if(Error == PARSEARGS_INVALID_INTEGER)
-				str_format(aBuf, sizeof(aBuf), "%s is not a valid integer.", pResult->GetString(pResult->NumArguments() - 1));
-			else if(Error == PARSEARGS_INVALID_COLOR)
-				str_format(aBuf, sizeof(aBuf), "%s is not a valid color.", pResult->GetString(pResult->NumArguments() - 1));
-			else if(Error == PARSEARGS_INVALID_FLOAT)
-				str_format(aBuf, sizeof(aBuf), "%s is not a valid decimal number.", pResult->GetString(pResult->NumArguments() - 1));
-			else
-				str_format(aBuf, sizeof(aBuf), "Invalid arguments. Usage: %s %s", pCommand->m_pName, pCommand->m_pParams);
-			Print(OUTPUT_LEVEL_STANDARD, "chatresp", aBuf);
-		}
-		else if(m_StoreCommands && pCommand->m_Flags & CFGFLAG_STORE)
-		{
-			m_vExecutionQueue.emplace_back(pCommand, *pResult);
-		}
-		else if(pCommand->m_Flags & CMDFLAG_TEST && !g_Config.m_SvTestingCommands)
-		{
-			Print(OUTPUT_LEVEL_STANDARD, "console", "Test commands aren't allowed, enable them with 'sv_test_cmds 1' in your initial config.");
-			return false;
-		}
-		else
-		{
-			if(m_pfnTeeHistorianCommandCallback && !(pCommand->m_Flags & CFGFLAG_NONTEEHISTORIC))
-			{
-				m_pfnTeeHistorianCommandCallback(pResult->m_ClientId, m_FlagMask, pCommand->m_pName, pResult, m_pTeeHistorianCommandUserdata);
-			}
-
-			int FanOutSlot = -1;
-			std::vector<int> vFanOutIds;
-			for(unsigned Slot = 0; Slot < pResult->m_vVictims.size(); Slot++)
-			{
-				if(!pResult->m_vVictims[Slot].m_aSpecialVictim[0])
-					continue;
-				std::optional<std::vector<int>> Victims;
-				if(m_pfnGetVictimsCommandCallback)
-					Victims = m_pfnGetVictimsCommandCallback(pResult->m_ClientId, pResult->m_vVictims[Slot].m_aSpecialVictim, m_pGetVictimsCommandUserData);
-				if(!Victims.has_value())
-				{
-					log_error("console", "Invalid victim '%s'", pResult->m_vVictims[Slot].m_aSpecialVictim);
-					return false;
-				}
-				if(Victims->size() != 1 && FanOutSlot >= 0)
-				{
-					log_error("console", "Only one parameter may target multiple clients");
-					return false;
-				}
-				if(Victims->size() == 1)
-				{
-					pResult->SetVictim(Slot, Victims->front());
-				}
-				else
-				{
-					FanOutSlot = Slot;
-					vFanOutIds = std::move(Victims.value());
-				}
-			}
-
-			if(FanOutSlot < 0)
-			{
-				pCommand->m_pfnCallback(pResult, pCommand->m_pUserData);
-			}
-			else
-			{
-				for(const int VictimId : vFanOutIds)
-				{
-					pResult->SetVictim(FanOutSlot, VictimId);
-					pCommand->m_pfnCallback(pResult, pCommand->m_pUserData);
-				}
-			}
-
-			if(pCommand->m_Flags & CMDFLAG_TEST)
-				m_Cheated = true;
-		}
-	}
-	else if(Stroke)
+	else if(!CanUseCommand(pResult->m_ClientId, pCommand))
 	{
 		char aBuf[CMDLINE_LENGTH + 32];
 		str_format(aBuf, sizeof(aBuf), "Access for command %s denied.", pResult->m_pCommand);
 		Print(OUTPUT_LEVEL_STANDARD, "console", aBuf);
+		return false;
+	}
+	else if(pCommand->m_Flags & CMDFLAG_TEST && !g_Config.m_SvTestingCommands)
+	{
+		Print(OUTPUT_LEVEL_STANDARD, "console", "Test commands aren't allowed, enable them with 'sv_test_cmds 1' in your initial config.");
+		return false;
 	}
 	return true;
+}
+
+bool CConsole::ExecuteCommandCallbacks(CCommand *pCommand, CResult *pResult)
+{
+	int FanOutSlot = -1;
+	std::vector<int> vFanOutIds;
+	for(unsigned Slot = 0; Slot < pResult->m_vVictims.size(); Slot++)
+	{
+		if(!pResult->m_vVictims[Slot].m_aSpecialVictim[0])
+			continue;
+		std::optional<std::vector<int>> Victims;
+		if(m_pfnGetVictimsCommandCallback)
+			Victims = m_pfnGetVictimsCommandCallback(pResult->m_ClientId, pResult->m_vVictims[Slot].m_aSpecialVictim, m_pGetVictimsCommandUserData);
+		if(!Victims.has_value())
+		{
+			log_error("console", "Invalid victim '%s'", pResult->m_vVictims[Slot].m_aSpecialVictim);
+			return false;
+		}
+		if(Victims->size() != 1 && FanOutSlot >= 0)
+		{
+			log_error("console", "Only one parameter may target multiple clients");
+			return false;
+		}
+		if(Victims->size() == 1)
+		{
+			pResult->SetVictim(Slot, Victims->front());
+		}
+		else
+		{
+			FanOutSlot = Slot;
+			vFanOutIds = std::move(Victims.value());
+		}
+	}
+
+	if(FanOutSlot < 0)
+	{
+		pCommand->m_pfnCallback(pResult, pCommand->m_pUserData);
+	}
+	else
+	{
+		for(const int VictimId : vFanOutIds)
+		{
+			pResult->SetVictim(FanOutSlot, VictimId);
+			pCommand->m_pfnCallback(pResult, pCommand->m_pUserData);
+		}
+	}
+
+	if(pCommand->m_Flags & CMDFLAG_TEST)
+		m_Cheated = true;
+	return true;
+}
+
+bool CConsole::ExecuteCommand(bool Stroke, CCommand *pCommand, CResult *pResult)
+{
+	// handle stroke commands
+	if(pResult->m_pCommand[0] == '+')
+	{
+		// insert the stroke direction token
+		pResult->AddArgument(m_apStrokeStr[static_cast<int>(Stroke)]);
+	}
+	else if(!Stroke)
+	{
+		// nothing to do
+		return true;
+	}
+
+	if(!IsExecutionAllowed(pCommand, pResult))
+	{
+		return false;
+	}
+
+	// handle argument parsing
+	int ParsingResult = ParseArgs(pResult, pCommand->m_pParams);
+	if(ParsingResult != PARSEARGS_OK)
+	{
+		char aBuf[CMDLINE_LENGTH + 64];
+		if(ParsingResult == PARSEARGS_INVALID_INTEGER)
+			str_format(aBuf, sizeof(aBuf), "%s is not a valid integer.", pResult->GetString(pResult->NumArguments() - 1));
+		else if(ParsingResult == PARSEARGS_INVALID_COLOR)
+			str_format(aBuf, sizeof(aBuf), "%s is not a valid color.", pResult->GetString(pResult->NumArguments() - 1));
+		else if(ParsingResult == PARSEARGS_INVALID_FLOAT)
+			str_format(aBuf, sizeof(aBuf), "%s is not a valid decimal number.", pResult->GetString(pResult->NumArguments() - 1));
+		else
+			str_format(aBuf, sizeof(aBuf), "Invalid arguments. Usage: %s %s", pCommand->m_pName, pCommand->m_pParams);
+		Print(OUTPUT_LEVEL_STANDARD, "chatresp", aBuf);
+		return false;
+	}
+	// handle store commands
+	else if(m_StoreCommands && pCommand->m_Flags & CFGFLAG_STORE)
+	{
+		m_vExecutionQueue.emplace_back(pCommand, *pResult);
+		return true; // command was successfully queued
+	}
+
+	// store commands into the teehistorian
+	if(m_pfnTeeHistorianCommandCallback && !(pCommand->m_Flags & CFGFLAG_NONTEEHISTORIC))
+	{
+		m_pfnTeeHistorianCommandCallback(pResult->m_ClientId, m_FlagMask, pCommand->m_pName, pResult, m_pTeeHistorianCommandUserdata);
+	}
+
+	return ExecuteCommandCallbacks(pCommand, pResult);
 }
 
 bool CConsole::CanUseCommand(int ClientId, const IConsole::ICommandInfo *pCommand) const

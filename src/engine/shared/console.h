@@ -77,6 +77,8 @@ class CConsole : public IConsole
 	void PrintCommandList(EAccessLevel MinAccessLevel, int ExcludeFlagMask);
 
 	class CResult;
+	bool IsExecutionAllowed(CCommand *pCommand, CResult *pResult);
+	bool ExecuteCommandCallbacks(CCommand *pCommand, CResult *pResult);
 	bool ExecuteCommand(bool Stroke, CCommand *pCommand, CResult *pResult);
 
 	FGetVictimsCommandCallback m_pfnGetVictimsCommandCallback = nullptr;
