@@ -200,13 +200,13 @@ void CGameClient::OnConsoleInit()
 	Console()->Register("tune_zone", "i[zone] s[tuning] f[value]", CFGFLAG_GAME, ConTuneZone, this, "Tune in zone a variable to value");
 	Console()->Register("mapbug", "s[mapbug]", CFGFLAG_GAME, ConMapbug, this, "Enable map compatibility mode using the specified bug (example: grenade-doubleexplosion@ddnet.tw)");
 
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnInterfacesInit(this);
 
 	m_LocalServer.OnInterfacesInit(this);
 
 	// let all the other components register their console commands
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnConsoleInit();
 
 	Console()->Chain("cl_languagefile", ConchainLanguageUpdate, this);
@@ -458,7 +458,7 @@ void CGameClient::OnUpdate()
 	IInput::ECursorType CursorType = Input()->CursorRelative(&x, &y);
 	if(CursorType != IInput::CURSOR_NONE)
 	{
-		for(auto &pComponent : m_vpInput)
+		for(CComponent *pComponent : m_vpInput)
 		{
 			if(pComponent->OnCursorMove(x, y, CursorType))
 				break;
@@ -467,7 +467,7 @@ void CGameClient::OnUpdate()
 
 	// handle touch events
 	std::vector<IInput::CTouchFingerState> vTouchFingerStates = Input()->TouchFingerStates();
-	for(auto &pComponent : m_vpInput)
+	for(CComponent *pComponent : m_vpInput)
 	{
 		if(pComponent->OnTouchState(vTouchFingerStates))
 		{
@@ -491,7 +491,7 @@ void CGameClient::OnUpdate()
 		}
 	}
 
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 	{
 		pComponent->OnUpdate();
 	}
@@ -501,7 +501,7 @@ void CGameClient::OnUpdate()
 
 void CGameClient::OnInput(const IInput::CEvent &Event)
 {
-	for(auto &pComponent : m_vpInput)
+	for(CComponent *pComponent : m_vpInput)
 	{
 		// Events with flag `FLAG_RELEASE` must always be forwarded to all components so keys being
 		// released can be handled in all components also after some components have been disabled.
@@ -590,7 +590,7 @@ void CGameClient::OnConnected()
 
 	// render loading before going through all components
 	m_Menus.RenderLoading(pConnectCaption, pLoadMapContent, 0);
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 	{
 		pComponent->OnMapLoad();
 		pComponent->OnReset();
@@ -714,7 +714,7 @@ void CGameClient::OnReset()
 	m_CursorInfo.m_CursorOwnerId = -1;
 	m_CursorInfo.m_NumSamples = 0;
 
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnReset();
 	Ui()->OnReset();
 
@@ -798,7 +798,7 @@ void CGameClient::OnRender()
 	UpdateSpectatorCursor();
 
 	// render all systems
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnRender();
 	Ui()->OnRenderTooltip();
 
@@ -1042,7 +1042,7 @@ void CGameClient::FormatClientId(int ClientId, char (&aClientId)[16], EClientIdF
 void CGameClient::OnRelease()
 {
 	// release all systems
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnRelease();
 }
 
@@ -1129,7 +1129,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 	}
 
 	// TODO: this should be done smarter
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnMessage(MsgId, pRawMsg);
 
 	if(MsgId == NETMSGTYPE_SV_READYTOENTER)
@@ -1270,13 +1270,13 @@ void CGameClient::OnStateChange(int NewState, int OldState)
 		OnReset();
 
 	// then change the state
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnStateChange(NewState, OldState);
 }
 
 void CGameClient::OnShutdown()
 {
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnShutdown();
 
 	m_LocalServer.KillServer();
@@ -1320,7 +1320,7 @@ void CGameClient::OnFlagGrab(int TeamId)
 
 void CGameClient::OnWindowResize()
 {
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnWindowResize();
 
 	Ui()->OnWindowResize();
@@ -2396,7 +2396,7 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 	m_LastFollowFactor = FollowFactor;
 	m_LastDummyConnected = Client()->DummyConnected();
 
-	for(auto &pComponent : m_vpAll)
+	for(CComponent *pComponent : m_vpAll)
 		pComponent->OnNewSnapshot();
 
 	// notify editor when local character moved
