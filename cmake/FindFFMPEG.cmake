@@ -124,9 +124,9 @@ mark_as_advanced(
 set(FFMPEG_LIBRARIES
   ${AVFORMAT_LIBRARY} # has to come before avcodec
   ${AVCODEC_LIBRARY}
-  ${AVUTIL_LIBRARY}
   ${SWSCALE_LIBRARY}
   ${SWRESAMPLE_LIBRARY}
+  ${AVUTIL_LIBRARY} # has to come after the libraries that use it
 )
 
 if(TARGET_OS STREQUAL "linux")
