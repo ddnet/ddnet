@@ -2691,14 +2691,14 @@ No country flags match your filter criteria
 == Keine Länderflaggen stimmen mit dem Filter überein
 
 Hold Shift to be more precise.
-== Halte Shift gedrückt, um genauer zu navigieren.
+== Halte Shift gedrückt, um präzisere Bewegungen auszuführen.
 
 Dummy is not connected
 == Dummy ist nicht verbunden
 
 [Important alert message]
 Tap to dismiss…
-== Tippen zum Schließen …
+== Tippen zum Schließen…
 
 Initializing layers
 == Darstellungsebenen werden vorbereitet
