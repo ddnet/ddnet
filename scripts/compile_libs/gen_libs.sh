@@ -76,9 +76,9 @@ function build_opusfile() {
 
 function build_sqlite3() {
 	if [ ! -d "sqlite3" ]; then
-		local sqlite_filename="sqlite-amalgamation-3460000"
+		local sqlite_filename="sqlite-amalgamation-3550000"
 		local sqlite_archive_filename="${sqlite_filename}.zip"
-		wget --no-verbose "https://www.sqlite.org/2024/${sqlite_archive_filename}"
+		wget --no-verbose "https://www.sqlite.org/2026/${sqlite_archive_filename}"
 		unzip -q "${sqlite_archive_filename}"
 		rm "${sqlite_archive_filename}"
 		mv "${sqlite_filename}" "sqlite3"
@@ -93,30 +93,30 @@ mkdir -p compile_libs
 cd compile_libs
 
 # BoringSSL
-if [[ "$TARGET_PLATFORM" == "android" ]]; then
+if [[ "$TARGET_PLATFORM" == "android" || "$TARGET_PLATFORM" == "ios" ]]; then
 	log_info_header "Building BoringSSL..."
-	build_cmake_lib boringssl https://boringssl.googlesource.com/boringssl "commit" "a1b6110c3aae7654cd88128186ea826cc27535be"
+	build_cmake_lib boringssl https://boringssl.googlesource.com/boringssl "commit" "c7106ddc0d6b65b3bfbc82513f521ab7f53dbe94"
 fi
 
 # zlib (required to build libpng, curl and freetype for webasm)
 if [[ "$TARGET_PLATFORM" == "webasm" ]]; then
 	log_info_header "Building zlib..."
-	build_cmake_lib zlib https://github.com/madler/zlib "branch" "v1.3.1.2"
+	build_cmake_lib zlib https://github.com/madler/zlib "branch" "v1.4"
 fi
 
 # libpng (also required to build freetype)
 log_info_header "Building libpng..."
-build_cmake_lib png https://github.com/glennrp/libpng "branch" "v1.6.43"
+build_cmake_lib png https://github.com/glennrp/libpng "branch" "v1.6.59"
 
 # curl
 if [[ "$TARGET_PLATFORM" != "webasm" ]]; then
 	log_info_header "Building curl..."
-	build_cmake_lib curl https://github.com/curl/curl "branch" "curl-8_8_0"
+	build_cmake_lib curl https://github.com/curl/curl "branch" "curl-8_24_0"
 fi
 
 # freetype
 log_info_header "Building freetype..."
-build_cmake_lib freetype https://gitlab.freedesktop.org/freetype/freetype "branch" "VER-2-13-2"
+build_cmake_lib freetype https://gitlab.freedesktop.org/freetype/freetype "branch" "VER-2-15-0"
 
 # SDL
 log_info_header "Building SDL..."
@@ -124,9 +124,9 @@ build_cmake_lib sdl https://github.com/libsdl-org/SDL "branch" "release-2.32.10"
 
 # ogg, opus, opusfile
 log_info_header "Building ogg..."
-build_cmake_lib ogg https://github.com/xiph/ogg "branch" "v1.3.5"
+build_cmake_lib ogg https://github.com/xiph/ogg "branch" "v1.3.6"
 log_info_header "Building opus..."
-build_cmake_lib opus https://github.com/xiph/opus "branch" "v1.5.2"
+build_cmake_lib opus https://github.com/xiph/opus "branch" "v1.6.1"
 log_info_header "Building opusfile..."
 build_opusfile
 
@@ -158,7 +158,7 @@ function copy_libs_for_arches() {
 	fi
 }
 
-if [[ "$TARGET_PLATFORM" == "android" ]]; then
+if [[ "$TARGET_PLATFORM" == "android" || "$TARGET_PLATFORM" == "ios" ]]; then
 	function _copy_boringssl() {
 		local target_libs_folder="ddnet-libs/boringssl/$TARGET_PLATFORM/$2"
 		local target_include_folder="ddnet-libs/boringssl/include/$TARGET_PLATFORM"
@@ -290,6 +290,8 @@ if [[ "$TARGET_PLATFORM" == "ios" ]]; then
 		log_info "Created ${xcframework_path}"
 	}
 	log_info_header "Creating iOS xcframeworks..."
+	_create_ios_xcframework "ddnet-libs/boringssl" "libcrypto.a"
+	_create_ios_xcframework "ddnet-libs/boringssl" "libssl.a"
 	_create_ios_xcframework "ddnet-libs/curl" "libcurl.a"
 	_create_ios_xcframework "ddnet-libs/freetype" "libfreetype.a"
 	_create_ios_xcframework "ddnet-libs/opus" "libogg.a"
@@ -304,6 +306,7 @@ if [[ "$TARGET_PLATFORM" == "ios" ]]; then
 		local library_folder="ddnet-libs/$1/ios"
 		rm -rf "${library_folder}/libarm64" "${library_folder}/libsimarm64" "${library_folder}/libsimx86_64"
 	}
+	_cleanup_ios_library boringssl
 	_cleanup_ios_library curl
 	_cleanup_ios_library freetype
 	_cleanup_ios_library opus

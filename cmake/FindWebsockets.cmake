@@ -5,7 +5,7 @@ endif()
 
 set_extra_dirs_lib(WEBSOCKETS websockets)
 find_library(WEBSOCKETS_LIBRARY
-  NAMES websockets websockets.19
+  NAMES websockets websockets.23
   NAMES_PER_DIR
   HINTS ${HINTS_WEBSOCKETS_LIBDIR} ${PC_WEBSOCKETS_LIBDIR} ${PC_WEBSOCKETS_LIBRARY_DIRS}
   PATHS ${PATHS_WEBSOCKETS_LIBDIR}
@@ -42,7 +42,7 @@ if(WEBSOCKETS_FOUND)
     if(TARGET_OS STREQUAL "windows")
       set(WEBSOCKETS_COPY_FILES "${EXTRA_WEBSOCKETS_LIBDIR}/libwebsockets.dll")
     elseif(TARGET_OS STREQUAL "mac")
-      set(WEBSOCKETS_COPY_FILES "${EXTRA_WEBSOCKETS_LIBDIR}/libwebsockets.19.dylib")
+      set(WEBSOCKETS_COPY_FILES "${EXTRA_WEBSOCKETS_LIBDIR}/libwebsockets.23.dylib")
     endif()
   endif()
 endif()

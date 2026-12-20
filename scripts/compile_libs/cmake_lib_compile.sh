@@ -63,7 +63,13 @@ function make_cmake() {
 	# Target library settings
 	if [[ "${TARGET_LIBRARY}" == "boringssl" ]]; then
 		cmake_targets="--target crypto ssl"
-		if [[ "${TARGET_PLATFORM}" == "webasm" ]]; then
+		# BoringSSL appends -ggdb to the compiler flags, only the release flags come after that.
+		cmake_arguments+=("-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g0")
+		cmake_arguments+=("-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g0")
+		if [[ "${TARGET_PLATFORM}" == "ios" ]]; then
+			# Fix BoringSSL configuration failing because the bssl tool has no bundle install destination.
+			cmake_arguments+=("-DCMAKE_MACOSX_BUNDLE=OFF")
+		elif [[ "${TARGET_PLATFORM}" == "webasm" ]]; then
 			cmake_arguments+=("-DOPENSSL_NO_ASM=ON")
 			# Fix BoringSSL configuration failing because -O3 is used which causes
 			# a warning in the Emscripten compiler that is treated as an error.
@@ -73,21 +79,21 @@ function make_cmake() {
 		local ssl_path="${PWD}/../boringssl"
 		cmake_targets="--target libcurl.a"
 		# Disable all protocols except HTTPS and HTTP
-		cmake_arguments+=("-DHTTP_ONLY=ON")
-		if [[ "${TARGET_PLATFORM}" == "android" ]]; then
+		for protocol in DICT FILE FTP GOPHER IMAP IPFS LDAP LDAPS MQTT POP3 RTSP SMTP TELNET TFTP WEBSOCKETS; do
+			cmake_arguments+=("-DCURL_DISABLE_${protocol}=ON")
+		done
+		cmake_arguments+=("-DCURL_USE_LIBPSL=OFF")
+		if [[ "${TARGET_PLATFORM}" == "android" || "${TARGET_PLATFORM}" == "ios" ]]; then
 			# Use crypto and ssl provided by BoringSSL
 			cmake_arguments+=("-DCURL_USE_OPENSSL=ON")
 			cmake_arguments+=("-DOPENSSL_ROOT_DIR=${ssl_path}/${build_folder}")
 			cmake_arguments+=("-DOPENSSL_CRYPTO_LIBRARY=${ssl_path}/${build_folder}/libcrypto.a")
 			cmake_arguments+=("-DOPENSSL_SSL_LIBRARY=${ssl_path}/${build_folder}/libssl.a")
 			cmake_arguments+=("-DOPENSSL_INCLUDE_DIR=${ssl_path}/include")
-		elif [[ "${TARGET_PLATFORM}" == "ios" ]]; then
-			# Use Apple's native TLS stack on iOS for now. This is removed in curl 8.15 due to its inability to support TLS 1.3
-			# SecTrust is available in curl 8.17
-			cmake_arguments+=("-DCURL_ENABLE_SSL=ON")
-			# The option is spelled CURL_USE_SECTRANSP up to and including the pinned curl 8.8.0.
-			cmake_arguments+=("-DCURL_USE_SECTRANSP=ON")
-			cmake_arguments+=("-DCURL_USE_OPENSSL=OFF")
+			if [[ "${TARGET_PLATFORM}" == "ios" ]]; then
+				# Verify certificates with the trust store of the system
+				cmake_arguments+=("-DUSE_APPLE_SECTRUST=ON")
+			fi
 		elif [[ "${TARGET_PLATFORM}" == "webasm" ]]; then
 			log_error "ERROR: Compiling ${TARGET_LIBRARY} for ${TARGET_PLATFORM} is unnecessary."
 			exit 1
@@ -98,6 +104,7 @@ function make_cmake() {
 		cmake_arguments+=("-DFT_DISABLE_HARFBUZZ=ON")
 		cmake_arguments+=("-DFT_DISABLE_BZIP2=ON")
 		cmake_arguments+=("-DFT_DISABLE_BROTLI=ON")
+		cmake_arguments+=("-DFT_DISABLE_HVF=ON")
 		cmake_arguments+=("-DFT_REQUIRE_PNG=ON")
 		cmake_arguments+=("-DFT_REQUIRE_ZLIB=ON")
 		cmake_arguments+=("-DPNG_LIBRARY=${png_path}/${build_folder}/libpng.a")
