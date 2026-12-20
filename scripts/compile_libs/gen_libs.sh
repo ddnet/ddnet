@@ -101,7 +101,7 @@ fi
 # zlib (required to build libpng, curl and freetype for webasm)
 if [[ "$TARGET_PLATFORM" == "webasm" ]]; then
 	log_info_header "Building zlib..."
-	build_cmake_lib zlib https://github.com/madler/zlib "branch" "v1.3.1.2"
+	build_cmake_lib zlib https://github.com/madler/zlib "branch" "v1.4"
 fi
 
 # libpng (also required to build freetype)
