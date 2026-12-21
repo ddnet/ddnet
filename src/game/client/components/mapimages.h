@@ -50,11 +50,11 @@ public:
 	IGraphics::CTextureHandle Get(int Index) const override { return m_aTextures[Index]; }
 	int Num() const override { return m_Count; }
 
-	void OnMapLoadImpl(class CLayers *pLayers, class IMap *pMap);
+	void OnMapLoadImpl(class CLayers *pLayers, class IMap *pMap, bool LogTileResize);
 	void OnMapLoad() override;
 	void OnInit() override;
 	void Unload();
-	void LoadBackground(class CLayers *pLayers, class IMap *pMap);
+	void LoadBackground(class CLayers *pLayers, class IMap *pMap, bool LogTileResize = false);
 
 	// DDRace
 	IGraphics::CTextureHandle GetEntities(EMapImageEntityLayerType EntityLayerType) override;

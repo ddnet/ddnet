@@ -28,6 +28,23 @@ bool CBinds::CBindsSpecial::OnInput(const IInput::CEvent &Event)
 	if(((Event.m_Key >= KEY_F1 && Event.m_Key <= KEY_F12) || (Event.m_Key >= KEY_F13 && Event.m_Key <= KEY_F24)) &&
 		(Event.m_Key != KEY_F5 || !GameClient()->m_Menus.IsActive()))
 	{
+		const auto &Viewer = GameClient()->m_Viewer;
+		if(Viewer.Active() || Viewer.Opening())
+		{
+			// Releases still reach the normal binds through the input stack.
+			if(!(Event.m_Flags & IInput::FLAG_PRESS) || (Event.m_Flags & IInput::FLAG_REPEAT))
+				return false;
+			const int Modifiers = GetModifierMask(Input()) & ~GetModifierMaskOfKey(Event.m_Key);
+			const CBindSlot Slot = m_pBinds->GetBindForKeyPress(Event.m_Key, Modifiers);
+			if(Slot == EMPTY_BIND_SLOT)
+				return false;
+			const char *pBind = m_pBinds->Get(Slot);
+			if(str_comp(pBind, "toggle_local_console") != 0 && str_comp(pBind, "toggle_remote_console") != 0 &&
+				str_comp(pBind, "screenshot") != 0)
+				return false;
+			Console()->ExecuteLine(pBind, IConsole::CLIENT_ID_UNSPECIFIED, false);
+			return true;
+		}
 		return m_pBinds->OnInput(Event);
 	}
 
@@ -142,16 +159,10 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 				m_vActiveBinds.emplace_back(Event.m_Key, Mask);
 			};
 
-			if(m_aapKeyBindings[ModifierMask][Event.m_Key])
+			const CBindSlot Slot = GetBindForKeyPress(Event.m_Key, ModifierMask);
+			if(Slot != EMPTY_BIND_SLOT)
 			{
-				OnKeyPress(ModifierMask);
-				Handled = true;
-			}
-			else if(m_aapKeyBindings[KeyModifier::NONE][Event.m_Key] &&
-				ModifierMask != ((1 << KeyModifier::CTRL) | (1 << KeyModifier::SHIFT)) &&
-				ModifierMask != ((1 << KeyModifier::GUI) | (1 << KeyModifier::SHIFT)))
-			{
-				OnKeyPress(KeyModifier::NONE);
+				OnKeyPress(Slot.m_ModifierMask);
 				Handled = true;
 			}
 			m_HandlingNewBind = false;
@@ -232,6 +243,17 @@ void CBinds::UnbindAll()
 			pKeyBinding = nullptr;
 		}
 	}
+}
+
+CBindSlot CBinds::GetBindForKeyPress(int Key, int ModifierMask) const
+{
+	if(m_aapKeyBindings[ModifierMask][Key])
+		return {Key, ModifierMask};
+	if(m_aapKeyBindings[KeyModifier::NONE][Key] &&
+		ModifierMask != ((1 << KeyModifier::CTRL) | (1 << KeyModifier::SHIFT)) &&
+		ModifierMask != ((1 << KeyModifier::GUI) | (1 << KeyModifier::SHIFT)))
+		return {Key, KeyModifier::NONE};
+	return EMPTY_BIND_SLOT;
 }
 
 const char *CBinds::Get(int KeyId, int ModifierCombination) const

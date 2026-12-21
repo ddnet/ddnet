@@ -70,7 +70,8 @@ public:
 	{
 	public:
 		virtual ~IListener() = default;
-		virtual void OnDemoPlayerSnapshot(void *pData, int Size) = 0;
+		virtual void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) = 0;
+		virtual void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) { OnDemoPlayerSnapshot(pData, Size, Tick); }
 		virtual void OnDemoPlayerMessage(void *pData, int Size) = 0;
 	};
 
@@ -183,6 +184,7 @@ public:
 	void Stop(const char *pErrorMessage = "");
 	void SetSpeed(float Speed) override;
 	void SetSpeedIndex(int SpeedIndex) override;
+	int SpeedIndex() const { return m_SpeedIndex; }
 	void AdjustSpeedIndex(int Offset) override;
 	bool SeekPercent(float Percent) override;
 	bool SeekTime(float Seconds) override;
@@ -195,6 +197,9 @@ public:
 	const char *ErrorMessage() const override { return m_aErrorMessage; }
 
 	void Update(bool RealTime = true);
+	void RefreshPlaybackClock() { m_Info.m_LastUpdate = Time(); }
+	// Advance through a finished recording without waiting for playback time.
+	bool ReadNextTick();
 	bool IsSixup() const { return m_Sixup; }
 
 	const CPlaybackInfo *Info() const { return &m_Info; }

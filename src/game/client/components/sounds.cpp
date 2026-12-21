@@ -48,7 +48,7 @@ void CSoundLoading::Run()
 	}
 }
 
-void CSounds::UpdateChannels()
+void CSounds::UpdateChannels(bool Force)
 {
 	const float NewGuiSoundVolume = g_Config.m_SndChatVolume / 100.0f;
 	if(NewGuiSoundVolume != m_GuiSoundVolume)
@@ -58,18 +58,21 @@ void CSounds::UpdateChannels()
 	}
 
 	const float NewGameSoundVolume = g_Config.m_SndGameVolume / 100.0f;
-	if(NewGameSoundVolume != m_GameSoundVolume)
+	if(Force || NewGameSoundVolume != m_GameSoundVolume)
 	{
 		m_GameSoundVolume = NewGameSoundVolume;
-		Sound()->SetChannel(CSounds::CHN_WORLD, 0.9f * m_GameSoundVolume, 1.0f);
-		Sound()->SetChannel(CSounds::CHN_GLOBAL, m_GameSoundVolume, 0.0f);
+		Sound()->SetChannel(CHN_WORLD, m_ViewerAudioActive ? 0.0f : 0.9f * m_GameSoundVolume, 1.0f);
+		Sound()->SetChannel(CHN_GLOBAL, m_ViewerAudioActive ? 0.0f : m_GameSoundVolume, 0.0f);
+		Sound()->SetChannel(CHN_VIEWER_WORLD, m_ViewerAudioActive ? 0.9f * m_GameSoundVolume : 0.0f, 1.0f);
+		Sound()->SetChannel(CHN_VIEWER_GLOBAL, m_ViewerAudioActive ? m_GameSoundVolume : 0.0f, 0.0f);
 	}
 
 	const float NewMapSoundVolume = g_Config.m_SndMapVolume / 100.0f;
-	if(NewMapSoundVolume != m_MapSoundVolume)
+	if(Force || NewMapSoundVolume != m_MapSoundVolume)
 	{
 		m_MapSoundVolume = NewMapSoundVolume;
-		Sound()->SetChannel(CSounds::CHN_MAPSOUND, m_MapSoundVolume, 1.0f);
+		Sound()->SetChannel(CHN_MAPSOUND, m_ViewerAudioActive ? 0.0f : m_MapSoundVolume, 1.0f);
+		Sound()->SetChannel(CHN_VIEWER_MAP, m_ViewerAudioActive ? m_MapSoundVolume : 0.0f, 1.0f);
 	}
 
 	const float NewBackgroundMusicVolume = g_Config.m_SndBackgroundMusicVolume / 100.0f;
@@ -137,17 +140,39 @@ void CSounds::OnStateChange(int NewState, int OldState)
 		OnReset();
 }
 
-void CSounds::OnRender()
+bool CSounds::SoundsReady()
 {
-	// check for sound initialisation
 	if(m_WaitForSoundJob)
 	{
-		if(m_pSoundJob->State() == IJob::STATE_DONE)
-			m_WaitForSoundJob = false;
-		else
-			return;
+		if(m_pSoundJob->State() != IJob::STATE_DONE)
+			return false;
+		m_WaitForSoundJob = false;
 	}
+	return true;
+}
 
+void CSounds::SetViewerAudioActive(bool Active)
+{
+	if(m_ViewerAudioActive == Active)
+		return;
+	m_ViewerAudioActive = Active;
+	UpdateChannels(true);
+	if(!Active)
+		Sound()->SetListenerPosition(GameClient()->m_Camera.m_Center);
+}
+
+void CSounds::UpdateViewerAudio(vec2 Listener)
+{
+	if(!SoundsReady())
+		return;
+	Sound()->SetListenerPosition(Listener);
+	UpdateChannels();
+}
+
+void CSounds::OnRender()
+{
+	if(!SoundsReady())
+		return;
 	Sound()->SetListenerPosition(GameClient()->m_Camera.m_Center);
 	UpdateChannels();
 
@@ -176,6 +201,8 @@ void CSounds::Enqueue(int Channel, int SetId)
 {
 	if(GameClient()->m_SuppressEvents)
 		return;
+	if(m_ViewerAudioActive && (Channel == CHN_WORLD || Channel == CHN_GLOBAL || Channel == CHN_MAPSOUND))
+		return;
 	if(m_QueuePos >= QUEUE_SIZE)
 		return;
 	if(Channel != CHN_MUSIC && g_Config.m_ClEditor)
@@ -197,14 +224,14 @@ void CSounds::PlayAndRecord(int Channel, int SetId, float Volume, vec2 Position)
 	PlayAt(Channel, SetId, Volume, Position);
 }
 
-void CSounds::Play(int Channel, int SetId, float Volume)
+ISound::CVoiceHandle CSounds::Play(int Channel, int SetId, float Volume)
 {
-	PlaySample(Channel, GetSampleId(SetId), 0, Volume);
+	return PlaySample(Channel, GetSampleId(SetId), 0, Volume);
 }
 
-void CSounds::PlayAt(int Channel, int SetId, float Volume, vec2 Position)
+ISound::CVoiceHandle CSounds::PlayAt(int Channel, int SetId, float Volume, vec2 Position)
 {
-	PlaySampleAt(Channel, GetSampleId(SetId), 0, Volume, Position);
+	return PlaySampleAt(Channel, GetSampleId(SetId), 0, Volume, Position);
 }
 
 void CSounds::Stop(int SetId)

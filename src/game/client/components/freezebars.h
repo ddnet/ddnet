@@ -9,6 +9,7 @@ class CFreezeBars : public CComponent
 	bool IsPlayerInfoAvailable(int ClientId) const;
 
 public:
+	void RenderFreezeBar(vec2 Position, int Tick, int FreezeStart, int FreezeEnd, bool InFreeze, bool OtherTeam);
 	int Sizeof() const override { return sizeof(*this); }
 	void OnRender() override;
 };

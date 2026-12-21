@@ -173,6 +173,7 @@ void CHttpRequestEmscripten::OnProgress()
 		(m_pFetch->totalBytes > (uint64_t)m_MaxResponseSize ||
 			m_pFetch->dataOffset > (uint64_t)m_MaxResponseSize))
 	{
+		m_ResponseTooLarge = true;
 		m_pHttp->AddPendingStateChange(m_RequestId, EHttpState::ERROR);
 		return;
 	}

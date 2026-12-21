@@ -236,6 +236,7 @@ public:
 	void TickDeferred();
 	void Tick(bool UseInput, bool DoDeferredTick = true);
 	void Move();
+	static void EvolveSnapshot(CNetObj_Character &Character, int Tick, CCollision *pCollision);
 
 	void Read(const CNetObj_CharacterCore *pObjCore);
 	void Write(CNetObj_CharacterCore *pObjCore) const;

@@ -449,23 +449,7 @@ float CMultiView::CalculateMultiplier(vec2 TargetPos)
 
 float CMultiView::CalculateZoom(vec2 MinPos, vec2 MaxPos, float Vel)
 {
-	float Ratio = Graphics()->ScreenAspect();
-	float ZoomX = 0.0f, ZoomY;
-
-	// only calc two axis if the aspect ratio is not 1:1
-	if(Ratio != 1.0f)
-		ZoomX = (0.001309f - 0.000328f * Ratio) * (MaxPos.x - MinPos.x) + (0.741413f - 0.032959f * Ratio);
-
-	// calculate the according zoom with linear function
-	ZoomY = 0.001309f * (MaxPos.y - MinPos.y) + 0.741413f;
-	// choose the highest zoom
-	float Zoom = std::max(ZoomX, ZoomY);
-	// zoom out to maximum 10 percent of the current zoom for 70 velocity
-	float Diff = std::clamp(MapValue(70.0f, 15.0f, Zoom * 0.10f, 0.0f, Vel), 0.0f, Zoom * 0.10f);
-	// zoom should stay between 1.1 and 20.0
-	Zoom = std::clamp(Zoom + Diff, 1.1f, 20.0f);
-	// dont go below default zoom
-	Zoom = std::max(CCamera::ZoomStepsToValue(g_Config.m_ClDefaultZoom - 10), Zoom);
+	float Zoom = CCamera::MultiViewBaseZoom(Graphics()->ScreenAspect(), MaxPos - MinPos, Vel);
 	// add the user preference
 	Zoom -= Zoom * 0.1f * m_PersonalZoom;
 	m_OldPersonalZoom = m_PersonalZoom;

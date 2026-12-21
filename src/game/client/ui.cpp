@@ -810,6 +810,24 @@ vec2 CUi::CalcAlignedCursorPos(const CUIRect *pRect, vec2 TextSize, int Align, c
 	return Cursor;
 }
 
+void CUi::DoLabelMentions(const CUIRect &Rect, int Mentions, int Align) const
+{
+	if(Mentions <= 0)
+		return;
+
+	char aBuf[64];
+	if(Mentions == 1)
+		str_copy(aBuf, Localize("1 new mention"));
+	else if(Mentions <= 9)
+		str_format(aBuf, sizeof(aBuf), Localize("%d new mentions"), Mentions);
+	else
+		str_copy(aBuf, Localize("9+ new mentions"));
+
+	SLabelProperties LabelProps;
+	LabelProps.SetColor(ColorRGBA(1.0f, 0.0f, 0.0f, 1.0f));
+	DoLabel(&Rect, aBuf, 10.0f, Align, LabelProps);
+}
+
 CLabelResult CUi::DoLabel(const CUIRect *pRect, const char *pText, float Size, int Align, const SLabelProperties &LabelProps) const
 {
 	const int Flags = GetFlagsForLabelProperties(LabelProps, nullptr);
