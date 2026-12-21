@@ -54,47 +54,49 @@ void CMenus::RenderSettingsGraphics(CUIRect MainView)
 
 	CUIRect ModeList, ModeLabel;
 	MainView.VSplitLeft(350.0f, &MainView, &ModeList);
-	ModeList.HSplitTop(24.0f, &ModeLabel, &ModeList);
-	MainView.VSplitLeft(340.0f, &MainView, nullptr);
+	ModeList.HSplitTop(20.0f, &ModeLabel, &ModeList);
+	ModeList.HSplitTop(2.0f, nullptr, &ModeList);
+	MainView.VSplitRight(10.0f, &MainView, nullptr);
 
 	// display mode list
 	static CListBox s_ListBox;
-	static const float sc_RowHeightResList = 22.0f;
-	static const float sc_FontSizeResListHeader = 12.0f;
-	static const float sc_FontSizeResList = 10.0f;
 
 	{
-		int G = std::gcd(g_Config.m_GfxScreenWidth, g_Config.m_GfxScreenHeight);
-		str_format(aBuf, sizeof(aBuf), "%s: %dx%d @%dhz (%d:%d)",
+		const int G = std::gcd(g_Config.m_GfxScreenWidth, g_Config.m_GfxScreenHeight);
+		str_format(aBuf, sizeof(aBuf), "%s: %d⨯%d @%dhz (%d:%d)",
 			Localize("Current"),
 			(int)(g_Config.m_GfxScreenWidth * Graphics()->ScreenHiDPIScale()),
 			(int)(g_Config.m_GfxScreenHeight * Graphics()->ScreenHiDPIScale()),
 			g_Config.m_GfxScreenRefreshRate,
 			g_Config.m_GfxScreenWidth / G,
 			g_Config.m_GfxScreenHeight / G);
-		Ui()->DoLabel(&ModeLabel, aBuf, sc_FontSizeResListHeader, TEXTALIGN_MC);
+		Ui()->DoLabel(&ModeLabel, aBuf, 12.0f, TEXTALIGN_MC);
 	}
 
 	int OldSelected = -1;
 	s_ListBox.SetActive(!Ui()->IsPopupOpen());
-	s_ListBox.DoStart(sc_RowHeightResList, s_NumNodes, 1, 3, OldSelected, &ModeList);
+	s_ListBox.DoStart(22.0f, s_NumNodes, 1, 3, OldSelected, &ModeList);
 
 	for(int i = 0; i < s_NumNodes; ++i)
 	{
-		if(g_Config.m_GfxScreenWidth == s_aModes[i].m_WindowWidth &&
-			g_Config.m_GfxScreenHeight == s_aModes[i].m_WindowHeight &&
-			g_Config.m_GfxScreenRefreshRate == s_aModes[i].m_RefreshRate)
+		const CVideoMode &Mode = s_aModes[i];
+		if(g_Config.m_GfxScreenWidth == Mode.m_WindowWidth &&
+			g_Config.m_GfxScreenHeight == Mode.m_WindowHeight &&
+			g_Config.m_GfxScreenRefreshRate == Mode.m_RefreshRate)
 		{
 			OldSelected = i;
 		}
 
-		const CListboxItem Item = s_ListBox.DoNextItem(&s_aModes[i], OldSelected == i);
+		const CListboxItem Item = s_ListBox.DoNextItem(&Mode, OldSelected == i);
 		if(!Item.m_Visible)
 			continue;
 
-		int G = std::gcd(s_aModes[i].m_WindowWidth, s_aModes[i].m_WindowHeight);
-		str_format(aBuf, sizeof(aBuf), " %dx%d @%dhz (%d:%d)", s_aModes[i].m_CanvasWidth, s_aModes[i].m_CanvasHeight, s_aModes[i].m_RefreshRate, s_aModes[i].m_WindowWidth / G, s_aModes[i].m_WindowHeight / G);
-		Ui()->DoLabel(&Item.m_Rect, aBuf, sc_FontSizeResList, TEXTALIGN_ML);
+		const int G = std::gcd(Mode.m_WindowWidth, Mode.m_WindowHeight);
+		str_format(aBuf, sizeof(aBuf), "%d⨯%d @%dhz (%d:%d)", Mode.m_CanvasWidth, Mode.m_CanvasHeight, Mode.m_RefreshRate, Mode.m_WindowWidth / G, Mode.m_WindowHeight / G);
+
+		CUIRect Label;
+		Item.m_Rect.VMargin(4.0f, &Label);
+		Ui()->DoLabel(&Label, aBuf, 10.0f, TEXTALIGN_ML, {.m_MaxWidth = Label.w});
 	}
 
 	const int NewSelected = s_ListBox.DoEnd();
