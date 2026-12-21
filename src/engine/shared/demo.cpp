@@ -713,12 +713,11 @@ void CDemoPlayer::DoTick()
 			}
 			else
 			{
-				if(m_pListener)
-					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize);
-
+				GotSnapshot = true;
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, &m_Snapshot, DataSize);
-				GotSnapshot = true;
+				if(m_pListener)
+					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize);
 			}
 		}
 		else if(ChunkType == CHUNKTYPE_SNAPSHOT)
@@ -732,7 +731,6 @@ void CDemoPlayer::DoTick()
 			else
 			{
 				GotSnapshot = true;
-
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, m_aChunkData, DataSize);
 				if(m_pListener)

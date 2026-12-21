@@ -22,6 +22,7 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrc
 
 	int SpectatorId = -3;
 
+	std::bitset<CSnapshot::MAX_ITEMS> InvalidItems;
 	for(int i = 0; i < pSnapSrcSeven->NumItems(); i++)
 	{
 		const CSnapshotItem *pItem7 = (CSnapshotItem *)pSnapSrcSeven->GetItem(i);
@@ -66,7 +67,7 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrc
 				GetNetObjHandler7()->GetObjName(ItemType),
 				Size,
 				pItem7->Id());
-			pSnapSrcSeven->InvalidateItem(i);
+			InvalidItems.set(i);
 			continue;
 		}
 
@@ -159,6 +160,11 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrc
 
 	for(int i = 0; i < pSnapSrcSeven->NumItems(); i++)
 	{
+		if(InvalidItems.test(i))
+		{
+			continue;
+		}
+
 		const CSnapshotItem *pItem7 = pSnapSrcSeven->GetItem(i);
 		const int ItemType = pSnapSrcSeven->GetItemType(i);
 		const int Size = pSnapSrcSeven->GetItemSize(i);

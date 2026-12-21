@@ -68,11 +68,6 @@ int CSnapshot::GetItemIndex(int Key) const
 	return -1;
 }
 
-void CSnapshot::InvalidateItem(int Index)
-{
-	((CSnapshotItem *)(DataStart() + Offsets()[Index]))->Invalidate();
-}
-
 const void *CSnapshot::FindItem(int Type, int Id) const
 {
 	int InternalType = Type;
