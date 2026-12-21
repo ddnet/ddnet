@@ -9,7 +9,7 @@
 
 #include <game/client/gameclient.h>
 
-int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrcSeven, int Conn, bool Dummy)
+int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, const CSnapshot *pSnapSrcSeven, int Conn, bool Dummy)
 {
 	CSnapshotBuilder Builder;
 	Builder.Init();
@@ -442,7 +442,7 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrc
 	return Builder.FinishIfNoDroppedItems(pSnapDstSix);
 }
 
-int CGameClient::OnDemoRecSnap7(CSnapshot *pFrom, CSnapshotBuffer *pTo, int Conn)
+int CGameClient::OnDemoRecSnap7(const CSnapshot *pFrom, CSnapshotBuffer *pTo, int Conn)
 {
 	CSnapshotBuilder Builder;
 	Builder.Init7(pFrom);

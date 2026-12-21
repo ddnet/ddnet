@@ -1348,7 +1348,7 @@ public:
 	int m_StartTick;
 	int m_EndTick;
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	void OnDemoPlayerSnapshot(const void *pData, int Size) override
 	{
 		const CDemoPlayer::CPlaybackInfo *pInfo = m_pDemoPlayer->Info();
 
@@ -1358,7 +1358,7 @@ public:
 			m_pDemoRecorder->RecordSnapshot(pInfo->m_Info.m_CurrentTick, pData, Size);
 	}
 
-	void OnDemoPlayerMessage(void *pData, int Size) override
+	void OnDemoPlayerMessage(const void *pData, int Size) override
 	{
 		const CDemoPlayer::CPlaybackInfo *pInfo = m_pDemoPlayer->Info();
 

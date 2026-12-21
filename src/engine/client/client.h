@@ -390,7 +390,7 @@ public:
 	void ProcessServerInfo(int Type, NETADDR *pFrom, const void *pData, int DataSize);
 	void ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy);
 
-	int UnpackAndValidateSnapshot(CSnapshot *pFrom, CSnapshotBuffer *pTo);
+	int UnpackAndValidateSnapshot(const CSnapshot *pFrom, CSnapshotBuffer *pTo);
 
 	void ResetMapDownload(bool ResetActive);
 	void FinishMapDownload();
@@ -411,8 +411,8 @@ public:
 
 	void PumpNetwork();
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override;
-	void OnDemoPlayerMessage(void *pData, int Size) override;
+	void OnDemoPlayerSnapshot(const void *pData, int Size) override;
+	void OnDemoPlayerMessage(const void *pData, int Size) override;
 
 	void Update();
 

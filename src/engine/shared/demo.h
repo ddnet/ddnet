@@ -70,8 +70,8 @@ public:
 	{
 	public:
 		virtual ~IListener() = default;
-		virtual void OnDemoPlayerSnapshot(void *pData, int Size) = 0;
-		virtual void OnDemoPlayerMessage(void *pData, int Size) = 0;
+		virtual void OnDemoPlayerSnapshot(const void *pData, int Size) = 0;
+		virtual void OnDemoPlayerMessage(const void *pData, int Size) = 0;
 	};
 
 	class CPlaybackInfo

@@ -40,7 +40,7 @@ public:
 		}
 	}
 
-	int UnpackAndValidateSnapshot(CSnapshot *pFrom, CSnapshotBuffer *pTo)
+	int UnpackAndValidateSnapshot(const CSnapshot *pFrom, CSnapshotBuffer *pTo)
 	{
 		CUnpacker Unpacker;
 		CSnapshotBuilder Builder;
@@ -119,10 +119,10 @@ public:
 		}
 	}
 
-	void OnDemoPlayerSnapshot(void *pData, int Size)
+	void OnDemoPlayerSnapshot(const void *pData, int Size)
 	{
 		CSnapshotBuffer AltSnapBuffer;
-		const int AltSnapSize = UnpackAndValidateSnapshot((CSnapshot *)pData, &AltSnapBuffer);
+		const int AltSnapSize = UnpackAndValidateSnapshot(static_cast<const CSnapshot *>(pData), &AltSnapBuffer);
 		if(AltSnapSize < 0)
 			return;
 
@@ -139,12 +139,12 @@ public:
 	CDemoPlayer *m_pDemoPlayer;
 	CClientSnapshotHandler *m_pClientSnapshotHandler;
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	void OnDemoPlayerSnapshot(const void *pData, int Size) override
 	{
 		m_pClientSnapshotHandler->OnDemoPlayerSnapshot(pData, Size);
 	}
 
-	void OnDemoPlayerMessage(void *pData, int Size) override
+	void OnDemoPlayerMessage(const void *pData, int Size) override
 	{
 		CUnpacker Unpacker;
 		Unpacker.Reset(pData, Size);
