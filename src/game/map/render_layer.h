@@ -153,10 +153,12 @@ protected:
 			m_Width = 0;
 			m_Height = 0;
 			m_BufferContainerIndex = -1;
+			m_BorderBufferContainerIndex = -1;
 			m_IsTextured = false;
 		}
 
 		bool Init(unsigned int Width, unsigned int Height);
+		int UploadTileBuffer(const std::vector<CGraphicTile> &vTiles, const std::vector<CGraphicTileTextureCoords> &vTexCoords);
 		void Unload();
 
 		class CTileVisual
@@ -212,6 +214,7 @@ protected:
 		unsigned int m_Width;
 		unsigned int m_Height;
 		int m_BufferContainerIndex;
+		int m_BorderBufferContainerIndex;
 		bool m_IsTextured;
 	};
 
