@@ -11,6 +11,7 @@
 #include <game/editor/editor.h>
 #include <game/editor/editor_actions.h>
 #include <game/editor/enums.h>
+#include <game/mapitems.h>
 
 #include <iterator>
 #include <numeric>
@@ -1068,8 +1069,8 @@ CUi::EPopupMenuFunctionResult CLayerTiles::RenderProperties(CUIRect *pToolBox)
 	}
 
 	CProperty aProps[] = {
-		{"Width", m_Width, PROPTYPE_INT, 2, 100000},
-		{"Height", m_Height, PROPTYPE_INT, 2, 100000},
+		{"Width", m_Width, PROPTYPE_INT, 2, MAX_TILE_LAYER_DIMENSION},
+		{"Height", m_Height, PROPTYPE_INT, 2, MAX_TILE_LAYER_DIMENSION},
 		{"Shift", 0, PROPTYPE_SHIFT, 0, 0},
 		{"Shift by", Map()->m_ShiftBy, PROPTYPE_INT, 1, 100000},
 		{"Image", m_Image, PROPTYPE_IMAGE, 0, 0},
@@ -1320,8 +1321,8 @@ CUi::EPopupMenuFunctionResult CLayerTiles::RenderCommonProperties(SCommonPropSta
 	}
 
 	CProperty aProps[] = {
-		{"Width", State.m_Width, PROPTYPE_INT, 2, 100000},
-		{"Height", State.m_Height, PROPTYPE_INT, 2, 100000},
+		{"Width", State.m_Width, PROPTYPE_INT, 2, MAX_TILE_LAYER_DIMENSION},
+		{"Height", State.m_Height, PROPTYPE_INT, 2, MAX_TILE_LAYER_DIMENSION},
 		{"Shift", 0, PROPTYPE_SHIFT, 0, 0},
 		{"Shift by", pEditorMap->m_ShiftBy, PROPTYPE_INT, 1, 100000},
 		{"Color", State.m_Color, PROPTYPE_COLOR, 0, 0},

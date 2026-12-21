@@ -25,6 +25,7 @@ class CTexCoords
 public:
 	std::array<uint8_t, 4> m_aTexX;
 	std::array<uint8_t, 4> m_aTexY;
+	uint8_t m_Packed = 0; // Same UVs packed into one byte for regular tiles. Border tiles use the arrays above.
 };
 
 constexpr static CTexCoords CalculateTexCoords(unsigned int Flags)
@@ -44,6 +45,9 @@ constexpr static CTexCoords CalculateTexCoords(unsigned int Flags)
 		std::rotate(std::begin(TexCoord.m_aTexX), std::begin(TexCoord.m_aTexX) + 3, std::end(TexCoord.m_aTexX));
 		std::rotate(std::begin(TexCoord.m_aTexY), std::begin(TexCoord.m_aTexY) + 3, std::end(TexCoord.m_aTexY));
 	}
+	// Two bits per corner, in the order used by the quad index buffer.
+	for(size_t i = 0; i < 4; ++i)
+		TexCoord.m_Packed |= (TexCoord.m_aTexX[i] | (TexCoord.m_aTexY[i] << 1)) << (2 * i);
 	return TexCoord;
 }
 
@@ -58,13 +62,19 @@ constexpr static std::array<CTexCoords, N> MakeTexCoordsTable()
 
 constexpr std::array<CTexCoords, 8> TEX_COORDS_TABLE = MakeTexCoordsTable<8>();
 
+static const CTexCoords &TileTexCoords(unsigned char Flags)
+{
+	const uint8_t TableFlag = (Flags & (TILEFLAG_XFLIP | TILEFLAG_YFLIP)) | ((Flags & TILEFLAG_ROTATE) >> 1);
+	return TEX_COORDS_TABLE[TableFlag];
+}
+
 static void FillTmpTile(CGraphicTile *pTmpTile, CGraphicTileTextureCoords *pTmpTex, unsigned char Flags, unsigned char Index, int x, int y, const ivec2 &Offset, int Scale)
 {
 	if(pTmpTex)
 	{
-		uint8_t TableFlag = (Flags & (TILEFLAG_XFLIP | TILEFLAG_YFLIP)) + ((Flags & TILEFLAG_ROTATE) >> 1);
-		const auto &aTexX = TEX_COORDS_TABLE[TableFlag].m_aTexX;
-		const auto &aTexY = TEX_COORDS_TABLE[TableFlag].m_aTexY;
+		const auto &Coords = TileTexCoords(Flags);
+		const auto &aTexX = Coords.m_aTexX;
+		const auto &aTexY = Coords.m_aTexY;
 
 		pTmpTex->m_TexCoordTopLeft.x = aTexX[0];
 		pTmpTex->m_TexCoordTopLeft.y = aTexY[0];
@@ -97,10 +107,11 @@ static void FillTmpTile(CGraphicTile *pTmpTile, CGraphicTileTextureCoords *pTmpT
 	pTmpTile->m_BottomRight = BottomRight;
 }
 
-static void FillTmpTileSpeedup(CGraphicTile *pTmpTile, CGraphicTileTextureCoords *pTmpTex, unsigned char Flags, int x, int y, const ivec2 &Offset, int Scale, short AngleRotate)
+static void GetSpeedupTexture(int AngleRotate, unsigned char &Index, unsigned char &Flags)
 {
-	int Angle = AngleRotate % 360;
-	FillTmpTile(pTmpTile, pTmpTex, Angle >= 270 ? ROTATION_270 : (Angle >= 180 ? ROTATION_180 : (Angle >= 90 ? ROTATION_90 : 0)), AngleRotate % 90, x, y, Offset, Scale);
+	const int Angle = AngleRotate % 360;
+	Flags = Angle >= 270 ? ROTATION_270 : (Angle >= 180 ? ROTATION_180 : (Angle >= 90 ? ROTATION_90 : 0));
+	Index = AngleRotate % 90;
 }
 
 static bool AddTile(std::vector<CGraphicTile> &vTmpTiles, std::vector<CGraphicTileTextureCoords> &vTmpTileTexCoords, unsigned char Index, unsigned char Flags, int x, int y, bool DoTextureCoords, bool FillSpeedup = false, int AngleRotate = -1, const ivec2 &Offset = ivec2{0, 0}, int Scale = 32)
@@ -118,9 +129,8 @@ static bool AddTile(std::vector<CGraphicTile> &vTmpTiles, std::vector<CGraphicTi
 		pTileTex = &TileTex;
 	}
 	if(FillSpeedup)
-		FillTmpTileSpeedup(&Tile, pTileTex, Flags, x, y, Offset, Scale, AngleRotate);
-	else
-		FillTmpTile(&Tile, pTileTex, Flags, Index, x, y, Offset, Scale);
+		GetSpeedupTexture(AngleRotate, Index, Flags);
+	FillTmpTile(&Tile, pTileTex, Flags, Index, x, y, Offset, Scale);
 
 	return true;
 }
@@ -326,53 +336,19 @@ void CRenderLayerTile::RenderTileLayer(const ColorRGBA &Color, const CRenderLaye
 		// make sure we have any width and height
 		if(X0 < X1 && Y0 < Y1)
 		{
-			// render all visible rows directly, because their start and end are are not offscreen
-			if(X0 == 0 && X1 == (size_t)Visuals.m_Width)
+			std::vector<STileLayerDrawInfo> vDraws;
+			vDraws.reserve(Y1 - Y0);
+			for(size_t y = Y0; y < Y1; ++y)
 			{
-				size_t StartIndex = Y0 * Visuals.m_Width;
-				size_t EndIndex = Y1 * Visuals.m_Width - 1;
-				const auto &Start = Visuals.m_vTilesOfLayer[StartIndex];
-				const auto &End = Visuals.m_vTilesOfLayer[EndIndex];
-				unsigned int NumVertices = ((End.IndexBufferByteOffset() - Start.IndexBufferByteOffset()) / sizeof(unsigned int)) + (End.DoDraw() ? 6lu : 0lu);
-
-				if(NumVertices)
-				{
-					offset_ptr_size ByteOffset = (offset_ptr_size)Start.IndexBufferByteOffset();
-					Graphics()->RenderTileLayer(Visuals.m_BufferContainerIndex, Color, &ByteOffset, &NumVertices, 1);
-				}
+				const auto &Start = Visuals.m_vTilesOfLayer[y * Visuals.m_Width + X0];
+				const auto &End = Visuals.m_vTilesOfLayer[y * Visuals.m_Width + X1 - 1];
+				dbg_assert(End.FirstIndex() >= Start.FirstIndex(), "Tile offsets are not monotone.");
+				const unsigned int IndexCount = End.FirstIndex() - Start.FirstIndex() + (End.DoDraw() ? 6 : 0);
+				if(IndexCount > 0)
+					vDraws.push_back({Start.FirstIndex(), IndexCount, (float)y});
 			}
-			// render slices of rows
-			else
-			{
-				// create the indice buffers we want to draw
-				std::vector<char *> vpIndexOffsets;
-				std::vector<unsigned int> vDrawCounts;
-
-				unsigned long long Reserve = Y1 - Y0 + 1;
-
-				vpIndexOffsets.reserve(Reserve);
-				vDrawCounts.reserve(Reserve);
-				for(size_t RowIndex = Y0; RowIndex < Y1; ++RowIndex)
-				{
-					size_t StartIndex = RowIndex * Visuals.m_Width + X0;
-					size_t EndIndex = RowIndex * Visuals.m_Width + (X1 - 1);
-					const auto &Start = Visuals.m_vTilesOfLayer[StartIndex];
-					const auto &End = Visuals.m_vTilesOfLayer[EndIndex];
-					dbg_assert(End.IndexBufferByteOffset() >= Start.IndexBufferByteOffset(), "Tile offsets are not monotone.");
-					unsigned int NumVertices = ((End.IndexBufferByteOffset() - Start.IndexBufferByteOffset()) / sizeof(unsigned int)) + (End.DoDraw() ? 6lu : 0lu);
-
-					if(NumVertices)
-					{
-						vpIndexOffsets.push_back((offset_ptr_size)Start.IndexBufferByteOffset());
-						vDrawCounts.push_back(NumVertices);
-					}
-				}
-
-				if(!vpIndexOffsets.empty())
-				{
-					Graphics()->RenderTileLayer(Visuals.m_BufferContainerIndex, Color, vpIndexOffsets.data(), vDrawCounts.data(), vpIndexOffsets.size());
-				}
-			}
+			if(!vDraws.empty())
+				Graphics()->RenderTileLayer(Visuals.m_BufferContainerIndex, Color, vDraws.data(), vDraws.size());
 		}
 	}
 
@@ -636,8 +612,7 @@ void CRenderLayerTile::UploadTileData(std::optional<CTileLayerVisuals> &VisualsO
 		return;
 
 	// prepare all visuals for all tile layers
-	std::vector<CGraphicTile> vTmpTiles;
-	std::vector<CGraphicTileTextureCoords> vTmpTileTexCoords;
+	std::vector<STileVertex> vTileVertices;
 	std::vector<CGraphicTile> vTmpBorderTopTiles;
 	std::vector<CGraphicTileTextureCoords> vTmpBorderTopTilesTexCoords;
 	std::vector<CGraphicTile> vTmpBorderLeftTiles;
@@ -664,7 +639,6 @@ void CRenderLayerTile::UploadTileData(std::optional<CTileLayerVisuals> &VisualsO
 
 	if(!DoTextureCoords)
 	{
-		vTmpTiles.reserve((size_t)m_pLayerTilemap->m_Width * m_pLayerTilemap->m_Height);
 		vTmpBorderTopTiles.reserve((size_t)m_pLayerTilemap->m_Width);
 		vTmpBorderBottomTiles.reserve((size_t)m_pLayerTilemap->m_Width);
 		vTmpBorderLeftTiles.reserve((size_t)m_pLayerTilemap->m_Height);
@@ -672,7 +646,6 @@ void CRenderLayerTile::UploadTileData(std::optional<CTileLayerVisuals> &VisualsO
 	}
 	else
 	{
-		vTmpTileTexCoords.reserve((size_t)m_pLayerTilemap->m_Width * m_pLayerTilemap->m_Height);
 		vTmpBorderTopTilesTexCoords.reserve((size_t)m_pLayerTilemap->m_Width);
 		vTmpBorderBottomTilesTexCoords.reserve((size_t)m_pLayerTilemap->m_Width);
 		vTmpBorderLeftTilesTexCoords.reserve((size_t)m_pLayerTilemap->m_Height);
@@ -695,13 +668,21 @@ void CRenderLayerTile::UploadTileData(std::optional<CTileLayerVisuals> &VisualsO
 			int AngleRotate = -1;
 			GetTileData(&Index, &Flags, &AngleRotate, x, y, CurOverlay);
 
-			// the amount of tiles handled before this tile
-			int TilesHandledCount = vTmpTiles.size();
-			Visuals.m_vTilesOfLayer[y * m_pLayerTilemap->m_Width + x].SetIndexBufferByteOffset((offset_ptr32)(TilesHandledCount));
-
-			if(AddTile(vTmpTiles, vTmpTileTexCoords, Index, Flags, x, y, DoTextureCoords, AddAsSpeedup, AngleRotate))
+			auto &Visual = Visuals.m_vTilesOfLayer[y * m_pLayerTilemap->m_Width + x];
+			Visual.SetIndexBufferByteOffset((offset_ptr32)vTileVertices.size());
+			if(Index != 0)
 			{
-				Visuals.m_vTilesOfLayer[y * m_pLayerTilemap->m_Width + x].Draw(true);
+				Visual.Draw(true);
+				STileVertex Vertex{(uint16_t)x, 0, 0};
+				if(DoTextureCoords)
+				{
+					Vertex.m_Index = Index;
+					unsigned char TextureFlags = Flags;
+					if(AddAsSpeedup)
+						GetSpeedupTexture(AngleRotate, Vertex.m_Index, TextureFlags);
+					Vertex.m_TexCoords = TileTexCoords(TextureFlags).m_Packed;
+				}
+				vTileVertices.push_back(Vertex);
 
 				// calculate clip region boundaries based on draws
 				DrawLeft = std::min(DrawLeft, x);
@@ -808,16 +789,36 @@ void CRenderLayerTile::UploadTileData(std::optional<CTileLayerVisuals> &VisualsO
 	AppendBorder(Visuals.m_vBorderLeft, vTmpBorderLeftTiles, vTmpBorderLeftTilesTexCoords);
 	AppendBorder(Visuals.m_vBorderRight, vTmpBorderRightTiles, vTmpBorderRightTilesTexCoords);
 
-	Visuals.m_BufferContainerIndex = Visuals.UploadTileBuffer(vTmpTiles, vTmpTileTexCoords);
-	Visuals.m_BorderBufferContainerIndex = Visuals.UploadTileBuffer(vTmpBorderTiles, vTmpBorderTileTexCoords);
+	Visuals.m_BufferContainerIndex = Visuals.UploadTileBuffer(vTileVertices);
+	Visuals.m_BorderBufferContainerIndex = Visuals.UploadBorderTileBuffer(vTmpBorderTiles, vTmpBorderTileTexCoords);
 
 	// Both buffers use the same quad index buffer.
-	const size_t MaxTiles = std::max(vTmpTiles.size(), vTmpBorderTiles.size());
+	const size_t MaxTiles = std::max(vTileVertices.size(), vTmpBorderTiles.size());
 	if(MaxTiles > 0)
 		Graphics()->IndicesNumRequiredNotify(MaxTiles * 6);
 }
 
-int CRenderLayerTile::CTileLayerVisuals::UploadTileBuffer(const std::vector<CGraphicTile> &vTiles, const std::vector<CGraphicTileTextureCoords> &vTexCoords)
+int CRenderLayerTile::CTileLayerVisuals::UploadTileBuffer(const std::vector<STileVertex> &vTileVertices)
+{
+	if(vTileVertices.empty())
+		return -1;
+
+	// All four vertices share the same data. The vertex shader selects the corner.
+	const size_t UploadDataSize = vTileVertices.size() * 4 * sizeof(STileVertex);
+	auto *pUploadData = static_cast<STileVertex *>(malloc(UploadDataSize));
+	for(size_t i = 0; i < vTileVertices.size(); ++i)
+		std::fill_n(pUploadData + i * 4, 4, vTileVertices[i]);
+
+	SBufferContainerInfo ContainerInfo;
+	ContainerInfo.m_Stride = sizeof(STileVertex);
+	ContainerInfo.m_VertBufferBindingIndex = Graphics()->CreateBufferObject(UploadDataSize, pUploadData, 0, true);
+	ContainerInfo.m_vAttributes.push_back({1, GRAPHICS_TYPE_UNSIGNED_SHORT, false, nullptr, 1});
+	if(m_IsTextured)
+		ContainerInfo.m_vAttributes.push_back({2, GRAPHICS_TYPE_UNSIGNED_BYTE, false, (void *)offsetof(STileVertex, m_TexCoords), 1});
+	return Graphics()->CreateBufferContainer(&ContainerInfo);
+}
+
+int CRenderLayerTile::CTileLayerVisuals::UploadBorderTileBuffer(const std::vector<CGraphicTile> &vTiles, const std::vector<CGraphicTileTextureCoords> &vTexCoords)
 {
 	if(vTiles.empty())
 		return -1;

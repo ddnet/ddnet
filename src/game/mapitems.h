@@ -252,6 +252,9 @@ enum
 static constexpr size_t MAX_MAPIMAGES = 64;
 static constexpr size_t MAX_MAPSOUNDS = 64;
 
+// Buffered tile vertices store the column in 16 bits. Use the same limit for both axes.
+static constexpr int MAX_TILE_LAYER_DIMENSION = (1 << 16) - 2;
+
 typedef ivec2 CPoint; // 22.10 fixed point
 typedef ivec4 CColor;
 

@@ -353,11 +353,8 @@ public:
 		SState m_State;
 		SColorf m_Color; // the color of the whole tilelayer -- already enveloped
 
-		// the char offset of all indices that should be rendered, and the amount of renders
-		char **m_pIndicesOffsets;
-		unsigned int *m_pDrawCount;
-
-		int m_IndicesDrawNum;
+		STileLayerDrawInfo *m_pDraws;
+		size_t m_NumDraws;
 		int m_BufferContainerIndex;
 	};
 
@@ -1179,7 +1176,7 @@ public:
 	void FlushVertices(bool KeepVertices = false) override;
 	void FlushVerticesTex3D() override;
 
-	void RenderTileLayer(int BufferContainerIndex, const ColorRGBA &Color, char **pOffsets, unsigned int *pIndicedVertexDrawNum, size_t NumIndicesOffset) override;
+	void RenderTileLayer(int BufferContainerIndex, const ColorRGBA &Color, const STileLayerDrawInfo *pDraws, size_t NumDraws) override;
 	void RenderBorderTiles(int BufferContainerIndex, const ColorRGBA &Color, char *pIndexBufferOffset, const vec2 &Offset, const vec2 &Scale, uint32_t DrawNum) override;
 	void RenderQuadLayer(int BufferContainerIndex, SQuadRenderInfo *pQuadInfo, size_t QuadNum, int QuadOffset, bool Grouped = false) override;
 	void RenderText(int BufferContainerIndex, int TextQuadNum, int TextureSize, int TextureTextIndex, int TextureTextOutlineIndex, const ColorRGBA &TextColor, const ColorRGBA &TextOutlineColor) override;

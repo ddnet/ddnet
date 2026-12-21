@@ -215,6 +215,7 @@ bool CCommandProcessorFragment_OpenGL3_3::Cmd_Init(const SCommand_Init *pCommand
 
 		m_pTileProgram->m_LocPos = m_pTileProgram->GetUniformLoc("gPos");
 		m_pTileProgram->m_LocColor = m_pTileProgram->GetUniformLoc("gVertColor");
+		m_pTileProgram->m_LocY = m_pTileProgram->GetUniformLoc("gY");
 	}
 	{
 		CGLSL VertexShader;
@@ -234,6 +235,7 @@ bool CCommandProcessorFragment_OpenGL3_3::Cmd_Init(const SCommand_Init *pCommand
 		m_pTileProgramTextured->m_LocPos = m_pTileProgramTextured->GetUniformLoc("gPos");
 		m_pTileProgramTextured->m_LocTextureSampler = m_pTileProgramTextured->GetUniformLoc("gTextureSampler");
 		m_pTileProgramTextured->m_LocColor = m_pTileProgramTextured->GetUniformLoc("gVertColor");
+		m_pTileProgramTextured->m_LocY = m_pTileProgramTextured->GetUniformLoc("gY");
 	}
 	{
 		CGLSL VertexShader;
@@ -1100,7 +1102,7 @@ void CCommandProcessorFragment_OpenGL3_3::Cmd_RenderTileLayer(const CCommandBuff
 	if(BufferContainer.m_VertArrayId == 0)
 		return;
 
-	if(pCommand->m_IndicesDrawNum == 0)
+	if(pCommand->m_NumDraws == 0)
 	{
 		return; // nothing to draw
 	}
@@ -1126,9 +1128,11 @@ void CCommandProcessorFragment_OpenGL3_3::Cmd_RenderTileLayer(const CCommandBuff
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_QuadDrawIndexBufferId);
 		BufferContainer.m_LastIndexBufferBound = m_QuadDrawIndexBufferId;
 	}
-	for(int i = 0; i < pCommand->m_IndicesDrawNum; ++i)
+	for(size_t i = 0; i < pCommand->m_NumDraws; ++i)
 	{
-		glDrawElements(GL_TRIANGLES, pCommand->m_pDrawCount[i], GL_UNSIGNED_INT, pCommand->m_pIndicesOffsets[i]);
+		const auto &Draw = pCommand->m_pDraws[i];
+		pProgram->SetUniform(pProgram->m_LocY, Draw.m_Y);
+		glDrawElements(GL_TRIANGLES, Draw.m_IndexCount, GL_UNSIGNED_INT, (const void *)(Draw.m_FirstIndex * sizeof(uint32_t)));
 	}
 }
 

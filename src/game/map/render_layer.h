@@ -158,7 +158,8 @@ protected:
 		}
 
 		bool Init(unsigned int Width, unsigned int Height);
-		int UploadTileBuffer(const std::vector<CGraphicTile> &vTiles, const std::vector<CGraphicTileTextureCoords> &vTexCoords);
+		int UploadTileBuffer(const std::vector<STileVertex> &vTileVertices);
+		int UploadBorderTileBuffer(const std::vector<CGraphicTile> &vTiles, const std::vector<CGraphicTileTextureCoords> &vTexCoords);
 		void Unload();
 
 		class CTileVisual
@@ -181,9 +182,14 @@ protected:
 				m_IndexBufferByteOffset = (SetDraw ? 0x10000000 : (offset_ptr32)0) | (m_IndexBufferByteOffset & 0xEFFFFFFF);
 			}
 
+			unsigned int FirstIndex() const
+			{
+				return (m_IndexBufferByteOffset & 0xEFFFFFFF) * 6;
+			}
+
 			offset_ptr IndexBufferByteOffset() const
 			{
-				return ((offset_ptr)(m_IndexBufferByteOffset & 0xEFFFFFFF) * 6 * sizeof(uint32_t));
+				return FirstIndex() * sizeof(uint32_t);
 			}
 
 			void SetIndexBufferByteOffset(offset_ptr32 IndexBufferByteOff)
