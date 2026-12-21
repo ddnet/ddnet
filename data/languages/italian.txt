@@ -1131,7 +1131,7 @@ Delete folder
 == Cancella cartella
 
 Download community skins
-== Scarica skin comunitá
+== Scarica le skin della community
 
 Choose default eyes when joining a server
 == Scegli degli occhi di default quando entri in un server
@@ -1240,7 +1240,7 @@ When you cross the start line, show a ghost tee replicating the movements of you
 == Quando attraversi la linea di partenza, mostra una maglietta fantasma che riproduce i movimenti del tuo miglior tempo
 
 Opacity
-== Opacitá
+== Opacità
 
 Adjust the opacity of entities belonging to other teams, such as tees and name plates
 == Regola l'opacità delle entità appartenenti ad altri team, come magliette e targhette
@@ -1290,35 +1290,35 @@ Add friend
 
 [Graphics error]
 Failed during initialization. Try to change gfx_backend to OpenGL or Vulkan in settings_ddnet.cfg in the config directory and try again.
-== 
+== Errore durante l'inizializzazione. Prova a cambiare gfx_backend in OpenGL o settings_ddnet.cfg nella cartella di configurazione e riprova.
 
 [Graphics error]
 Out of VRAM. Try setting 'cl_skins_loaded_max' to a lower value or remove custom assets (skins, entities, etc.), especially those with high resolution.
-== 
+== VRAM esaurita. Prova a impostare 'cl_skins_loaded_max' su un valore più basso o a rimuovere gli asset personalizzati (skin, entità, ecc.), soprattutto quelli ad alta risoluzione.
 
 [Graphics error]
 An error during command recording occurred. Try to update your GPU drivers.
-== 
+== Si è verificato un errore durante la registrazione dei comandi. Prova ad aggiornare i driver della GPU.
 
 [Graphics error]
 A render command failed. Try to update your GPU drivers.
-== 
+== Un comando di rendering non è riuscito. Prova ad aggiornare i driver della GPU.
 
 [Graphics error]
 Submitting the render commands failed. Try to update your GPU drivers.
-== 
+== L'invio dei comandi di rendering non è riuscito. Prova ad aggiornare i driver della GPU.
 
 [Graphics error]
 Failed to swap framebuffers. Try to update your GPU drivers.
-== 
+== Lo scambio dei framebuffers non è riuscito. Prova ad aggiornare i driver della GPU.
 
 [Graphics error]
 Unknown error. Try to change gfx_backend to OpenGL or Vulkan in settings_ddnet.cfg in the config directory and try again.
-== 
+== Errore sconosciuto. Prova a cambiare gfx_backend con OpenGL o Vulkan in settings_ddnet.cfg nella cartella di configurazione e riprova.
 
 [Graphics error]
 Could not initialize the given graphics backend, reverting to the default backend now.
-== 
+== Non è stato possibile inizializzare il backend grafico specificato, verrà ripristinato ora il backend predefinito.
 
 [Graphics error]
 Could not initialize the given graphics backend, this is probably because you didn't install the driver of the integrated graphics card.
@@ -1328,19 +1328,19 @@ Could not resolve connect address '%s'. See local console for details.
 == 
 
 Connect address error
-== 
+== Errore dell'indirizzo di connessione
 
 Press Ctrl+Shift+G to disable debug graphs.
 == 
 
 Could not save downloaded map. Try manually deleting this file: %s
-== 
+== Non è stato possibile salvare la mappa scaricata. Prova a eliminare manualmente questo file: %s
 
 Could not connect dummy
-== 
+== Non è stato possibile connettere il dummy
 
 Error playing demo
-== 
+== Errore riproduzione demo
 
 Failed saving the replay!
 == 

@@ -1353,7 +1353,7 @@ Open the directory that contains the configuration and user files
 == Öppna mappen som innehåller konfigurationen och användarfiler
 
 Open the directory to add custom themes
-== Öppna mappen för att lägga till egna teman
+== Öppna katalogen för att lägga till egna teman
 
 Loading skin files
 == Laddar skin filer
@@ -1751,7 +1751,7 @@ Show hook strength icon indicator
 == Visa hook styrka med en ikon
 
 Show hook strength number indicator
-== Visa hook styrka med ett nummer
+== Visa sifferindikator för änterhaksstyrka
 
 Show own player's hook collision line
 == Visa din egen hook kollisions linje
@@ -2138,7 +2138,7 @@ All
 == Alla
 
 Preview dummy's name plate
-== Förhandsvisning av namnskylt för dummy
+== Förhandsvisa dockans namnskylt
 
 [Graphics error]
 Out of VRAM. Try setting 'cl_skins_loaded_max' to a lower value or remove custom assets (skins, entities, etc.), especially those with high resolution.
@@ -2450,276 +2450,276 @@ Add friend
 == Lägg till kompis
 
 Team save in progress. You'll be able to load with '/load %s'
-== 
+== Lagets sparning pågår. Du kan läsa in den med '/load %s'
 
 Team save in progress. You'll be able to load with '/load %s' if save is successful or with '/load %s' if it fails
-== 
+== Lagets sparning pågår. Du kan läsa in den med '/load %s' om sparningen lyckas eller med '/load %s' om den misslyckas
 
 Team successfully saved by %s. The database connection failed, using generated save code instead to avoid collisions. Use '/load %s' to continue
-== 
+== Lagets spel sparades av %s. Databasanslutningen misslyckades, så en genererad sparningskod används för att undvika kollisioner. Använd '/load %s' för att fortsätta
 
 Team successfully saved by %s. The database connection failed, using generated save code instead to avoid collisions. Use '/load %s' on %s to continue
-== 
+== Lagets spel sparades av %s. Databasanslutningen misslyckades, så en genererad sparningskod används för att undvika kollisioner. Använd '/load %s' på %s för att fortsätta
 
 Save failed!
-== 
+== Kunde inte spara!
 
 Hold Shift to be more precise.
-== 
+== Håll ned Shift för att vara mer precis.
 
 Dummy is not connected
-== 
+== Dockan är inte ansluten
 
 [Important alert message]
 Tap to dismiss…
-== 
+== Tryck för att stänga …
 
 [Important alert message]
 Press Esc or Tab to dismiss…
-== 
+== Tryck på Esc eller Tab för att stänga …
 
 Server alert
-== 
+== Servermeddelande
 
 Moderator alert
-== 
+== Moderatorsmeddelande
 
 Initializing layers
-== 
+== Initierar lager
 
 Joining Tutorial server
-== 
+== Ansluter till handledningsserver
 
 There's an unsaved change in the touch controls editor, you might want to save it.
-== 
+== Det finns en osparad ändring i redigeraren för pekreglage. Du kanske vill spara den.
 
 You will be disconnected from the server.
-== 
+== Du kommer att kopplas bort från servern.
 
 There are no Tutorial servers available
-== 
+== Inga handledningsservrar är tillgängliga
 
 Retrying…
-== 
+== Försöker igen …
 
 Error joining Tutorial server
-== 
+== Fel vid anslutning till handledningsserver
 
 Could not find a Tutorial server. Check your internet connection.
-== 
+== Kunde inte hitta en handledningsserver. Kontrollera internetanslutningen.
 
 You're playing on a local server because no online Tutorial server could be found.\n\nYour record will only be saved locally.
-== 
+== Du spelar på en lokal server eftersom ingen handledningsserver på nätet kunde hittas.\n\nDitt rekord sparas bara lokalt.
 
 Could not find online Tutorial server.\nStarting and connecting to local server…
-== 
+== Kunde inte hitta en handledningsserver på nätet.\nStartar och ansluter till en lokal server …
 
 Waiting for local server to stop…
-== 
+== Väntar på att den lokala servern ska stoppas …
 
 Waiting for local server to start…
-== 
+== Väntar på att den lokala servern ska starta …
 
 Start and connect to local server
-== 
+== Starta och anslut till lokal server
 
 Error loading communities
-== 
+== Fel vid inläsning av gemenskaper
 
 Click to remove this community from your favorites.
-== 
+== Klicka för att ta bort gemenskapen från dina favoriter.
 
 Click to add this community to your favorites.
-== 
+== Klicka för att lägga till gemenskapen bland dina favoriter.
 
 Refresh the demo list
-== 
+== Uppdatera demolistan
 
 Open the selected folder
-== 
+== Öppna den valda mappen
 
 Play the selected demo
-== 
+== Spela upp den valda demon
 
 Are you sure that you want to disconnect and play this demo?
-== 
+== Vill du verkligen koppla från och spela upp den här demon?
 
 Info
-== 
+== Information
 
 Button browser
-== 
+== Knappbläddrare
 
 You can select buttons directly in the list below, or long press on a touch button on the screen to select it. You can also move and resize buttons by touch.
-== 
+== Du kan välja knappar direkt i listan nedan eller genom att hålla ned en pekknapp på skärmen. Du kan också flytta och ändra storlek på knapparna genom att dra i dem.
 
 [Direct touch input]
 Relative aim
-== 
+== Relativ siktning
 
 Preview visibilities
-== 
+== Förhandsvisa synlighet
 
 You can manage your touch controls settings on this page. Only changes that are saved will be available after restarting the client. You can share your touch controls with others by exporting them to the clipboard.\n\nYou can find more detailed information about the touch controls on the DDNet Wiki.
-== 
+== På den här sidan kan du hantera inställningarna för pekreglagen. Bara sparade ändringar finns kvar när klienten startas om. Du kan dela dina pekreglage med andra genom att exportera dem till urklipp.\n\nMer information om pekreglagen finns på DDNet-wikin.
 
 Open DDNet Wiki
-== 
+== Öppna DDNet-wikin
 
 [Predefined touch button behaviors]
 Joystick Relative Aim
-== 
+== Relativ siktning med styrspak
 
 Buttons with this behavior execute console commands like regular key binds.
-== 
+== Knappar med detta beteende kör konsolkommandon som vanliga tangentbindningar.
 
 Buttons with this behavior cycle between executing one of two or more specified commands.
-== 
+== Knappar med detta beteende växlar mellan att köra ett av två eller flera angivna kommandon.
 
 Buttons with this behavior execute some predefined actions.
-== 
+== Knappar med detta beteende utför vissa fördefinierade åtgärder.
 
 Opens the ingame menu immediately when released.
-== 
+== Öppnar spelmenyn direkt när knappen släpps.
 
 The extra menu button which toggles visibility of buttons with "Extra Menu" visibilities. Also opens the ingame menu on long press.
-== 
+== Knappen för extramenyn växlar synligheten för knappar med synligheten ”Extra menu”. Öppnar också spelmenyn vid långt tryck.
 
 Opens the emoticon selector (this does not work with binds).
-== 
+== Öppnar väljaren för uttryck (fungerar inte med tangentbindningar).
 
 Opens the spectator menu (this does not work with binds).
-== 
+== Öppnar åskådarmenyn (fungerar inte med tangentbindningar).
 
 Swaps the active action (fire and hook) for direct touch input and virtual joysticks.
-== 
+== Växlar aktiv åtgärd (eld och änterhake) för direkt pekinmatning och virtuella styrspakar.
 
 Uses the active action with the current aiming position.
-== 
+== Använder den aktiva åtgärden med den aktuella siktespositionen.
 
 Virtual joystick which uses the active action.
-== 
+== Virtuell styrspak som använder den aktiva åtgärden.
 
 Virtual joystick which only aims without using an action.
-== 
+== Virtuell styrspak som bara siktar utan att använda någon åtgärd.
 
 Virtual joystick which only aims and moves the mouse pointer relatively.
-== 
+== Virtuell styrspak som bara siktar och flyttar muspekaren relativt.
 
 Virtual joystick which always uses fire.
-== 
+== Virtuell styrspak som alltid skjuter.
 
 Virtual joystick which always uses hook.
-== 
+== Virtuell styrspak som alltid använder änterhaken.
 
 Player is ingame, i.e. not spectating.
-== 
+== Spelaren är med i spelet och är alltså inte åskådare.
 
 Zoom is allowed on this server.
-== 
+== Zoomning är tillåten på den här servern.
 
 A vote is currently active.
-== 
+== En omröstning pågår.
 
 Dummy is allowed on this server.
-== 
+== En docka är tillåten på den här servern.
 
 Dummy is currently connected.
-== 
+== Dockan är ansluten.
 
 Player is currently authed in rcon.
-== 
+== Spelaren är autentiserad i fjärrkonsolen.
 
 Demo player is currently active.
-== 
+== Demospelaren är aktiv.
 
 The extra menu with the given number is activated.
-== 
+== Extramenyn med det angivna numret är aktiverad.
 
 Credits
-== 
+== Tack till
 
 Colors of the hook collision line:
-== 
+== Färger för änterhakens kollisionslinje:
 
 [Hook collision line color]
 When nothing is hookable
-== 
+== När inget kan fästas
 
 [Hook collision line color]
 When something is hookable
-== 
+== När något kan fästas
 
 [Hook collision line color]
 When a Tee is hookable
-== 
+== När en Tee kan fästas
 
 [Hook collision line color]
 Hook collision line tip
-== 
+== Ände på änterhakens kollisionslinje
 
 Teleport to cursor
-== 
+== Teleportera till pekaren
 
 Teleport dummy to cursor
-== 
+== Teleportera dockan till pekaren
 
 Scoreboard cursor
-== 
+== Markör på resultattavlan
 
 Practice
-== 
+== Övning
 
 Show background quads
-== 
+== Visa bakgrundsytor
 
 Prediction margin
-== 
+== Förutsägelsemarginal
 
 Predict events (experimental)
-== 
+== Förutsäg händelser (experimentellt)
 
 [AntiPing: predict other players]
 Off
-== 
+== Av
 
 [AntiPing: predict other players]
 All
-== 
+== Alla
 
 [AntiPing: predict other players]
 Interact
-== 
+== Interagera
 
 Always predict frozen players
-== 
+== Förutsäg alltid frusna spelare
 
 Update Rate
-== 
+== Uppdateringsfrekvens
 
 Save power by lowering update rate (higher input latency)
-== 
+== Spara ström genom att sänka uppdateringsfrekvensen (högre inmatningsfördröjning)
 
 No country flags match your filter criteria
-== 
+== Inga landsflaggor matchar dina filter
 
 Join
-== 
+== Gå med
 
 not bound
-== 
+== inte bunden
 
 Show cursor
-== 
+== Visa pekare
 
 Unmute
-== 
+== Slå på ljudet
 
 Mute
-== 
+== Stäng av ljudet
 
 Unmute emoticons
-== 
+== Slå på ljudet för uttryck
 
 Mute emoticons
-== 
+== Stäng av ljudet för uttryck

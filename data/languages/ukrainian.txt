@@ -959,7 +959,7 @@ Join blue
 == До синіх
 
 Join game
-== Приєднатися
+== Приєднатися до гри
 
 Join red
 == До червоних
@@ -2691,35 +2691,35 @@ No country flags match your filter criteria
 == Немає прапорів країн, що відповідають вашим критеріям
 
 Hold Shift to be more precise.
-== 
+== Утримуйте Shift для більшої точності.
 
 Dummy is not connected
-== 
+== Даммі не підключено
 
 [Important alert message]
 Tap to dismiss…
-== 
+== Торкніться, щоб прибрати…
 
 Initializing layers
-== 
+== Ініціалізація шарів
 
 Credits
-== 
+== Розробники
 
 Teleport to cursor
-== 
+== Телепортуватися до курсора
 
 Teleport dummy to cursor
-== 
+== Телепортувати даммі до курсору
 
 Practice
-== 
+== Практика
 
 Join
-== 
+== Приєднатися
 
 not bound
-== 
+== Не прив'язано
 
 Show cursor
-== 
+== Показати курсор
