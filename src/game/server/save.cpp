@@ -82,12 +82,12 @@ void CSaveTee::Save(CCharacter *pChr, bool AddPenalty)
 	m_TuneZone = pChr->m_TuneZone;
 	m_TuneZoneOld = pChr->m_TuneZoneOld;
 
-	if(pChr->m_StartTime)
+	if(pChr->m_DDRaceState != ERaceState::NONE)
 		m_Time = pChr->Server()->Tick() - pChr->m_StartTime;
 	else
 		m_Time = 0;
 
-	if(AddPenalty && pChr->m_StartTime)
+	if(AddPenalty && pChr->m_DDRaceState != ERaceState::NONE)
 		m_Time += g_Config.m_SvSaveSwapGamesPenalty * pChr->Server()->TickSpeed();
 
 	m_Pos = pChr->m_Pos;
@@ -196,8 +196,10 @@ bool CSaveTee::Load(CCharacter *pChr, std::optional<int> Team)
 	pChr->m_TuneZone = m_TuneZone;
 	pChr->m_TuneZoneOld = m_TuneZoneOld;
 
-	if(m_Time)
+	if(pChr->m_DDRaceState != ERaceState::NONE)
 		pChr->m_StartTime = pChr->Server()->Tick() - m_Time;
+	else
+		pChr->m_StartTime = 0;
 
 	pChr->m_Pos = m_Pos;
 	pChr->m_PrevPos = m_PrevPos;
