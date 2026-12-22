@@ -33,9 +33,6 @@ void CGameContext::ConInfo(IConsole::IResult *pResult, void *pUserData)
 void CGameContext::ConList(IConsole::IResult *pResult, void *pUserData)
 {
 	CGameContext *pSelf = (CGameContext *)pUserData;
-	int ClientId = pResult->m_ClientId;
-	if(!CheckClientId(ClientId))
-		return;
 
 	if(pResult->NumArguments() > 0)
 		pSelf->List(pResult->GetString(0));
