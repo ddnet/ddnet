@@ -8,7 +8,7 @@ if(NOT PREFER_BUNDLED_LIBS)
   endif()
 endif()
 
-if(PREFER_BUNDLED_LIBS AND TARGET_OS STREQUAL "android")
+if(PREFER_BUNDLED_LIBS AND (TARGET_OS STREQUAL "android" OR TARGET_OS STREQUAL "ios" OR TARGET_OS STREQUAL "mac"))
   set_extra_dirs_lib(CRYPTO boringssl)
   find_library(CRYPTO_LIBRARY
     NAMES crypto

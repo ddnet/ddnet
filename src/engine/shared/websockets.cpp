@@ -528,6 +528,7 @@ int websocket_send(int socket, const unsigned char *data, size_t size, const NET
 		lws_client_connect_info ccinfo = {};
 		ccinfo.context = context;
 		ccinfo.address = addr_str;
+		ccinfo.host = addr_str;
 		ccinfo.port = addr->port;
 		ccinfo.protocol = protocols[0].name;
 		lws *wsi = lws_client_connect_via_info(&ccinfo);
