@@ -1916,6 +1916,10 @@ void CGameContext::OnClientDrop(int ClientId, const char *pReason)
 	{
 		m_VoteCreator = -1;
 	}
+	if(m_VoteVictim == ClientId)
+	{
+		m_VoteVictim = -1;
+	}
 
 	// update spectator modes
 	for(auto &pPlayer : m_apPlayers)
