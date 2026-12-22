@@ -583,7 +583,7 @@ void CGameTeams::KillTeam(int Team, int NewStrongId, int ExceptId)
 
 bool CGameTeams::TeamFinished(int Team)
 {
-	if(m_aTeamState[Team] != ETeamState::STARTED)
+	if(m_aTeamState[Team] != ETeamState::STARTED || GetSaving(Team))
 	{
 		return false;
 	}
