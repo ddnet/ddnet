@@ -1322,16 +1322,16 @@ Could not initialize the given graphics backend, reverting to the default backen
 
 [Graphics error]
 Could not initialize the given graphics backend, this is probably because you didn't install the driver of the integrated graphics card.
-== 
+== Non è stato possibile inizializzare il backend grafico specificato, probabilmente perché non hai installato il driver della scheda grafica integrata.
 
 Could not resolve connect address '%s'. See local console for details.
-== 
+== Non è stato possibile risolvere l'indirizzo di connessione '%s'. Consulta la console locale per ulteriori dettagli.
 
 Connect address error
 == Errore dell'indirizzo di connessione
 
 Press Ctrl+Shift+G to disable debug graphs.
-== 
+== Premi Ctrl+Shift+G per disabilitare i grafici di debug.
 
 Could not save downloaded map. Try manually deleting this file: %s
 == Non è stato possibile salvare la mappa scaricata. Prova a eliminare manualmente questo file: %s
@@ -1343,28 +1343,28 @@ Error playing demo
 == Errore riproduzione demo
 
 Failed saving the replay!
-== 
+== Impossibile salvare il replay!
 
 Saving settings to '%s' failed
-== 
+== Impossibile salvare le impostazioni in '%s'
 
 Error saving settings
-== 
+== Errore nel salvataggio delle impostazioni
 
 No demo with this filename exists
-== 
+== Non esiste una demo con questo nome
 
 The width of texture %s is not divisible by %d, or the height is not divisible by %d, which might cause visual bugs.
-== 
+== La larghezza della texture %s non è divisibile per %d, o l'altezza non è divisibile per %d, ciò potrebbe causare dei bug visivi.
 
 "%s" is not compatible with pnglite and cannot be loaded by old DDNet versions:
-== 
+== "%s" non è compatibile con pnglite e non può essere caricato da vecchie versioni di DDNet:
 
 The format of texture %s is not RGBA which will cause visual bugs.
 == 
 
 Loading demo file from storage
-== 
+== Caricando il file demo dall'archivio
 
 Some fonts could not be loaded. Check the local console for details.
 == 
