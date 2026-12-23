@@ -20,6 +20,11 @@ SEditResult<E> CEditor::DoPropertiesWithState(CUIRect *pToolBox, CProperty *pPro
 
 	for(int i = 0; pProps[i].m_pName; i++)
 	{
+		if(!pProps[i].m_Visible)
+		{
+			continue;
+		}
+
 		const ColorRGBA *pColor = i >= (int)vColors.size() ? &ms_DefaultPropColor : &vColors[i];
 
 		CUIRect Slot;

@@ -87,6 +87,7 @@ public:
 	int m_Type;
 	int m_Min;
 	int m_Max;
+	bool m_Visible = true;
 };
 
 enum
