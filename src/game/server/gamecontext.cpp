@@ -32,6 +32,7 @@
 #include <engine/shared/json.h>
 #include <engine/shared/linereader.h>
 #include <engine/shared/memheap.h>
+#include <engine/shared/network.h>
 #include <engine/shared/protocol.h>
 #include <engine/shared/protocolglue.h>
 #include <engine/storage.h>
@@ -666,12 +667,18 @@ void CGameContext::CallVote(int ClientId, const char *pDesc, const char *pCmd, c
 	Server()->SendPackMsg(&Msg, MSGFLAG_VITAL, ClientId);
 }
 
+// One byte message id, UUID of extended messages (chat messages have smaller integers instead) and the null-terminated text must fit into one network chunk
+static constexpr int MAX_MESSAGE_TEXT_SIZE = NET_MAX_CHUNK_SIZE - 1 - sizeof(CUuid);
+
 void CGameContext::SendChatTarget(int To, const char *pText, int VersionFlags) const
 {
+	char aText[MAX_MESSAGE_TEXT_SIZE];
+	str_copy(aText, pText);
+
 	CNetMsg_Sv_Chat Msg;
 	Msg.m_Team = 0;
 	Msg.m_ClientId = -1;
-	Msg.m_pMessage = pText;
+	Msg.m_pMessage = aText;
 
 	if(g_Config.m_SvDemoChat)
 		Server()->SendPackMsg(&Msg, MSGFLAG_NOSEND, SERVER_DEMO_CLIENT);
@@ -833,6 +840,9 @@ void CGameContext::SendSettings(int ClientId) const
 
 void CGameContext::SendServerAlert(const char *pMessage)
 {
+	char aMessage[MAX_MESSAGE_TEXT_SIZE];
+	str_copy(aMessage, pMessage);
+
 	for(int ClientId = 0; ClientId < Server()->MaxClients(); ClientId++)
 	{
 		if(!m_apPlayers[ClientId])
@@ -843,14 +853,14 @@ void CGameContext::SendServerAlert(const char *pMessage)
 		if(m_apPlayers[ClientId]->GetClientVersion() >= VERSION_DDNET_IMPORTANT_ALERT)
 		{
 			CNetMsg_Sv_ServerAlert Msg;
-			Msg.m_pMessage = pMessage;
+			Msg.m_pMessage = aMessage;
 			Server()->SendPackMsg(&Msg, MSGFLAG_VITAL | MSGFLAG_NORECORD, ClientId);
 		}
 		else
 		{
 			char aBroadcastText[1024 + 32];
 			str_copy(aBroadcastText, "SERVER ALERT\n\n");
-			str_append(aBroadcastText, pMessage);
+			str_append(aBroadcastText, aMessage);
 			SendBroadcast(aBroadcastText, ClientId, true);
 		}
 	}
@@ -859,7 +869,7 @@ void CGameContext::SendServerAlert(const char *pMessage)
 	// TODO: Workaround https://github.com/ddnet/ddnet/issues/11144 by using client ID 0,
 	//       otherwise the message is recorded multiple times.
 	CNetMsg_Sv_ServerAlert Msg;
-	Msg.m_pMessage = pMessage;
+	Msg.m_pMessage = aMessage;
 	Server()->SendPackMsg(&Msg, MSGFLAG_NOSEND, 0);
 }
 
@@ -868,11 +878,14 @@ void CGameContext::SendModeratorAlert(int ToClientId, const char *pMessage)
 	dbg_assert(in_range(ToClientId, 0, MAX_CLIENTS - 1), "SendImportantAlert ToClientId invalid: %d", ToClientId);
 	dbg_assert(m_apPlayers[ToClientId] != nullptr, "Client not online: %d", ToClientId);
 
+	char aMessage[MAX_MESSAGE_TEXT_SIZE];
+	str_copy(aMessage, pMessage);
+
 	const int ClientVersion = m_apPlayers[ToClientId]->GetClientVersion();
 	if(ClientVersion >= VERSION_DDNET_IMPORTANT_ALERT)
 	{
 		CNetMsg_Sv_ModeratorAlert Msg;
-		Msg.m_pMessage = pMessage;
+		Msg.m_pMessage = aMessage;
 		Server()->SendPackMsg(&Msg, MSGFLAG_VITAL | MSGFLAG_NORECORD, ToClientId);
 
 		if(ClientVersion < VERSION_DDNET_IMPORTANT_ALERT_DUMMY_FIXED)
@@ -884,7 +897,7 @@ void CGameContext::SendModeratorAlert(int ToClientId, const char *pMessage)
 	{
 		char aBroadcastText[1024 + 32];
 		str_copy(aBroadcastText, "MODERATOR ALERT\n\n");
-		str_append(aBroadcastText, pMessage);
+		str_append(aBroadcastText, aMessage);
 		SendBroadcast(aBroadcastText, ToClientId, true);
 		log_info("moderator_alert", "Notice: player uses an old client version and may not see moderator alerts: %s (ID %d)", Server()->ClientName(ToClientId), ToClientId);
 	}
@@ -892,8 +905,11 @@ void CGameContext::SendModeratorAlert(int ToClientId, const char *pMessage)
 
 void CGameContext::SendBroadcast(const char *pText, int ClientId, bool IsImportant)
 {
+	char aText[MAX_MESSAGE_TEXT_SIZE];
+	str_copy(aText, pText);
+
 	CNetMsg_Sv_Broadcast Msg;
-	Msg.m_pMessage = pText;
+	Msg.m_pMessage = aText;
 
 	if(ClientId == -1)
 	{
