@@ -143,7 +143,7 @@ bool CSqliteConnection::ConnectImpl(char *pError, int ErrorSize)
 	}
 
 	// wait for database to unlock so we don't have to handle SQLITE_BUSY errors
-	sqlite3_busy_timeout(m_pDb, -1);
+	sqlite3_busy_timeout(m_pDb, 10000);
 
 	if(m_Setup)
 	{
