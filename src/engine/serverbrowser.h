@@ -407,44 +407,92 @@ struct SServerBrowserSearchHighlight
 	int m_Len;
 };
 
-/** Calls Callback(const char *pGroup) for each ';'-separated OR-group. */
+/** Finds the next unescaped Delimiter in [pStart, pEnd), or nullptr if there is none. */
+inline const char *ServerBrowserSearchFindDelimiter(const char *pStart, const char *pEnd, char Delimiter)
+{
+	for(const char *p = pStart; p < pEnd; ++p)
+	{
+		if(*p == '\\' && p + 1 < pEnd)
+		{
+			++p; // skip escaped character
+			continue;
+		}
+		if(*p == Delimiter)
+			return p;
+	}
+	return nullptr;
+}
+
+/**
+ * Copies [pStart, pEnd) to pOut, resolving the escapes \\, \& and \; to their
+ * literal characters. A backslash before any other character is kept literal.
+ */
+inline void ServerBrowserSearchUnescape(char *pOut, int OutSize, const char *pStart, const char *pEnd)
+{
+	int OutLen = 0;
+	for(const char *p = pStart; p < pEnd && OutLen + 1 < OutSize; ++p)
+	{
+		if(*p == '\\' && p + 1 < pEnd &&
+			(p[1] == '\\' || p[1] == '&' || p[1] == ';'))
+		{
+			++p;
+		}
+		pOut[OutLen++] = *p;
+	}
+	pOut[OutLen] = '\0';
+}
+
+/** Calls Callback(const char *pGroup, int GroupLen) for each unescaped ';'-separated OR-group. */
 template<typename F>
 void ForEachServerBrowserSearchGroup(const char *pSearchString, F &&Callback)
 {
-	char aGroup[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
-	const char *pGroup = pSearchString;
-	while((pGroup = str_next_token(pGroup, IServerBrowser::SEARCH_EXCLUDE_TOKEN, aGroup, sizeof(aGroup))))
-		Callback(aGroup);
+	const char *pStart = pSearchString;
+	const char *pEnd = pSearchString + str_length(pSearchString);
+	while(true)
+	{
+		const char *pDelimiter = ServerBrowserSearchFindDelimiter(pStart, pEnd, IServerBrowser::SEARCH_EXCLUDE_TOKEN[0]);
+		Callback(pStart, (int)((pDelimiter != nullptr ? pDelimiter : pEnd) - pStart));
+		if(pDelimiter == nullptr)
+			break;
+		pStart = pDelimiter + 1;
+	}
 }
 
 /**
  * Calls Callback(const char *pCondition, bool Exact) for each non-empty
- * '&'-separated AND-condition within pGroup. Whitespaces around conditions are
- * trimmed while inner spaces are preserved; surrounding quotes request an exact match.
+ * '&'-separated AND-condition within [pGroup, pGroup + GroupLen). Escapes are
+ * resolved, whitespaces around conditions are trimmed while inner spaces are
+ * preserved, and surrounding quotes request an exact match.
  */
 template<typename F>
-void ForEachServerBrowserSearchCondition(const char *pGroup, F &&Callback)
+void ForEachServerBrowserSearchCondition(const char *pGroup, int GroupLen, F &&Callback)
 {
+	const char *pStart = pGroup;
+	const char *pEnd = pGroup + GroupLen;
 	char aRaw[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
 	char aCondition[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
-	const char *pCondition = pGroup;
-	while((pCondition = str_next_token(pCondition, IServerBrowser::SEARCH_AND_TOKEN, aRaw, sizeof(aRaw))))
+	while(true)
 	{
+		const char *pDelimiter = ServerBrowserSearchFindDelimiter(pStart, pEnd, IServerBrowser::SEARCH_AND_TOKEN[0]);
+		ServerBrowserSearchUnescape(aRaw, sizeof(aRaw), pStart, pDelimiter != nullptr ? pDelimiter : pEnd);
 		str_copy(aCondition, str_utf8_skip_whitespaces(aRaw));
 		str_utf8_trim_right(aCondition);
 		const int Len = str_length(aCondition);
-		if(Len == 0)
-			continue;
-
-		bool Exact = false;
-		const char *pMatchedCondition = aCondition;
-		if(Len > 1 && aCondition[0] == '"' && aCondition[Len - 1] == '"')
+		if(Len > 0)
 		{
-			aCondition[Len - 1] = '\0';
-			pMatchedCondition = aCondition + 1;
-			Exact = true;
+			bool Exact = false;
+			const char *pMatchedCondition = aCondition;
+			if(Len > 1 && aCondition[0] == '"' && aCondition[Len - 1] == '"')
+			{
+				aCondition[Len - 1] = '\0';
+				pMatchedCondition = aCondition + 1;
+				Exact = true;
+			}
+			Callback(pMatchedCondition, Exact);
 		}
-		Callback(pMatchedCondition, Exact);
+		if(pDelimiter == nullptr)
+			break;
+		pStart = pDelimiter + 1;
 	}
 }
 
@@ -494,7 +542,8 @@ inline bool ServerBrowserMatchesSearchCondition(const CServerInfo &Info, const c
 /**
  * Matches Info against a server browser quick search string. ';' separates
  * OR-groups and '&' separates AND-conditions within each group; a condition
- * matches if any searchable field of the server matches it.
+ * matches if any searchable field of the server matches it. Operators can be
+ * escaped with a backslash (\&, \;, \\) to match them literally.
  */
 inline bool ServerBrowserMatchesSearch(const CServerInfo &Info, const char *pSearchString, bool FilterConnectingPlayers, int *pQuickSearchHit = nullptr)
 {
@@ -503,10 +552,10 @@ inline bool ServerBrowserMatchesSearch(const CServerInfo &Info, const char *pSea
 
 	bool AnyGroupMatched = false;
 	bool HasAnyCondition = false;
-	ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup) {
+	ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup, int GroupLen) {
 		bool GroupMatched = true;
 		bool HasCondition = false;
-		ForEachServerBrowserSearchCondition(pGroup, [&](const char *pCondition, bool Exact) {
+		ForEachServerBrowserSearchCondition(pGroup, GroupLen, [&](const char *pCondition, bool Exact) {
 			HasCondition = true;
 			if(GroupMatched && !ServerBrowserMatchesSearchCondition(Info, pCondition, Exact, FilterConnectingPlayers, pQuickSearchHit))
 				GroupMatched = false;
@@ -522,8 +571,8 @@ inline bool ServerBrowserMatchesSearch(const CServerInfo &Info, const char *pSea
 inline int ServerBrowserSearchHighlights(const char *pText, const char *pSearchString, SServerBrowserSearchHighlight *pOut, int MaxHighlights)
 {
 	int NumHighlights = 0;
-	ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup) {
-		ForEachServerBrowserSearchCondition(pGroup, [&](const char *pCondition, bool Exact) {
+	ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup, int GroupLen) {
+		ForEachServerBrowserSearchCondition(pGroup, GroupLen, [&](const char *pCondition, bool Exact) {
 			if(NumHighlights >= MaxHighlights)
 				return;
 

@@ -499,10 +499,13 @@ void CServerBrowser::Filter()
 			if(!Filtered && g_Config.m_BrExcludeString[0] != '\0')
 			{
 				const char *pStr = g_Config.m_BrExcludeString;
+				const char *pEnd = pStr + str_length(pStr);
 				char aExcludeStr[sizeof(g_Config.m_BrExcludeString)];
 				char aExcludeStrTrimmed[sizeof(g_Config.m_BrExcludeString)];
-				while((pStr = str_next_token(pStr, IServerBrowser::SEARCH_EXCLUDE_TOKEN, aExcludeStr, sizeof(aExcludeStr))))
+				while(true)
 				{
+					const char *pDelimiter = ServerBrowserSearchFindDelimiter(pStr, pEnd, IServerBrowser::SEARCH_EXCLUDE_TOKEN[0]);
+					ServerBrowserSearchUnescape(aExcludeStr, sizeof(aExcludeStr), pStr, pDelimiter != nullptr ? pDelimiter : pEnd);
 					str_copy(aExcludeStrTrimmed, str_utf8_skip_whitespaces(aExcludeStr));
 					str_utf8_trim_right(aExcludeStrTrimmed);
 
@@ -540,6 +543,10 @@ void CServerBrowser::Filter()
 						Filtered = true;
 						break;
 					}
+
+					if(pDelimiter == nullptr)
+						break;
+					pStr = pDelimiter + 1;
 				}
 			}
 		}

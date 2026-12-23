@@ -131,8 +131,8 @@ TEST(ServerBrowser, QuickSearchTokenization)
 	};
 	auto Tokenize = [](const char *pSearchString, SToken *pOut, int MaxOut) {
 		int Num = 0;
-		ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup) {
-			ForEachServerBrowserSearchCondition(pGroup, [&](const char *pCondition, bool Exact) {
+		ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup, int GroupLen) {
+			ForEachServerBrowserSearchCondition(pGroup, GroupLen, [&](const char *pCondition, bool Exact) {
 				if(Num < MaxOut)
 				{
 					str_copy(pOut[Num].m_aText, pCondition);
@@ -263,4 +263,99 @@ TEST(ServerBrowser, QuickSearchHighlights)
 	// Trailing/empty operators.
 	EXPECT_EQ(ServerBrowserSearchHighlights("Solo", "solo & ", aHighlights, std::size(aHighlights)), 1);
 	EXPECT_EQ(ServerBrowserSearchHighlights("Solo", " ; & ", aHighlights, std::size(aHighlights)), 0);
+}
+
+TEST(ServerBrowser, QuickSearchEscaping)
+{
+	struct SToken
+	{
+		char m_aText[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
+		bool m_Exact;
+	};
+	auto Tokenize = [](const char *pSearchString, SToken *pOut, int MaxOut) {
+		int Num = 0;
+		ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup, int GroupLen) {
+			ForEachServerBrowserSearchCondition(pGroup, GroupLen, [&](const char *pCondition, bool Exact) {
+				if(Num < MaxOut)
+				{
+					str_copy(pOut[Num].m_aText, pCondition);
+					pOut[Num].m_Exact = Exact;
+					Num++;
+				}
+			});
+		});
+		return Num;
+	};
+
+	SToken aTokens[16];
+
+	// Escaped operators become literal characters instead of separators.
+	int Num = Tokenize("Tom \\& Jerry", aTokens, std::size(aTokens));
+	ASSERT_EQ(Num, 1);
+	EXPECT_STREQ(aTokens[0].m_aText, "Tom & Jerry");
+	EXPECT_FALSE(aTokens[0].m_Exact);
+
+	Num = Tokenize("Tom \\; Jerry", aTokens, std::size(aTokens));
+	ASSERT_EQ(Num, 1);
+	EXPECT_STREQ(aTokens[0].m_aText, "Tom ; Jerry");
+
+	Num = Tokenize("C:\\\\folder", aTokens, std::size(aTokens));
+	ASSERT_EQ(Num, 1);
+	EXPECT_STREQ(aTokens[0].m_aText, "C:\\folder");
+
+	// A lone backslash before other characters stays literal.
+	Num = Tokenize("a\\b", aTokens, std::size(aTokens));
+	ASSERT_EQ(Num, 1);
+	EXPECT_STREQ(aTokens[0].m_aText, "a\\b");
+
+	// Escaped and unescaped operators combined across both nesting levels.
+	Num = Tokenize("a\\&b & c\\;d ; e\\\\f & \\\\", aTokens, std::size(aTokens));
+	ASSERT_EQ(Num, 4);
+	EXPECT_STREQ(aTokens[0].m_aText, "a&b");
+	EXPECT_STREQ(aTokens[1].m_aText, "c;d");
+	EXPECT_STREQ(aTokens[2].m_aText, "e\\f");
+	EXPECT_STREQ(aTokens[3].m_aText, "\\");
+
+	// Escapes inside quotes are resolved before exact matching.
+	Num = Tokenize("\"Tom \\& Jerry\" & kobra", aTokens, std::size(aTokens));
+	ASSERT_EQ(Num, 2);
+	EXPECT_STREQ(aTokens[0].m_aText, "Tom & Jerry");
+	EXPECT_TRUE(aTokens[0].m_Exact);
+	EXPECT_STREQ(aTokens[1].m_aText, "kobra");
+
+	// A trailing lone backslash is kept literal (never escapes the NUL terminator).
+	Num = Tokenize("a\\", aTokens, std::size(aTokens));
+	ASSERT_EQ(Num, 1);
+	EXPECT_STREQ(aTokens[0].m_aText, "a\\");
+
+	// Matching: escaped operators search for the literal characters.
+	CServerInfo Info = MakeSearchServerInfo("Tom & Jerry; C:\\folder", "Kobra 2", "DDNet");
+	AddSearchClient(Info, "zero", "foo");
+
+	EXPECT_TRUE(ServerBrowserMatchesSearch(Info, "Tom \\& Jerry", true));
+	EXPECT_TRUE(ServerBrowserMatchesSearch(Info, "\"Tom \\& Jerry\\; C:\\\\folder\"", true));
+	EXPECT_FALSE(ServerBrowserMatchesSearch(Info, "\"Tom & Jerry; C:\\folder\"", true));
+	EXPECT_TRUE(ServerBrowserMatchesSearch(Info, "Jerry\\; C:\\\\folder", true));
+	EXPECT_TRUE(ServerBrowserMatchesSearch(Info, "C:\\\\folder", true));
+	EXPECT_TRUE(ServerBrowserMatchesSearch(Info, "\\ & Tom \\& Jerry", true));
+	EXPECT_FALSE(ServerBrowserMatchesSearch(Info, "Tom \\& Jerry & missing", true));
+	EXPECT_TRUE(ServerBrowserMatchesSearch(Info, "Tom \\& Jerry & missing ; kobra & foo", true));
+
+	// Highlighting uses the unescaped literal characters.
+	SServerBrowserSearchHighlight aHighlights[16];
+	const char *pName = "Tom & Jerry; C:\\folder";
+	int NumHighlights = ServerBrowserSearchHighlights(pName, "Tom \\& Jerry", aHighlights, std::size(aHighlights));
+	ASSERT_EQ(NumHighlights, 1);
+	EXPECT_EQ(aHighlights[0].m_pStart, pName);
+	EXPECT_EQ(aHighlights[0].m_Len, 11);
+
+	NumHighlights = ServerBrowserSearchHighlights(pName, "Jerry\\; C:\\\\folder & Kobra", aHighlights, std::size(aHighlights));
+	ASSERT_EQ(NumHighlights, 1);
+	EXPECT_EQ(str_comp_num(aHighlights[0].m_pStart, "Jerry; C:\\folder", 16), 0);
+	EXPECT_EQ(aHighlights[0].m_Len, 16);
+
+	NumHighlights = ServerBrowserSearchHighlights("Tom & Jerry", "Tom & Jerry", aHighlights, std::size(aHighlights));
+	ASSERT_EQ(NumHighlights, 2);
+	EXPECT_EQ(aHighlights[0].m_Len, 3);
+	EXPECT_EQ(aHighlights[1].m_Len, 5);
 }
