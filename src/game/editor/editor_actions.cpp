@@ -1689,7 +1689,8 @@ void CEditorActionEditEnvelopePointValue::Apply(bool Undo)
 // ---------------------
 
 CEditorActionResetEnvelopePointTangent::CEditorActionResetEnvelopePointTangent(CEditorMap *pMap, int EnvelopeIndex, int PointIndex, int Channel, bool In, CFixedTime OldTime, int OldValue) :
-	CEditorActionEditEnvelopePointValue(pMap, EnvelopeIndex, PointIndex, Channel, In ? EType::TANGENT_IN : EType::TANGENT_OUT, OldTime, OldValue, CFixedTime(0), 0)
+	CEditorActionEditEnvelopePointValue(pMap, EnvelopeIndex, PointIndex, Channel, In ? EType::TANGENT_IN : EType::TANGENT_OUT, OldTime, OldValue,
+		pMap->m_vpEnvelopes[EnvelopeIndex]->m_vPoints[PointIndex].m_Time, pMap->m_vpEnvelopes[EnvelopeIndex]->m_vPoints[PointIndex].m_aValues[Channel])
 {
 	str_format(m_aDisplayText, sizeof(m_aDisplayText), "Reset point %d of env %d tangent %s", PointIndex, EnvelopeIndex, In ? "in" : "out");
 }
