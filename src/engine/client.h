@@ -444,8 +444,8 @@ public:
 	virtual int ClientVersion7() const = 0;
 
 	virtual void ApplySkin7InfoFromSnapObj(const protocol7::CNetObj_De_ClientInfo *pObj, int ClientId) = 0;
-	virtual int OnDemoRecSnap7(CSnapshot *pFrom, CSnapshotBuffer *pTo, int Conn) = 0;
-	virtual int TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrcSeven, int Conn, bool Dummy) = 0;
+	virtual int OnDemoRecSnap7(const CSnapshot *pFrom, CSnapshotBuffer *pTo, int Conn) = 0;
+	virtual int TranslateSnap(CSnapshotBuffer *pSnapDstSix, const CSnapshot *pSnapSrcSeven, int Conn, bool Dummy) = 0;
 	virtual void ProcessDemoSnapshot(CSnapshot *pSnap) = 0;
 
 	virtual void InitializeLanguage() = 0;
