@@ -14,6 +14,7 @@
 
 #include <generated/protocol7.h>
 
+#include <algorithm>
 #include <optional>
 #include <unordered_set>
 #include <vector>
@@ -305,6 +306,7 @@ public:
 		QUICK_SERVERNAME = 1,
 		QUICK_PLAYER = 2,
 		QUICK_MAPNAME = 4,
+		QUICK_GAMETYPE = 8,
 	};
 
 	enum
@@ -349,7 +351,12 @@ public:
 	 */
 	static constexpr const char *COMMUNITY_ALL = "all";
 
+	/** Separator for OR-groups in the quick search and exclude strings. */
 	static constexpr const char *SEARCH_EXCLUDE_TOKEN = ";";
+	/** Separator for AND-conditions within a quick search OR-group. */
+	static constexpr const char *SEARCH_AND_TOKEN = "&";
+	/** Must be at least as large as br_filter_string and br_exclude_string. */
+	static constexpr int SEARCH_TOKEN_MAX_LENGTH = 128;
 
 	virtual void Refresh(int Type, bool Force = false) = 0;
 	virtual bool IsRefreshing() const = 0;
@@ -393,5 +400,168 @@ public:
 	virtual int GetCurrentType() = 0;
 	virtual const char *GetTutorialServer() = 0;
 };
+
+struct SServerBrowserSearchHighlight
+{
+	const char *m_pStart;
+	int m_Len;
+};
+
+/** Calls Callback(const char *pGroup) for each ';'-separated OR-group. */
+template<typename F>
+void ForEachServerBrowserSearchGroup(const char *pSearchString, F &&Callback)
+{
+	char aGroup[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
+	const char *pGroup = pSearchString;
+	while((pGroup = str_next_token(pGroup, IServerBrowser::SEARCH_EXCLUDE_TOKEN, aGroup, sizeof(aGroup))))
+		Callback(aGroup);
+}
+
+/**
+ * Calls Callback(const char *pCondition, bool Exact) for each non-empty
+ * '&'-separated AND-condition within pGroup. Whitespaces around conditions are
+ * trimmed while inner spaces are preserved; surrounding quotes request an exact match.
+ */
+template<typename F>
+void ForEachServerBrowserSearchCondition(const char *pGroup, F &&Callback)
+{
+	char aRaw[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
+	char aCondition[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
+	const char *pCondition = pGroup;
+	while((pCondition = str_next_token(pCondition, IServerBrowser::SEARCH_AND_TOKEN, aRaw, sizeof(aRaw))))
+	{
+		str_copy(aCondition, str_utf8_skip_whitespaces(aRaw));
+		str_utf8_trim_right(aCondition);
+		const int Len = str_length(aCondition);
+		if(Len == 0)
+			continue;
+
+		bool Exact = false;
+		const char *pMatchedCondition = aCondition;
+		if(Len > 1 && aCondition[0] == '"' && aCondition[Len - 1] == '"')
+		{
+			aCondition[Len - 1] = '\0';
+			pMatchedCondition = aCondition + 1;
+			Exact = true;
+		}
+		Callback(pMatchedCondition, Exact);
+	}
+}
+
+inline bool ServerBrowserMatchesPart(const char *a, const char *b)
+{
+	return str_utf8_find_nocase(a, b) != nullptr;
+}
+
+inline bool ServerBrowserMatchesExactly(const char *a, const char *b)
+{
+	return str_comp(a, b) == 0;
+}
+
+inline bool ServerBrowserMatchesSearchCondition(const CServerInfo &Info, const char *pCondition, bool Exact, bool FilterConnectingPlayers, int *pQuickSearchHit)
+{
+	const auto MatchesFn = Exact ? ServerBrowserMatchesExactly : ServerBrowserMatchesPart;
+	int QuickSearchHit = 0;
+
+	if(MatchesFn(Info.m_aName, pCondition))
+		QuickSearchHit |= IServerBrowser::QUICK_SERVERNAME;
+	if(MatchesFn(Info.m_aMap, pCondition))
+		QuickSearchHit |= IServerBrowser::QUICK_MAPNAME;
+	if(MatchesFn(Info.m_aGameType, pCondition))
+		QuickSearchHit |= IServerBrowser::QUICK_GAMETYPE;
+
+	for(const auto &Client : Info.m_vClients)
+	{
+		if(MatchesFn(Client.m_aName, pCondition) ||
+			MatchesFn(Client.m_aClan, pCondition))
+		{
+			if(FilterConnectingPlayers &&
+				str_comp(Client.m_aName, "(connecting)") == 0 &&
+				Client.m_aClan[0] == '\0')
+			{
+				continue;
+			}
+			QuickSearchHit |= IServerBrowser::QUICK_PLAYER;
+			break;
+		}
+	}
+
+	if(pQuickSearchHit != nullptr)
+		*pQuickSearchHit |= QuickSearchHit;
+	return QuickSearchHit != 0;
+}
+
+/**
+ * Matches Info against a server browser quick search string. ';' separates
+ * OR-groups and '&' separates AND-conditions within each group; a condition
+ * matches if any searchable field of the server matches it.
+ */
+inline bool ServerBrowserMatchesSearch(const CServerInfo &Info, const char *pSearchString, bool FilterConnectingPlayers, int *pQuickSearchHit = nullptr)
+{
+	if(pQuickSearchHit != nullptr)
+		*pQuickSearchHit = 0;
+
+	bool AnyGroupMatched = false;
+	bool HasAnyCondition = false;
+	ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup) {
+		bool GroupMatched = true;
+		bool HasCondition = false;
+		ForEachServerBrowserSearchCondition(pGroup, [&](const char *pCondition, bool Exact) {
+			HasCondition = true;
+			if(GroupMatched && !ServerBrowserMatchesSearchCondition(Info, pCondition, Exact, FilterConnectingPlayers, pQuickSearchHit))
+				GroupMatched = false;
+		});
+		HasAnyCondition |= HasCondition;
+		if(HasCondition && GroupMatched)
+			AnyGroupMatched = true;
+	});
+	return !HasAnyCondition || AnyGroupMatched;
+}
+
+/** Finds all non-overlapping highlights of pSearchString in pText, ordered by position. */
+inline int ServerBrowserSearchHighlights(const char *pText, const char *pSearchString, SServerBrowserSearchHighlight *pOut, int MaxHighlights)
+{
+	int NumHighlights = 0;
+	ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup) {
+		ForEachServerBrowserSearchCondition(pGroup, [&](const char *pCondition, bool Exact) {
+			if(NumHighlights >= MaxHighlights)
+				return;
+
+			const char *pStart = nullptr;
+			int Len = 0;
+			if(Exact)
+			{
+				if(str_comp(pText, pCondition) == 0)
+				{
+					pStart = pText;
+					Len = str_length(pText);
+				}
+			}
+			else
+			{
+				const char *pEnd = nullptr;
+				pStart = str_utf8_find_nocase(pText, pCondition, &pEnd);
+				if(pStart != nullptr)
+					Len = (int)(pEnd - pStart);
+			}
+
+			if(pStart != nullptr && Len > 0)
+				pOut[NumHighlights++] = {pStart, Len};
+		});
+	});
+
+	std::sort(pOut, pOut + NumHighlights, [](const SServerBrowserSearchHighlight &a, const SServerBrowserSearchHighlight &b) {
+		return a.m_pStart < b.m_pStart || (a.m_pStart == b.m_pStart && a.m_Len > b.m_Len);
+	});
+
+	int NumUnique = 0;
+	for(int i = 0; i < NumHighlights; i++)
+	{
+		if(NumUnique > 0 && pOut[i].m_pStart < pOut[NumUnique - 1].m_pStart + pOut[NumUnique - 1].m_Len)
+			continue;
+		pOut[NumUnique++] = pOut[i];
+	}
+	return NumUnique;
+}
 
 #endif
