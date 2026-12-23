@@ -203,11 +203,17 @@ int CNetConnection::QueueChunk(int Flags, int DataSize, const void *pData)
 
 void CNetConnection::SendConnect()
 {
+	if(m_Sixup)
+	{
+		SendControlWithToken7(NET_CTRLMSG_CONNECT, m_SecurityToken);
+		return;
+	}
+
 	// send the connect message
 	m_LastSendTime = time_get();
 	for(int i = 0; i < m_NumConnectAddrs; i++)
 	{
-		CNetBase::SendControlMsg(m_Socket, &m_aConnectAddrs[i], m_Ack, NET_CTRLMSG_CONNECT, SECURITY_TOKEN_MAGIC, sizeof(SECURITY_TOKEN_MAGIC), m_SecurityToken, m_Sixup);
+		CNetBase::SendControlMsg(m_Socket, &m_aConnectAddrs[i], m_Ack, NET_CTRLMSG_CONNECT, SECURITY_TOKEN_MAGIC, sizeof(SECURITY_TOKEN_MAGIC), m_SecurityToken, false);
 	}
 }
 
@@ -439,7 +445,7 @@ int CNetConnection::Feed(CNetPacketConstruct *pPacket, NETADDR *pAddr, SECURITY_
 					m_LastRecvTime = Now;
 					m_State = EState::CONNECT;
 					m_SecurityToken = ResponseToken;
-					SendControlWithToken7(NET_CTRLMSG_CONNECT, m_SecurityToken);
+					SendConnect();
 					if(g_Config.m_Debug)
 					{
 						log_debug("connection", "got token, replying, token=%x mytoken=%x", m_SecurityToken, m_Token);
@@ -561,6 +567,11 @@ int CNetConnection::Update()
 
 		if(time_get() - m_LastSendTime > time_freq())
 			SendControl(NET_CTRLMSG_KEEPALIVE, nullptr, 0);
+	}
+	else if(State() == EState::WANT_TOKEN)
+	{
+		if(time_get() - m_LastSendTime > time_freq() / 2) // send a new token request every 500ms
+			SendControlWithToken7(protocol7::NET_CTRLMSG_TOKEN, NET_TOKEN_NONE);
 	}
 	else if(State() == EState::CONNECT)
 	{
