@@ -5,6 +5,7 @@
 #include <base/str.h>
 
 #include <game/editor/mapitems/image.h>
+#include <game/mapitems.h>
 
 #include <array>
 
@@ -197,6 +198,14 @@ bool CEditor::CallbackAddTileArt(const char *pFilepath, int StorageType, void *p
 	if(!pEditor->Graphics()->LoadPng(pEditor->m_TileArtImageInfo, pFilepath, StorageType))
 	{
 		pEditor->ShowFileDialogError("Failed to load image from file '%s'.", pFilepath);
+		return false;
+	}
+
+	if(!in_range<size_t>(pEditor->m_TileArtImageInfo.m_Width, 2, MAX_TILE_LAYER_DIMENSION) ||
+		!in_range<size_t>(pEditor->m_TileArtImageInfo.m_Height, 2, MAX_TILE_LAYER_DIMENSION))
+	{
+		pEditor->ShowFileDialogError("Tile art width and height must each be between 2 and %d pixels.", MAX_TILE_LAYER_DIMENSION);
+		pEditor->m_TileArtImageInfo.Free();
 		return false;
 	}
 

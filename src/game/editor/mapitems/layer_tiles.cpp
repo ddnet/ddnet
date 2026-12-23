@@ -983,6 +983,11 @@ bool CLayerTiles::CanFillGameTiles() const
 
 	std::shared_ptr<CLayerGroup> pGroup = Map()->m_vpGroups[Map()->m_SelectedGroup];
 
+	// Check the required size in game layer coordinates before creating or resizing any layers.
+	if(m_Width - pGroup->m_OffsetX / 32 > MAX_TILE_LAYER_DIMENSION ||
+		m_Height - pGroup->m_OffsetY / 32 > MAX_TILE_LAYER_DIMENSION)
+		return false;
+
 	// Game tiles can only be constructed if the layer is relative to the game layer
 	return !(pGroup->m_OffsetX % 32) && !(pGroup->m_OffsetY % 32) && pGroup->m_ParallaxX == 100 && pGroup->m_ParallaxY == 100;
 }
