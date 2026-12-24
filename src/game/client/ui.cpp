@@ -1290,15 +1290,19 @@ SEditResult<int64_t> CUi::DoValueSelectorWithState(const void *pId, const CUIRec
 				{
 					const int64_t Count = (int64_t)(m_ActiveValueSelectorState.m_ScrollValue / Props.m_Scale);
 					m_ActiveValueSelectorState.m_ScrollValue = std::fmod(m_ActiveValueSelectorState.m_ScrollValue, Props.m_Scale);
-					Current += Props.m_Step * Count;
-					Current = std::clamp(Current, Min, Max);
+					int64_t Value = std::clamp(Current + Props.m_Step * Count, Min, Max);
 					m_ActiveValueSelectorState.m_DidScroll = true;
 
 					// Constrain to discrete steps
 					if(Count > 0)
-						Current = Current / Props.m_Step * Props.m_Step;
-					else
-						Current = std::ceil(Current / (float)Props.m_Step) * Props.m_Step;
+					{
+						Value = Value / Props.m_Step * Props.m_Step;
+					}
+					else if(Count < 0)
+					{
+						Value = (Value / Props.m_Step + (Value % Props.m_Step > 0)) * Props.m_Step;
+					}
+					Current = (int)Value;
 				}
 			}
 		}

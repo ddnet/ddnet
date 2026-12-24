@@ -242,17 +242,21 @@ SEditResult<int> CEditor::UiDoValueSelector(const void *pId, CUIRect *pRect, con
 
 				if(absolute(s_ScrollValue) >= Scale)
 				{
-					int Count = (int)(s_ScrollValue / Scale);
+					const int64_t Count = (int64_t)(s_ScrollValue / Scale);
 					s_ScrollValue = std::fmod(s_ScrollValue, Scale);
-					Current += Step * Count;
-					Current = std::clamp(Current, Min, Max);
+					int64_t Value = std::clamp<int64_t>((int64_t)Current + Step * Count, Min, Max);
 					s_DidScroll = true;
 
 					// Constrain to discrete steps
 					if(Count > 0)
-						Current = Current / Step * Step;
-					else
-						Current = std::ceil(Current / (float)Step) * Step;
+					{
+						Value = Value / Step * Step;
+					}
+					else if(Count < 0)
+					{
+						Value = (Value / Step + (Value % Step > 0)) * Step;
+					}
+					Current = (int)Value;
 				}
 			}
 
