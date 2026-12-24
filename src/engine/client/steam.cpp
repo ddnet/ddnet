@@ -7,6 +7,8 @@
 
 #include <steam/steam_api_flat.h>
 
+#include <iterator> // std::ssize
+
 class CSteam : public ISteam
 {
 	HSteamPipe m_SteamPipe;
@@ -37,7 +39,7 @@ public:
 		if(pConnect[0])
 		{
 			NETADDR Connect;
-			if(net_host_lookup(pConnect, &Connect, NETTYPE_ALL) == 0)
+			if(net_addr_from_url_lookup(&Connect, pConnect, NETTYPE_ALL))
 			{
 				m_ConnectAddr = Connect;
 				m_GotConnectAddr = true;
@@ -51,14 +53,12 @@ public:
 
 	void ReadLaunchCommandLine()
 	{
-		char aConnect[NETADDR_MAXSTRSIZE];
-		int ConnectSize = SteamAPI_ISteamApps_GetLaunchCommandLine(m_pSteamApps, aConnect, sizeof(aConnect));
-		if(ConnectSize >= NETADDR_MAXSTRSIZE)
-		{
-			ConnectSize = NETADDR_MAXSTRSIZE - 1;
-		}
-		aConnect[ConnectSize] = 0;
 		m_GotConnectAddr = false;
+		char aConnect[NETADDR_URL_MAXSTRSIZE];
+		const int ConnectSize = SteamAPI_ISteamApps_GetLaunchCommandLine(m_pSteamApps, aConnect, std::ssize(aConnect));
+		if(ConnectSize <= 0 || ConnectSize >= std::ssize(aConnect))
+			return;
+		aConnect[ConnectSize] = '\0';
 		ParseConnectString(aConnect);
 	}
 
@@ -119,9 +119,13 @@ public:
 	{
 		if(AnnounceAddr)
 		{
+			char aConnect[NETADDR_URL_MAXSTRSIZE];
+			net_addr_url_str(&ServerAddr, aConnect, sizeof(aConnect), true);
+			SteamAPI_ISteamFriends_SetRichPresence(m_pSteamFriends, "connect", aConnect);
+
+			// Keep players on the same server in one group regardless of the protocol.
 			char aServerAddr[NETADDR_MAXSTRSIZE];
 			net_addr_str(&ServerAddr, aServerAddr, sizeof(aServerAddr), true);
-			SteamAPI_ISteamFriends_SetRichPresence(m_pSteamFriends, "connect", aServerAddr);
 			SteamAPI_ISteamFriends_SetRichPresence(m_pSteamFriends, "steam_player_group", aServerAddr);
 		}
 
