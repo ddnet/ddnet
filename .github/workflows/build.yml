@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [ubuntu-latest-fancy, macOS-latest, windows-latest, ubuntu-22.04, windows-latest-mingw]
+        # TODO: Reenable macOS-latest when availability improves
+        name: [ubuntu-latest-fancy, windows-latest, ubuntu-22.04, windows-latest-mingw]
         include:
         - name: ubuntu-latest-fancy
           os: ubuntu-latest
@@ -35,12 +36,13 @@ jobs:
           cmake-init-env: CXXFLAGS=-Werror
           gtest-env: GTEST_FILTER=-*SQLite*
           package-file: "*-linux_x86_64.tar.xz"
-        - name: macOS-latest
-          os: macOS-latest
-          cmake-args: -G Ninja
-          cmake-args-release: -DIPO=ON
-          cmake-init-env: CXXFLAGS=-Werror
-          package-file: "*-macos.dmg"
+        # TODO: Reenable macOS-latest when availability improves
+        #- name: macOS-latest
+        #  os: macOS-latest
+        #  cmake-args: -G Ninja
+        #  cmake-args-release: -DIPO=ON
+        #  cmake-init-env: CXXFLAGS=-Werror
+        #  package-file: "*-macos.dmg"
         - name: windows-latest
           os: windows-latest
           cmake-args: -A x64 -DEXCEPTION_HANDLING=ON -DVULKAN=ON
@@ -458,6 +460,8 @@ jobs:
         path: artifacts
 
   build-ios:
+    # TODO: Reenable when availability improves
+    if: ${{ false }}
     runs-on: macos-26
     env:
       CARGO_HTTP_MULTIPLEXING: false
