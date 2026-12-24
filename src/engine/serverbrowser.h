@@ -402,44 +402,45 @@ public:
 	virtual const char *GetTutorialServer() = 0;
 };
 
-struct SServerBrowserSearchHighlight
+class CServerBrowserSearchHighlight
 {
-	const char *m_pStart;
-	int m_Len;
+public:
+	const char *m_pStart = nullptr;
+	int m_Len = 0;
 };
 
 /** Finds the next unescaped Delimiter in [pStart, pEnd), or nullptr if there is none. */
 inline const char *ServerBrowserSearchFindDelimiter(const char *pStart, const char *pEnd, char Delimiter)
 {
-	for(const char *p = pStart; p < pEnd; ++p)
+	for(const char *pCur = pStart; pCur < pEnd; ++pCur)
 	{
-		if(*p == '\\' && p + 1 < pEnd)
+		if(*pCur == '\\' && pCur + 1 < pEnd)
 		{
-			++p; // skip escaped character
+			++pCur;
 			continue;
 		}
-		if(*p == Delimiter)
-			return p;
+		if(*pCur == Delimiter)
+			return pCur;
 	}
 	return nullptr;
 }
 
 /**
- * Copies [pStart, pEnd) to pOut, resolving the escapes \\, \& and \; to their
- * literal characters. A backslash before any other character is kept literal.
- * Returns the number of characters written.
+ * Copies [pStart, pEnd) to pOut, resolving backslash-escaped operators and
+ * backslashes to their literal characters. A backslash before any other
+ * character is kept literal. Returns the number of characters written.
  */
 inline int ServerBrowserSearchUnescape(char *pOut, int OutSize, const char *pStart, const char *pEnd)
 {
 	int OutLen = 0;
-	for(const char *p = pStart; p < pEnd && OutLen + 1 < OutSize; ++p)
+	for(const char *pCur = pStart; pCur < pEnd && OutLen + 1 < OutSize; ++pCur)
 	{
-		if(*p == '\\' && p + 1 < pEnd &&
-			(p[1] == '\\' || p[1] == '&' || p[1] == ';'))
+		if(*pCur == '\\' && pCur + 1 < pEnd &&
+			(pCur[1] == '\\' || pCur[1] == '&' || pCur[1] == ';'))
 		{
-			++p;
+			++pCur;
 		}
-		pOut[OutLen++] = *p;
+		pOut[OutLen++] = *pCur;
 	}
 	pOut[OutLen] = '\0';
 	return OutLen;
@@ -513,14 +514,14 @@ void ForEachServerBrowserSearchCondition(const char *pGroup, int GroupLen, F &&C
 	}
 }
 
-inline bool ServerBrowserMatchesPart(const char *a, const char *b)
+inline bool ServerBrowserMatchesPart(const char *pText, const char *pPart)
 {
-	return str_utf8_find_nocase(a, b) != nullptr;
+	return str_utf8_find_nocase(pText, pPart) != nullptr;
 }
 
-inline bool ServerBrowserMatchesExactly(const char *a, const char *b)
+inline bool ServerBrowserMatchesExactly(const char *pText, const char *pExactPart)
 {
-	return str_comp(a, b) == 0;
+	return str_comp(pText, pExactPart) == 0;
 }
 
 inline bool ServerBrowserMatchesSearchCondition(const CServerInfo &Info, const char *pCondition, bool Exact, bool FilterConnectingPlayers, int *pQuickSearchHit)
@@ -585,7 +586,7 @@ inline bool ServerBrowserMatchesSearch(const CServerInfo &Info, const char *pSea
 }
 
 /** Finds all non-overlapping highlights of pSearchString in pText, ordered by position. */
-inline int ServerBrowserSearchHighlights(const char *pText, const char *pSearchString, SServerBrowserSearchHighlight *pOut, int MaxHighlights)
+inline int ServerBrowserSearchHighlights(const char *pText, const char *pSearchString, CServerBrowserSearchHighlight *pOut, int MaxHighlights)
 {
 	int NumHighlights = 0;
 	ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup, int GroupLen) {
@@ -616,16 +617,17 @@ inline int ServerBrowserSearchHighlights(const char *pText, const char *pSearchS
 		});
 	});
 
-	std::sort(pOut, pOut + NumHighlights, [](const SServerBrowserSearchHighlight &a, const SServerBrowserSearchHighlight &b) {
-		return a.m_pStart < b.m_pStart || (a.m_pStart == b.m_pStart && a.m_Len > b.m_Len);
+	std::sort(pOut, pOut + NumHighlights, [](const CServerBrowserSearchHighlight &Lhs, const CServerBrowserSearchHighlight &Rhs) {
+		return Lhs.m_pStart < Rhs.m_pStart || (Lhs.m_pStart == Rhs.m_pStart && Lhs.m_Len > Rhs.m_Len);
 	});
 
 	int NumUnique = 0;
-	for(int i = 0; i < NumHighlights; i++)
+	for(int HighlightIndex = 0; HighlightIndex < NumHighlights; HighlightIndex++)
 	{
-		if(NumUnique > 0 && pOut[i].m_pStart < pOut[NumUnique - 1].m_pStart + pOut[NumUnique - 1].m_Len)
+		const auto &Highlight = pOut[HighlightIndex];
+		if(NumUnique > 0 && Highlight.m_pStart < pOut[NumUnique - 1].m_pStart + pOut[NumUnique - 1].m_Len)
 			continue;
-		pOut[NumUnique++] = pOut[i];
+		pOut[NumUnique++] = Highlight;
 	}
 	return NumUnique;
 }

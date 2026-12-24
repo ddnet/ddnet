@@ -124,12 +124,13 @@ static void AddSearchClient(CServerInfo &Info, const char *pName, const char *pC
 
 TEST(ServerBrowser, QuickSearchTokenization)
 {
-	struct SToken
+	class CToken
 	{
-		char m_aText[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
-		bool m_Exact;
+	public:
+		char m_aText[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH] = {};
+		bool m_Exact = false;
 	};
-	auto Tokenize = [](const char *pSearchString, SToken *pOut, int MaxOut) {
+	auto Tokenize = [](const char *pSearchString, CToken *pOut, int MaxOut) {
 		int Num = 0;
 		ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup, int GroupLen) {
 			ForEachServerBrowserSearchCondition(pGroup, GroupLen, [&](const char *pCondition, bool Exact) {
@@ -144,7 +145,7 @@ TEST(ServerBrowser, QuickSearchTokenization)
 		return Num;
 	};
 
-	SToken aTokens[16];
+	CToken aTokens[16];
 
 	// ';' splits OR-groups, '&' splits AND-conditions, inner spaces are preserved.
 	int Num = Tokenize("copy love box & nameless tee & zero ; kobra & foo", aTokens, std::size(aTokens));
@@ -236,7 +237,7 @@ TEST(ServerBrowser, QuickSearchMatches)
 TEST(ServerBrowser, QuickSearchHighlights)
 {
 	const char *pText = "Copy love box & nameless tee";
-	SServerBrowserSearchHighlight aHighlights[16];
+	CServerBrowserSearchHighlight aHighlights[16];
 
 	// All matching '&' sub-tokens are highlighted in text order.
 	int Num = ServerBrowserSearchHighlights(pText, "copy love box & nameless tee & zero ; kobra", aHighlights, std::size(aHighlights));
@@ -267,12 +268,13 @@ TEST(ServerBrowser, QuickSearchHighlights)
 
 TEST(ServerBrowser, QuickSearchEscaping)
 {
-	struct SToken
+	class CToken
 	{
-		char m_aText[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
-		bool m_Exact;
+	public:
+		char m_aText[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH] = {};
+		bool m_Exact = false;
 	};
-	auto Tokenize = [](const char *pSearchString, SToken *pOut, int MaxOut) {
+	auto Tokenize = [](const char *pSearchString, CToken *pOut, int MaxOut) {
 		int Num = 0;
 		ForEachServerBrowserSearchGroup(pSearchString, [&](const char *pGroup, int GroupLen) {
 			ForEachServerBrowserSearchCondition(pGroup, GroupLen, [&](const char *pCondition, bool Exact) {
@@ -287,7 +289,7 @@ TEST(ServerBrowser, QuickSearchEscaping)
 		return Num;
 	};
 
-	SToken aTokens[16];
+	CToken aTokens[16];
 
 	// Escaped operators become literal characters instead of separators.
 	int Num = Tokenize("Tom \\& Jerry", aTokens, std::size(aTokens));
@@ -342,7 +344,7 @@ TEST(ServerBrowser, QuickSearchEscaping)
 	EXPECT_TRUE(ServerBrowserMatchesSearch(Info, "Tom \\& Jerry & missing ; kobra & foo", true));
 
 	// Highlighting uses the unescaped literal characters.
-	SServerBrowserSearchHighlight aHighlights[16];
+	CServerBrowserSearchHighlight aHighlights[16];
 	const char *pName = "Tom & Jerry; C:\\folder";
 	int NumHighlights = ServerBrowserSearchHighlights(pName, "Tom \\& Jerry", aHighlights, std::size(aHighlights));
 	ASSERT_EQ(NumHighlights, 1);

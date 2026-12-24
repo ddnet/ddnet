@@ -1875,16 +1875,16 @@ template<typename F>
 bool CMenus::PrintHighlighted(const char *pText, F &&PrintFn)
 {
 	static constexpr int MaxHighlights = 32;
-	SServerBrowserSearchHighlight aHighlights[MaxHighlights];
+	CServerBrowserSearchHighlight aHighlights[MaxHighlights];
 	const int NumHighlights = ServerBrowserSearchHighlights(pText, g_Config.m_BrFilterString, aHighlights, MaxHighlights);
 	if(NumHighlights == 0)
 		return false;
 
 	const char *pCur = pText;
-	for(int i = 0; i < NumHighlights; i++)
+	for(int HighlightIndex = 0; HighlightIndex < NumHighlights; HighlightIndex++)
 	{
-		const char *pStart = aHighlights[i].m_pStart;
-		const int Len = aHighlights[i].m_Len;
+		const char *pStart = aHighlights[HighlightIndex].m_pStart;
+		const int Len = aHighlights[HighlightIndex].m_Len;
 		if(pStart > pCur)
 			PrintFn(pCur, (int)(pStart - pCur), false);
 		PrintFn(pStart, Len, true);
