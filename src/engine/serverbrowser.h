@@ -7,6 +7,7 @@
 
 #include <base/color.h>
 #include <base/hash.h>
+#include <base/mem.h>
 #include <base/str.h>
 
 #include <engine/map.h>
@@ -426,8 +427,9 @@ inline const char *ServerBrowserSearchFindDelimiter(const char *pStart, const ch
 /**
  * Copies [pStart, pEnd) to pOut, resolving the escapes \\, \& and \; to their
  * literal characters. A backslash before any other character is kept literal.
+ * Returns the number of characters written.
  */
-inline void ServerBrowserSearchUnescape(char *pOut, int OutSize, const char *pStart, const char *pEnd)
+inline int ServerBrowserSearchUnescape(char *pOut, int OutSize, const char *pStart, const char *pEnd)
 {
 	int OutLen = 0;
 	for(const char *p = pStart; p < pEnd && OutLen + 1 < OutSize; ++p)
@@ -440,21 +442,50 @@ inline void ServerBrowserSearchUnescape(char *pOut, int OutSize, const char *pSt
 		pOut[OutLen++] = *p;
 	}
 	pOut[OutLen] = '\0';
+	return OutLen;
+}
+
+/**
+ * Extracts the next Delimiter-separated token from [pCur, pEnd) into pOut,
+ * resolving escapes and trimming UTF-8 whitespaces. Returns the start of the
+ * next token, or nullptr when the last token was extracted.
+ */
+inline const char *ServerBrowserSearchNextToken(const char *pCur, const char *pEnd, char Delimiter, char *pOut, int OutSize)
+{
+	const char *pDelimiter = ServerBrowserSearchFindDelimiter(pCur, pEnd, Delimiter);
+	const int Len = ServerBrowserSearchUnescape(pOut, OutSize, pCur, pDelimiter != nullptr ? pDelimiter : pEnd);
+	const char *pStart = str_utf8_skip_whitespaces(pOut);
+	mem_move(pOut, pStart, Len - (int)(pStart - pOut) + 1);
+	str_utf8_trim_right(pOut);
+	return pDelimiter != nullptr ? pDelimiter + 1 : nullptr;
+}
+
+/** Strips surrounding quotes from a parsed token and sets Exact for exact phrases. */
+inline const char *ServerBrowserSearchTokenText(char *pToken, bool *pExact)
+{
+	const int Len = str_length(pToken);
+	if(Len > 1 && pToken[0] == '"' && pToken[Len - 1] == '"')
+	{
+		pToken[Len - 1] = '\0';
+		*pExact = true;
+		return pToken + 1;
+	}
+	*pExact = false;
+	return pToken;
 }
 
 /** Calls Callback(const char *pGroup, int GroupLen) for each unescaped ';'-separated OR-group. */
 template<typename F>
 void ForEachServerBrowserSearchGroup(const char *pSearchString, F &&Callback)
 {
-	const char *pStart = pSearchString;
 	const char *pEnd = pSearchString + str_length(pSearchString);
-	while(true)
+	const char *pStart = pSearchString;
+	while(pStart != nullptr)
 	{
 		const char *pDelimiter = ServerBrowserSearchFindDelimiter(pStart, pEnd, IServerBrowser::SEARCH_EXCLUDE_TOKEN[0]);
-		Callback(pStart, (int)((pDelimiter != nullptr ? pDelimiter : pEnd) - pStart));
-		if(pDelimiter == nullptr)
-			break;
-		pStart = pDelimiter + 1;
+		const char *pGroup = pStart;
+		pStart = pDelimiter != nullptr ? pDelimiter + 1 : nullptr;
+		Callback(pGroup, (int)((pDelimiter != nullptr ? pDelimiter : pEnd) - pGroup));
 	}
 }
 
@@ -467,32 +498,18 @@ void ForEachServerBrowserSearchGroup(const char *pSearchString, F &&Callback)
 template<typename F>
 void ForEachServerBrowserSearchCondition(const char *pGroup, int GroupLen, F &&Callback)
 {
-	const char *pStart = pGroup;
 	const char *pEnd = pGroup + GroupLen;
-	char aRaw[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
+	const char *pStart = pGroup;
 	char aCondition[IServerBrowser::SEARCH_TOKEN_MAX_LENGTH];
-	while(true)
+	while(pStart != nullptr)
 	{
-		const char *pDelimiter = ServerBrowserSearchFindDelimiter(pStart, pEnd, IServerBrowser::SEARCH_AND_TOKEN[0]);
-		ServerBrowserSearchUnescape(aRaw, sizeof(aRaw), pStart, pDelimiter != nullptr ? pDelimiter : pEnd);
-		str_copy(aCondition, str_utf8_skip_whitespaces(aRaw));
-		str_utf8_trim_right(aCondition);
-		const int Len = str_length(aCondition);
-		if(Len > 0)
-		{
-			bool Exact = false;
-			const char *pMatchedCondition = aCondition;
-			if(Len > 1 && aCondition[0] == '"' && aCondition[Len - 1] == '"')
-			{
-				aCondition[Len - 1] = '\0';
-				pMatchedCondition = aCondition + 1;
-				Exact = true;
-			}
-			Callback(pMatchedCondition, Exact);
-		}
-		if(pDelimiter == nullptr)
-			break;
-		pStart = pDelimiter + 1;
+		pStart = ServerBrowserSearchNextToken(pStart, pEnd, IServerBrowser::SEARCH_AND_TOKEN[0], aCondition, sizeof(aCondition));
+		if(aCondition[0] == '\0')
+			continue;
+
+		bool Exact = false;
+		const char *pMatchedCondition = ServerBrowserSearchTokenText(aCondition, &Exact);
+		Callback(pMatchedCondition, Exact);
 	}
 }
 

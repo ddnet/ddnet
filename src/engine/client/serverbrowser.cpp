@@ -501,52 +501,22 @@ void CServerBrowser::Filter()
 				const char *pStr = g_Config.m_BrExcludeString;
 				const char *pEnd = pStr + str_length(pStr);
 				char aExcludeStr[sizeof(g_Config.m_BrExcludeString)];
-				char aExcludeStrTrimmed[sizeof(g_Config.m_BrExcludeString)];
-				while(true)
+				while(pStr != nullptr)
 				{
-					const char *pDelimiter = ServerBrowserSearchFindDelimiter(pStr, pEnd, IServerBrowser::SEARCH_EXCLUDE_TOKEN[0]);
-					ServerBrowserSearchUnescape(aExcludeStr, sizeof(aExcludeStr), pStr, pDelimiter != nullptr ? pDelimiter : pEnd);
-					str_copy(aExcludeStrTrimmed, str_utf8_skip_whitespaces(aExcludeStr));
-					str_utf8_trim_right(aExcludeStrTrimmed);
-
-					if(aExcludeStrTrimmed[0] == '\0')
-					{
+					pStr = ServerBrowserSearchNextToken(pStr, pEnd, IServerBrowser::SEARCH_EXCLUDE_TOKEN[0], aExcludeStr, sizeof(aExcludeStr));
+					if(aExcludeStr[0] == '\0')
 						continue;
-					}
-					auto MatchesFn = ServerBrowserMatchesPart;
-					const char *pExcludeStr = aExcludeStrTrimmed;
-					const int FilterLen = str_length(aExcludeStrTrimmed);
-					if(FilterLen > 1 && aExcludeStrTrimmed[0] == '"' && aExcludeStrTrimmed[FilterLen - 1] == '"')
-					{
-						aExcludeStrTrimmed[FilterLen - 1] = '\0';
-						pExcludeStr = aExcludeStrTrimmed + 1;
-						MatchesFn = ServerBrowserMatchesExactly;
-					}
 
-					// match against server name
-					if(MatchesFn(Info.m_aName, pExcludeStr))
+					bool Exact = false;
+					const char *pExcludeStr = ServerBrowserSearchTokenText(aExcludeStr, &Exact);
+					const auto MatchesFn = Exact ? ServerBrowserMatchesExactly : ServerBrowserMatchesPart;
+					if(MatchesFn(Info.m_aName, pExcludeStr) ||
+						MatchesFn(Info.m_aMap, pExcludeStr) ||
+						MatchesFn(Info.m_aGameType, pExcludeStr))
 					{
 						Filtered = true;
 						break;
 					}
-
-					// match against map
-					if(MatchesFn(Info.m_aMap, pExcludeStr))
-					{
-						Filtered = true;
-						break;
-					}
-
-					// match against gametype
-					if(MatchesFn(Info.m_aGameType, pExcludeStr))
-					{
-						Filtered = true;
-						break;
-					}
-
-					if(pDelimiter == nullptr)
-						break;
-					pStr = pDelimiter + 1;
 				}
 			}
 		}
