@@ -185,6 +185,9 @@ bool CEditor::DoClearableEditBox(CLineInput *pLineInput, const CUIRect *pRect, f
 
 SEditResult<int> CEditor::UiDoValueSelector(const void *pId, CUIRect *pRect, const char *pLabel, int Current, int Min, int Max, int Step, float Scale, const char *pToolTip, bool IsDegree, bool IsHex, int Corners, const ColorRGBA *pColor, bool ShowValue)
 {
+	dbg_assert(Min <= Max, "Invalid value selector range: Min=%d Max=%d", Min, Max);
+	dbg_assert(in_range(Current, Min, Max), "Invalid value selector value: Current=%d Min=%d Max=%d", Current, Min, Max);
+
 	// logic
 	static bool s_DidScroll = false;
 	static float s_ScrollValue = 0.0f;

@@ -1237,6 +1237,9 @@ int64_t CUi::DoValueSelector(const void *pId, const CUIRect *pRect, const char *
 
 SEditResult<int64_t> CUi::DoValueSelectorWithState(const void *pId, const CUIRect *pRect, const char *pLabel, int64_t Current, int64_t Min, int64_t Max, const SValueSelectorProperties &Props)
 {
+	dbg_assert(Min <= Max, "Invalid value selector range: Min=%" PRId64 " Max=%" PRId64, Min, Max);
+	dbg_assert(in_range(Current, Min, Max), "Invalid value selector value: Current=%" PRId64 " Min=%" PRId64 " Max=%" PRId64, Current, Min, Max);
+
 	// logic
 	const bool Inside = MouseInside(pRect);
 	const int Base = Props.m_IsHex ? 16 : 10;
