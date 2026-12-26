@@ -369,7 +369,9 @@ void CScoreboard::RenderSpectators(CUIRect Spectators)
 			// text cursor though we waste some space at the end of the line.
 			char aRemaining[64];
 			str_format(aRemaining, sizeof(aRemaining), Localize("%d others…", "Spectators"), RemainingSpectators);
+			TextRender()->TextColor(ColorRGBA(0.7f, 0.7f, 0.7f));
 			TextRender()->TextEx(&Cursor, aRemaining);
+			TextRender()->TextColor(TextRender()->DefaultTextColor());
 			break;
 		}
 
