@@ -534,6 +534,11 @@ void CGameContext::ConTimeout(IConsole::IResult *pResult, void *pUserData)
 		return;
 
 	const char *pTimeout = pResult->NumArguments() > 0 ? pResult->GetString(0) : pPlayer->m_aTimeoutCode;
+	if(pTimeout[0] == '\0')
+	{
+		pSelf->SendChatTarget(pResult->m_ClientId, "Timeout protection needs a code: /timeout <code>");
+		return;
+	}
 
 	for(int i = 0; i < pSelf->Server()->MaxClients(); i++)
 	{
@@ -552,7 +557,8 @@ void CGameContext::ConTimeout(IConsole::IResult *pResult, void *pUserData)
 	}
 
 	pSelf->Server()->SetTimeoutProtected(pResult->m_ClientId);
-	str_copy(pPlayer->m_aTimeoutCode, pResult->GetString(0));
+	if(pResult->NumArguments() > 0)
+		str_copy(pPlayer->m_aTimeoutCode, pResult->GetString(0));
 }
 
 void CGameContext::ConPractice(IConsole::IResult *pResult, void *pUserData)
