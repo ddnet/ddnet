@@ -1710,6 +1710,14 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 		TempCore.Write(pCharacter);
 	};
 
+	auto &&DropImpossibleHook = [this](CNetObj_Character *pCharacter) {
+		if(!Collision()->IsPossibleDistance(vec2(pCharacter->m_X, pCharacter->m_Y), vec2(pCharacter->m_HookX, pCharacter->m_HookY)))
+		{
+			pCharacter->m_HookState = HOOK_IDLE;
+			pCharacter->m_HookedPlayer = -1;
+		}
+	};
+
 	InvalidateSnapshot();
 
 	m_NewTick = true;
@@ -1852,10 +1860,12 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 				{
 					const void *pOld = Client()->SnapFindItem(IClient::SNAP_PREV, NETOBJTYPE_CHARACTER, Item.m_Id);
 					m_Snap.m_aCharacters[Item.m_Id].m_Cur = *((const CNetObj_Character *)Item.m_pData);
+					DropImpossibleHook(&m_Snap.m_aCharacters[Item.m_Id].m_Cur);
 					if(pOld)
 					{
 						m_Snap.m_aCharacters[Item.m_Id].m_Active = true;
 						m_Snap.m_aCharacters[Item.m_Id].m_Prev = *((const CNetObj_Character *)pOld);
+						DropImpossibleHook(&m_Snap.m_aCharacters[Item.m_Id].m_Prev);
 
 						// limit evolving to 3 seconds
 						bool EvolvePrev = Client()->PrevGameTick(g_Config.m_ClDummy) - m_Snap.m_aCharacters[Item.m_Id].m_Prev.m_Tick <= 3 * Client()->GameTickSpeed();

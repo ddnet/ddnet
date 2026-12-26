@@ -920,6 +920,13 @@ int CCollision::GetMapIndex(vec2 Pos) const
 		return -1;
 }
 
+bool CCollision::IsPossibleDistance(vec2 Pos0, vec2 Pos1) const
+{
+	constexpr int OutsideTiles = 200;
+	const vec2 Size = vec2(m_Width + 2 * OutsideTiles, m_Height + 2 * OutsideTiles) * 32.0f;
+	return distance(Pos0, Pos1) <= length(Size);
+}
+
 std::vector<int> CCollision::GetMapIndices(vec2 PrevPos, vec2 Pos, unsigned MaxIndices) const
 {
 	std::vector<int> vIndices;
