@@ -4317,6 +4317,7 @@ void CGameContext::OnInit(const void *pPersistentData)
 		{
 			dbg_msg("teehistorian", "failed to open '%s'", aFilename);
 			Server()->SetErrorShutdown("teehistorian open error");
+			m_TeeHistorianActive = false;
 			return;
 		}
 		else
