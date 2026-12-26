@@ -105,6 +105,9 @@ bool CRaceHelper::IsStart(vec2 Prev, vec2 Pos) const
 	}
 	else
 	{
+		if(!m_pGameClient->Collision()->IsPossibleDistance(Prev, Pos))
+			return false;
+
 		std::vector<int> vIndices = m_pGameClient->Collision()->GetMapIndices(Prev, Pos);
 		if(!vIndices.empty())
 		{
