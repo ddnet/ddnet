@@ -7,6 +7,7 @@
 #include "gameworld.h"
 #include "playermapping.h"
 #include "teehistorian.h"
+#include "teehistorian_file.h"
 
 #include <base/types.h>
 
@@ -130,7 +131,7 @@ class CGameContext : public IGameServer
 
 	bool m_TeeHistorianActive;
 	CTeeHistorian m_TeeHistorian;
-	ASYNCIO *m_pTeeHistorianFile;
+	CTeeHistorianFile m_TeeHistorianFile;
 	CUuid m_GameUuid;
 	CMapBugs m_MapBugs;
 	CPrng m_Prng;

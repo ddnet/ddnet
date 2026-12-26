@@ -3194,6 +3194,8 @@ if(SERVER)
     teams.h
     teehistorian.cpp
     teehistorian.h
+    teehistorian_file.cpp
+    teehistorian_file.h
     teeinfo.cpp
     teeinfo.h
     # tidy-alphabetical-end
@@ -3498,6 +3500,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     snapshot_test.cpp
     str_test.cpp
     swap_endian_test.cpp
+    teehistorian_file_test.cpp
     teehistorian_test.cpp
     test.cpp
     test.h
