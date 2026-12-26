@@ -240,6 +240,7 @@ add_path {relpath(self.runner.data_dir, tmp_dir)}
 		self.num_servers = 0
 		self.num_mastersrvs = 0
 		self.processes = []
+		self.threads = []
 		self.run_id = uuid4()
 		self.full_stdouts_stderrs = []
 		self.test_timeout_queue = Queue()
@@ -271,6 +272,8 @@ add_path {relpath(self.runner.data_dir, tmp_dir)}
 				process.kill()
 		while self.processes:
 			self.processes.pop().wait()
+		while self.threads:
+			self.threads.pop().join()
 
 	def format_valgrind_memcheck_errors(self) -> str:
 		for name, _, stderr in self.full_stdouts_stderrs:
@@ -314,8 +317,12 @@ def run_lines_thread(name, file, output_filename, output_list, output_queue):
 					# The client will sometimes print multiple log lines without timestamp and level, for example on assertion errors.
 					# We store log lines verbatim if they could not be parsed, so we can output the log lines on test failures.
 					output_queue.put(Log(timestamp=None, level=None, line=line))
+		if output_file is not None:
+			output_file.close()
 
-	Thread(name=name, target=thread, daemon=True).start()
+	output_thread = Thread(name=name, target=thread, daemon=True)
+	output_thread.start()
+	return output_thread
 
 
 def run_exit_thread(name, process, queue, allow_unclean_exit):
@@ -391,8 +398,8 @@ class Runnable:
 		stdout_path = os.path.join(test_env.tmp_dir, f"{self.name}.stdout")
 		stderr_path = os.path.join(test_env.tmp_dir, f"{self.name}.stderr")
 		run_timeout_thread(f"{global_name}_timeout", test_env, self.timeout_queue, self.events)
-		run_lines_thread(f"{global_name}_stdout", stdout_wrapper, stdout_path, self.full_stdout, self.events if not log_is_stderr else None)
-		run_lines_thread(f"{global_name}_stderr", stderr_wrapper, stderr_path, self.full_stderr, self.events if log_is_stderr else None)
+		test_env.threads.append(run_lines_thread(f"{global_name}_stdout", stdout_wrapper, stdout_path, self.full_stdout, self.events if not log_is_stderr else None))
+		test_env.threads.append(run_lines_thread(f"{global_name}_stderr", stderr_wrapper, stderr_path, self.full_stderr, self.events if log_is_stderr else None))
 		run_exit_thread(f"{global_name}_exit", self.process, self.events, allow_unclean_exit)
 
 	def register_timeout(self, timeout, description):
