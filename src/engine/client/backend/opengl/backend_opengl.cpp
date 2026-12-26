@@ -1701,7 +1701,7 @@ bool CCommandProcessorFragment_OpenGL2::Cmd_Init(const SCommand_Init *pCommand)
 				m_pTileProgram->AddShader(&VertexShader);
 				m_pTileProgram->AddShader(&FragmentShader);
 
-				glBindAttribLocation(m_pTileProgram->GetProgramId(), 0, "inVertex");
+				glBindAttribLocation(m_pTileProgram->GetProgramId(), 0, "inVertexX");
 
 				m_pTileProgram->LinkProgram();
 
@@ -1709,6 +1709,7 @@ bool CCommandProcessorFragment_OpenGL2::Cmd_Init(const SCommand_Init *pCommand)
 
 				m_pTileProgram->m_LocPos = m_pTileProgram->GetUniformLoc("gPos");
 				m_pTileProgram->m_LocColor = m_pTileProgram->GetUniformLoc("gVertColor");
+				m_pTileProgram->m_LocY = m_pTileProgram->GetUniformLoc("gY");
 			}
 
 			{
@@ -1725,7 +1726,7 @@ bool CCommandProcessorFragment_OpenGL2::Cmd_Init(const SCommand_Init *pCommand)
 				m_pTileProgramTextured->AddShader(&VertexShader);
 				m_pTileProgramTextured->AddShader(&FragmentShader);
 
-				glBindAttribLocation(m_pTileProgramTextured->GetProgramId(), 0, "inVertex");
+				glBindAttribLocation(m_pTileProgramTextured->GetProgramId(), 0, "inVertexX");
 				glBindAttribLocation(m_pTileProgramTextured->GetProgramId(), 1, "inVertexTexCoord");
 
 				m_pTileProgramTextured->LinkProgram();
@@ -1735,6 +1736,7 @@ bool CCommandProcessorFragment_OpenGL2::Cmd_Init(const SCommand_Init *pCommand)
 				m_pTileProgramTextured->m_LocPos = m_pTileProgramTextured->GetUniformLoc("gPos");
 				m_pTileProgramTextured->m_LocTextureSampler = m_pTileProgramTextured->GetUniformLoc("gTextureSampler");
 				m_pTileProgramTextured->m_LocColor = m_pTileProgramTextured->GetUniformLoc("gVertColor");
+				m_pTileProgramTextured->m_LocY = m_pTileProgramTextured->GetUniformLoc("gY");
 			}
 
 			{
@@ -2111,7 +2113,7 @@ void CCommandProcessorFragment_OpenGL2::Cmd_RenderTileLayer(const CCommandBuffer
 
 	SBufferContainer &BufferContainer = m_vBufferContainers[Index];
 
-	if(pCommand->m_IndicesDrawNum == 0)
+	if(pCommand->m_NumDraws == 0)
 	{
 		return; // nothing to draw
 	}
@@ -2131,30 +2133,25 @@ void CCommandProcessorFragment_OpenGL2::Cmd_RenderTileLayer(const CCommandBuffer
 	SetState(pCommand->m_State, pProgram, true);
 	pProgram->SetUniformVec4(pProgram->m_LocColor, 1, (float *)&pCommand->m_Color);
 
-	bool IsTextured = BufferContainer.m_ContainerInfo.m_vAttributes.size() == 2;
-
 	SBufferObject &BufferObject = m_vBufferObjectIndices[(size_t)BufferContainer.m_ContainerInfo.m_VertBufferBindingIndex];
-
 	glBindBuffer(GL_ARRAY_BUFFER, BufferObject.m_BufferObjectId);
-
-	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 2, GL_FLOAT, false, BufferContainer.m_ContainerInfo.m_Stride, BufferContainer.m_ContainerInfo.m_vAttributes[0].m_pOffset);
-	if(IsTextured)
+	const auto &ContainerInfo = BufferContainer.m_ContainerInfo;
+	for(size_t i = 0; i < ContainerInfo.m_vAttributes.size(); ++i)
 	{
-		glEnableVertexAttribArray(1);
-		glVertexAttribIPointer(1, 4, GL_UNSIGNED_BYTE, BufferContainer.m_ContainerInfo.m_Stride, BufferContainer.m_ContainerInfo.m_vAttributes[1].m_pOffset);
+		const auto &Attr = ContainerInfo.m_vAttributes[i];
+		glEnableVertexAttribArray((GLuint)i);
+		glVertexAttribIPointer((GLuint)i, Attr.m_DataTypeCount, Attr.m_Type, ContainerInfo.m_Stride, Attr.m_pOffset);
 	}
 
-	for(int i = 0; i < pCommand->m_IndicesDrawNum; ++i)
+	for(size_t i = 0; i < pCommand->m_NumDraws; ++i)
 	{
-		size_t RealDrawCount = (pCommand->m_pDrawCount[i] / 6) * 4;
-		GLint RealOffset = (GLint)((((size_t)(uintptr_t)(pCommand->m_pIndicesOffsets[i])) / (6 * sizeof(unsigned int))) * 4);
-		glDrawArrays(GL_QUADS, RealOffset, RealDrawCount);
+		const auto &Draw = pCommand->m_pDraws[i];
+		pProgram->SetUniform(pProgram->m_LocY, Draw.m_Y);
+		glDrawArrays(GL_QUADS, Draw.m_FirstIndex / 6 * 4, Draw.m_IndexCount / 6 * 4);
 	}
 
-	glDisableVertexAttribArray(0);
-	if(IsTextured)
-		glDisableVertexAttribArray(1);
+	for(size_t i = 0; i < ContainerInfo.m_vAttributes.size(); ++i)
+		glDisableVertexAttribArray((GLuint)i);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glUseProgram(0);
 }

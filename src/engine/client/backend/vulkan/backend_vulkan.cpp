@@ -35,6 +35,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -3413,8 +3414,11 @@ protected:
 		ExecBufferFillDynamicStates(State, ExecBuffer);
 	}
 
-	[[nodiscard]] bool RenderTileLayer(SRenderCommandExecuteBuffer &ExecBuffer, const CCommandBuffer::SState &State, bool IsBorder, const GL_SColorf &Color, const vec2 &Scale, const vec2 &Off, size_t IndicesDrawNum, char *const *pIndicesOffsets, const unsigned int *pDrawCount)
+	template<typename TCommand>
+	[[nodiscard]] bool RenderTileLayer(SRenderCommandExecuteBuffer &ExecBuffer, const TCommand *pCommand)
 	{
+		constexpr bool IsBorder = std::is_same_v<TCommand, CCommandBuffer::SCommand_RenderBorderTile>;
+		const auto &State = pCommand->m_State;
 		std::array<float, (size_t)4 * 2> m;
 		GetStateMatrix(State, m);
 
@@ -3443,30 +3447,31 @@ protected:
 		}
 
 		SUniformTileGPosBorder VertexPushConstants;
-		size_t VertexPushConstantSize = sizeof(SUniformTileGPos);
-		SUniformTileGVertColor FragPushConstants;
-		size_t FragPushConstantSize = sizeof(SUniformTileGVertColor);
-
 		mem_copy(VertexPushConstants.m_aPos, m.data(), m.size() * sizeof(float));
-		FragPushConstants = Color;
-
-		if(IsBorder)
+		if constexpr(IsBorder)
 		{
-			VertexPushConstants.m_Scale = Scale;
-			VertexPushConstants.m_Offset = Off;
-			VertexPushConstantSize = sizeof(SUniformTileGPosBorder);
+			VertexPushConstants.m_Scale = pCommand->m_Scale;
+			VertexPushConstants.m_Offset = pCommand->m_Offset;
 		}
 
+		constexpr size_t VertexPushConstantSize = IsBorder ? sizeof(SUniformTileGPosBorder) : sizeof(SUniformTileGPos);
 		vkCmdPushConstants(CommandBuffer, PipeLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, VertexPushConstantSize, &VertexPushConstants);
-		vkCmdPushConstants(CommandBuffer, PipeLayout, VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(SUniformTileGPosBorder) + sizeof(SUniformTileGVertColorAlign), FragPushConstantSize, &FragPushConstants);
+		vkCmdPushConstants(CommandBuffer, PipeLayout, VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(SUniformTileGPosBorder) + sizeof(SUniformTileGVertColorAlign), sizeof(SUniformTileGVertColor), &pCommand->m_Color);
 
-		size_t DrawCount = IndicesDrawNum;
 		vkCmdBindIndexBuffer(CommandBuffer, ExecBuffer.m_IndexBuffer, 0, VK_INDEX_TYPE_UINT32);
-		for(size_t i = 0; i < DrawCount; ++i)
+		if constexpr(IsBorder)
 		{
-			VkDeviceSize IndexOffset = (VkDeviceSize)((ptrdiff_t)pIndicesOffsets[i] / sizeof(uint32_t));
-
-			vkCmdDrawIndexed(CommandBuffer, static_cast<uint32_t>(pDrawCount[i]), 1, IndexOffset, 0, 0);
+			const uint32_t FirstIndex = (uintptr_t)pCommand->m_pIndicesOffset / sizeof(uint32_t);
+			vkCmdDrawIndexed(CommandBuffer, pCommand->m_DrawNum * 6, 1, FirstIndex, 0, 0);
+		}
+		else
+		{
+			for(size_t i = 0; i < pCommand->m_NumDraws; ++i)
+			{
+				const auto &Draw = pCommand->m_pDraws[i];
+				vkCmdPushConstants(CommandBuffer, PipeLayout, VK_SHADER_STAGE_VERTEX_BIT, sizeof(SUniformTileGPos), sizeof(float), &Draw.m_Y);
+				vkCmdDrawIndexed(CommandBuffer, Draw.m_IndexCount, 1, Draw.m_FirstIndex, 0, 0);
+			}
 		}
 
 		return true;
@@ -5032,15 +5037,10 @@ public:
 	template<bool HasSampler>
 	[[nodiscard]] bool CreateTileGraphicsPipelineImpl(const char *pVertName, const char *pFragName, bool IsBorder, SPipelineContainer &PipeContainer, EVulkanBackendTextureModes TexMode, EVulkanBackendBlendModes BlendMode, EVulkanBackendClipModes DynamicMode)
 	{
-		std::array<VkVertexInputAttributeDescription, HasSampler ? 2 : 1> aAttributeDescriptions = {};
-		aAttributeDescriptions[0] = {0, 0, VK_FORMAT_R32G32_SFLOAT, 0};
-		if(HasSampler)
-			aAttributeDescriptions[1] = {1, 0, VK_FORMAT_R8G8B8A8_UINT, sizeof(float) * 2};
-
 		std::array<VkDescriptorSetLayout, 1> aSetLayouts;
 		aSetLayouts[0] = m_Standard3DTexturedDescriptorSetLayout;
 
-		uint32_t VertPushConstantSize = sizeof(SUniformTileGPos);
+		uint32_t VertPushConstantSize = sizeof(SUniformTileGPos) + sizeof(float);
 		if(IsBorder)
 			VertPushConstantSize = sizeof(SUniformTileGPosBorder);
 
@@ -5050,7 +5050,24 @@ public:
 		aPushConstants[0] = {VK_SHADER_STAGE_VERTEX_BIT, 0, VertPushConstantSize};
 		aPushConstants[1] = {VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(SUniformTileGPosBorder) + sizeof(SUniformTileGVertColorAlign), FragPushConstantSize};
 
-		return CreateGraphicsPipeline<false>(pVertName, pFragName, PipeContainer, HasSampler ? (sizeof(float) * 2 + sizeof(uint8_t) * 4) : (sizeof(float) * 2), aAttributeDescriptions, aSetLayouts, aPushConstants, TexMode, BlendMode, DynamicMode);
+		uint32_t Stride;
+		std::array<VkVertexInputAttributeDescription, HasSampler ? 2 : 1> aAttributeDescriptions = {};
+		if(!IsBorder)
+		{
+			Stride = sizeof(STileVertex);
+			aAttributeDescriptions[0] = {0, 0, VK_FORMAT_R16_UINT, offsetof(STileVertex, m_X)};
+			if(HasSampler)
+				aAttributeDescriptions[1] = {1, 0, VK_FORMAT_R8G8_UINT, offsetof(STileVertex, m_TexCoords)};
+		}
+		else
+		{
+			Stride = HasSampler ? (sizeof(float) * 2 + sizeof(uint8_t) * 4) : (sizeof(float) * 2);
+			aAttributeDescriptions[0] = {0, 0, VK_FORMAT_R32G32_SFLOAT, 0};
+			if(HasSampler)
+				aAttributeDescriptions[1] = {1, 0, VK_FORMAT_R8G8B8A8_UINT, sizeof(float) * 2};
+		}
+
+		return CreateGraphicsPipeline<false>(pVertName, pFragName, PipeContainer, Stride, aAttributeDescriptions, aSetLayouts, aPushConstants, TexMode, BlendMode, DynamicMode);
 	}
 
 	template<bool HasSampler>
@@ -7192,14 +7209,12 @@ public:
 
 	void Cmd_RenderTileLayer_FillExecuteBuffer(SRenderCommandExecuteBuffer &ExecBuffer, const CCommandBuffer::SCommand_RenderTileLayer *pCommand)
 	{
-		RenderTileLayer_FillExecuteBuffer(ExecBuffer, pCommand->m_IndicesDrawNum, pCommand->m_State, pCommand->m_BufferContainerIndex);
+		RenderTileLayer_FillExecuteBuffer(ExecBuffer, pCommand->m_NumDraws, pCommand->m_State, pCommand->m_BufferContainerIndex);
 	}
 
 	[[nodiscard]] bool Cmd_RenderTileLayer(const CCommandBuffer::SCommand_RenderTileLayer *pCommand, SRenderCommandExecuteBuffer &ExecBuffer)
 	{
-		vec2 Scale{};
-		vec2 Off{};
-		return RenderTileLayer(ExecBuffer, pCommand->m_State, false, pCommand->m_Color, Scale, Off, (size_t)pCommand->m_IndicesDrawNum, pCommand->m_pIndicesOffsets, pCommand->m_pDrawCount);
+		return RenderTileLayer(ExecBuffer, pCommand);
 	}
 
 	void Cmd_RenderBorderTile_FillExecuteBuffer(SRenderCommandExecuteBuffer &ExecBuffer, const CCommandBuffer::SCommand_RenderBorderTile *pCommand)
@@ -7209,10 +7224,7 @@ public:
 
 	[[nodiscard]] bool Cmd_RenderBorderTile(const CCommandBuffer::SCommand_RenderBorderTile *pCommand, SRenderCommandExecuteBuffer &ExecBuffer)
 	{
-		vec2 Scale = pCommand->m_Scale;
-		vec2 Off = pCommand->m_Offset;
-		unsigned int DrawNum = pCommand->m_DrawNum * 6;
-		return RenderTileLayer(ExecBuffer, pCommand->m_State, true, pCommand->m_Color, Scale, Off, 1, &pCommand->m_pIndicesOffset, &DrawNum);
+		return RenderTileLayer(ExecBuffer, pCommand);
 	}
 
 	void Cmd_RenderQuadLayer_FillExecuteBuffer(SRenderCommandExecuteBuffer &ExecBuffer, const CCommandBuffer::SCommand_RenderQuadLayer *pCommand)
