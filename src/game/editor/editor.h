@@ -15,7 +15,6 @@
 #include <base/bezier.h>
 #include <base/fs.h>
 
-#include <engine/editor.h>
 #include <engine/graphics.h>
 
 #include <game/client/ui.h>
@@ -46,6 +45,9 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+class CGameClient;
+class CRenderMap;
 
 template<typename T>
 using FDropdownRenderCallback = std::function<void(const T &, char (&aOutput)[128], std::vector<STextColorSplit> &)>;
@@ -104,8 +106,9 @@ enum
 	PROPTYPE_AUTOMAPPER_REFERENCE,
 };
 
-class CEditor : public IEditor
+class CEditor
 {
+	CGameClient *m_pGameClient = nullptr;
 	class IInput *m_pInput = nullptr;
 	class IClient *m_pClient = nullptr;
 	class IConfigManager *m_pConfigManager = nullptr;
@@ -115,8 +118,6 @@ class CEditor : public IEditor
 	class ITextRender *m_pTextRender = nullptr;
 	class ISound *m_pSound = nullptr;
 	class IStorage *m_pStorage = nullptr;
-	CRenderMap m_RenderMap;
-	CUi m_UI;
 
 	std::vector<std::reference_wrapper<CEditorComponent>> m_vComponents;
 	CMapView m_MapView;
@@ -146,6 +147,8 @@ class CEditor : public IEditor
 	static constexpr ColorRGBA ms_DefaultPropColor = ColorRGBA(1, 1, 1, 0.5f);
 
 public:
+	CGameClient *GameClient() { return m_pGameClient; }
+	const CGameClient *GameClient() const { return m_pGameClient; }
 	class IInput *Input() const { return m_pInput; }
 	class IClient *Client() const { return m_pClient; }
 	class IConfigManager *ConfigManager() const { return m_pConfigManager; }
@@ -155,8 +158,8 @@ public:
 	class ISound *Sound() const { return m_pSound; }
 	class ITextRender *TextRender() const { return m_pTextRender; }
 	class IStorage *Storage() const { return m_pStorage; }
-	CUi *Ui() { return &m_UI; }
-	CRenderMap *RenderMap() { return &m_RenderMap; }
+	CUi *Ui();
+	CRenderMap *RenderMap();
 
 	CEditorMap *Map();
 	const CEditorMap *Map() const;
@@ -209,8 +212,6 @@ public:
 
 		m_SelectEntitiesImage = "DDNet";
 
-		m_ShowMousePointer = true;
-
 		m_GuiActive = true;
 
 		m_ShowTileInfo = SHOW_TILE_OFF;
@@ -246,20 +247,20 @@ public:
 		m_BrushDrawDestructive = true;
 	}
 
-	void Init() override;
-	void OnUpdate() override;
-	void OnRender() override;
-	void OnActivate() override;
-	void OnWindowResize() override;
-	void OnClose() override;
+	void OnInit(CGameClient *pGameClient);
+	void OnUpdate();
+	void OnRender();
+	void OnActivate();
+	void OnWindowResize();
+	void OnClose();
 	void OnDialogClose();
-	bool HasUnsavedData() const override;
-	void UpdateMentions() override { m_Mentions++; }
-	void ResetMentions() override { m_Mentions = 0; }
-	void OnIngameMoved() override { m_IngameMoved = true; }
-	void ResetIngameMoved() override { m_IngameMoved = false; }
+	bool HasUnsavedData() const;
+	void OnChatMention() { m_Mentions++; }
+	void ResetMentions() { m_Mentions = 0; }
+	void OnIngameMoved() { m_IngameMoved = true; }
+	void ResetIngameMoved() { m_IngameMoved = false; }
 
-	void HandleCursorMovement();
+	void OnCursorMove(float x, float y, IInput::ECursorType CursorType);
 	void OnInput(const IInput::CEvent &Event);
 	void MouseAxisLock(vec2 &CursorRel);
 	vec2 m_MouseAxisInitialPos = vec2(0.0f, 0.0f);
@@ -296,9 +297,9 @@ public:
 	void Reset();
 	void AddDefaultMap();
 	void CloseMap(size_t Index, bool Confirm);
-	bool Save(const char *pFilename) override;
-	bool Load(const char *pFilename, int StorageType) override;
-	bool HandleMapDrop(const char *pFilename, int StorageType) override;
+	bool Save(const char *pFilename);
+	bool Load(const char *pFilename, int StorageType);
+	bool OnMapDrop(const char *pFilename, int StorageType);
 	void LoadIngameMap();
 	void Render();
 
@@ -369,7 +370,6 @@ public:
 	std::vector<std::string> m_vSelectEntitiesFiles;
 	std::string m_SelectEntitiesImage;
 
-	bool m_ShowMousePointer;
 	bool m_GuiActive;
 
 	const void *m_pContainerPanned;

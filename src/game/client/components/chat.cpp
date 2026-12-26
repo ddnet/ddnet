@@ -9,7 +9,6 @@
 #include <base/log_color.h>
 #include <base/time.h>
 
-#include <engine/editor.h>
 #include <engine/graphics.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
@@ -913,11 +912,7 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 				GameClient()->m_Sounds.Play(CSounds::CHN_GUI, SOUND_CHAT_HIGHLIGHT, 1.0f);
 				m_aLastSoundPlayed[CHAT_HIGHLIGHT] = Now;
 			}
-
-			if(g_Config.m_ClEditor)
-			{
-				GameClient()->Editor()->UpdateMentions();
-			}
+			GameClient()->OnChatMention();
 		}
 	}
 	else if(Team != TEAM_WHISPER_SEND)
