@@ -429,6 +429,7 @@ class CNetServer
 	{
 	public:
 		CNetConnection m_Connection;
+		int m_NumChunks = 0;
 	};
 
 	struct CSpamConn
