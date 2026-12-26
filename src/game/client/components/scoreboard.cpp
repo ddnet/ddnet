@@ -553,7 +553,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 		LineHeight = 7.5f;
 		TeeSizeMod = 0.125f;
 		Spacing = 0.0f;
-		RoundRadius = 1.0f;
+		RoundRadius = 3.0f;
 		FontSize = 7.0f;
 	}
 	else
@@ -561,7 +561,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 		LineHeight = 5.0f;
 		TeeSizeMod = 0.1f;
 		Spacing = 0.0f;
-		RoundRadius = 1.0f;
+		RoundRadius = 2.0f;
 		FontSize = 5.0f;
 	}
 
@@ -644,42 +644,35 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				break;
 			}
 
-			if(PrevDDTeam == -1)
-			{
-				for(int j = i - 1; j >= 0; j--)
-				{
-					const CNetObj_PlayerInfo *pInfoPrev = GameClient()->m_Snap.m_apInfoByDDTeamScore[j];
-					if(!pInfoPrev || pInfoPrev->m_Team != Team)
-						continue;
-
-					PrevDDTeam = GameClient()->m_Teams.Team(pInfoPrev->m_ClientId);
-					break;
-				}
-			}
+			const bool IsColoredTeam = DDTeam != TEAM_FLOCK;
+			const bool HasColoredTeamAbove = IsColoredTeam && PrevDDTeam > TEAM_FLOCK;
+			const bool HasColoredTeamBelow = IsColoredTeam && CountRendered != CountEnd && NextDDTeam > TEAM_FLOCK;
+			const int Corners = (HasColoredTeamAbove ? 0 : IGraphics::CORNER_T) | (HasColoredTeamBelow ? 0 : IGraphics::CORNER_B);
+			const float Rounding = Corners == 0 ? 0.0f : RoundRadius;
+			const bool IsTeamEnd = IsColoredTeam && NextDDTeam != DDTeam;
+			const bool UseBottomTeamLabel = IsTeamEnd && NumPlayers <= 8;
+			const float RowSpacing = UseBottomTeamLabel ? std::max(Spacing, FontSize / 1.5f + 2.0f) : (HasColoredTeamBelow ? 0.0f : Spacing);
+			const int HighlightCorners = Corners & ~(UseBottomTeamLabel ? IGraphics::CORNER_B : 0);
+			const float HighlightRounding = HighlightCorners == 0 ? 0.0f : Rounding;
 
 			CUIRect RowAndSpacing, Row;
-			Scoreboard.HSplitTop(LineHeight + Spacing, &RowAndSpacing, &Scoreboard);
+			Scoreboard.HSplitTop(LineHeight + RowSpacing, &RowAndSpacing, &Scoreboard);
 			RowAndSpacing.HSplitTop(LineHeight, &Row, nullptr);
 			const float TextY = Row.y + (Row.h - FontSize) / 2.0f;
 
-			// team background
-			if(DDTeam != TEAM_FLOCK)
+			if(IsColoredTeam)
 			{
-				const ColorRGBA Color = GameClient()->GetDDTeamColor(DDTeam).WithAlpha(0.5f);
-				int TeamRectCorners = 0;
+				RowAndSpacing.Draw(GameClient()->GetDDTeamColor(DDTeam).WithAlpha(0.5f), Corners, Rounding);
+
 				if(PrevDDTeam != DDTeam)
 				{
-					TeamRectCorners |= IGraphics::CORNER_T;
 					State.m_TeamStartX = Row.x;
 					State.m_TeamStartY = Row.y;
 				}
-				if(NextDDTeam != DDTeam)
-					TeamRectCorners |= IGraphics::CORNER_B;
-				RowAndSpacing.Draw(Color, TeamRectCorners, RoundRadius);
 
 				CurrentDDTeamSize++;
 
-				if(NextDDTeam != DDTeam)
+				if(IsTeamEnd)
 				{
 					const float TeamFontSize = FontSize / 1.5f;
 
@@ -709,12 +702,11 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 			}
 			PrevDDTeam = DDTeam;
 
-			// background so it's easy to find the local player or the followed one in spectator mode
 			if((!GameClient()->m_Snap.m_SpecInfo.m_Active && pInfo->m_Local) ||
 				(GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW && pInfo->m_Local) ||
 				(GameClient()->m_Snap.m_SpecInfo.m_Active && pInfo->m_ClientId == GameClient()->m_Snap.m_SpecInfo.m_SpectatorId))
 			{
-				Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, RoundRadius);
+				Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), HighlightCorners, HighlightRounding);
 			}
 
 			const CGameClient::CClientData &ClientData = GameClient()->m_aClients[pInfo->m_ClientId];
@@ -739,7 +731,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 					Ui()->HotItem() == &Player.m_TimeTooltipId ||
 					(Ui()->IsPopupOpen(&m_ScoreboardPopupContext) && m_ScoreboardPopupContext.m_ClientId == pInfo->m_ClientId))
 				{
-					Row.Draw(ColorRGBA(0.7f, 0.7f, 0.7f, 0.7f), IGraphics::CORNER_ALL, RoundRadius);
+					Row.Draw(ColorRGBA(0.7f, 0.7f, 0.7f, 0.7f), HighlightCorners, HighlightRounding);
 				}
 			}
 
