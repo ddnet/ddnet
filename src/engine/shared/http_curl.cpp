@@ -168,6 +168,8 @@ bool CHttpRequestCurl::ConfigureHandle(CURL *pHandle)
 		{
 			Header("Content-Type:");
 		}
+		// TODO: Switch back to HTTP/2 when https://github.com/curl/curl/issues/24700 is fixed
+		curl_easy_setopt(pHandle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
 		curl_easy_setopt(pHandle, CURLOPT_POSTFIELDS, m_pBody);
 		curl_easy_setopt(pHandle, CURLOPT_POSTFIELDSIZE, m_BodyLength);
 		break;
