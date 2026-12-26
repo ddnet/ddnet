@@ -46,9 +46,16 @@ void log_set_global_logger(ILogger *logger)
 
 void log_global_logger_finish()
 {
+	static std::atomic_flag logger_finished{};
+	if(logger_finished.test_and_set(std::memory_order_acq_rel))
+	{
+		return; // logger already finished or being finished by another thread
+	}
 	ILogger *logger = global_logger.load(std::memory_order_acquire);
 	if(logger)
+	{
 		logger->GlobalFinish();
+	}
 }
 
 void log_set_global_logger_default()
@@ -512,11 +519,10 @@ void CFutureLogger::Set(std::shared_ptr<ILogger> pLogger)
 {
 	const CLockScope LockScope(m_PendingLock);
 	std::shared_ptr<ILogger> pNullLogger;
-	if(!std::atomic_compare_exchange_strong_explicit(&m_pLogger, &pNullLogger, pLogger, std::memory_order_acq_rel, std::memory_order_acq_rel))
+	if(!std::atomic_compare_exchange_strong_explicit(&m_pLogger, &pNullLogger, std::move(pLogger), std::memory_order_acq_rel, std::memory_order_acq_rel))
 	{
 		dbg_assert_failed("future logger has already been set and can only be set once");
 	}
-	m_pLogger = std::move(pLogger);
 
 	for(const auto &Pending : m_vPending)
 	{
