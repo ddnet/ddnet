@@ -28,7 +28,7 @@ static constexpr float MARGIN = 10.0f;
 static constexpr float ROUNDING = 7.5f;
 static constexpr ColorRGBA BACKGROUND_COLOR(0.0f, 0.0f, 0.0f, 0.5f);
 
-static constexpr float POPUP_WIDTH = 110.0f;
+static constexpr float POPUP_WIDTH = 140.0f;
 
 static constexpr ColorRGBA TEAM_RED_TITLE_COLOR(0.975f, 0.17f, 0.17f);
 static constexpr ColorRGBA TEAM_BLUE_TITLE_COLOR(0.17f, 0.46f, 0.975f);
@@ -458,7 +458,7 @@ void CScoreboard::RenderSpectators(CUIRect Spectators)
 				m_ScoreboardPopupContext.m_IsSpectating = true;
 
 				Ui()->DoPopupMenu(&m_ScoreboardPopupContext, Ui()->MouseX(), Ui()->MouseY(), POPUP_WIDTH,
-					m_ScoreboardPopupContext.m_IsLocal ? 30.0f : 60.0f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render);
+					m_ScoreboardPopupContext.m_IsLocal ? 30.0f : 81.5f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render);
 			}
 
 			if(Ui()->HotItem() == &m_aPlayers[pInfo->m_ClientId].m_PlayerButtonId ||
@@ -732,7 +732,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 					m_ScoreboardPopupContext.m_IsSpectating = false;
 
 					Ui()->DoPopupMenu(&m_ScoreboardPopupContext, Ui()->MouseX(), Ui()->MouseY(), POPUP_WIDTH,
-						m_ScoreboardPopupContext.m_IsLocal ? 58.5f : 87.5f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render);
+						m_ScoreboardPopupContext.m_IsLocal ? 58.5f : 109.0f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render);
 				}
 
 				if(Ui()->HotItem() == &Player.m_PlayerButtonId ||
@@ -1040,6 +1040,7 @@ void CScoreboard::OnRender()
 	const float ScoreboardWidth = !Teams && NumPlayers <= 16 ? ScoreboardSmallWidth : 750.0f;
 
 	CUIRect Scoreboard = {(Screen.w - ScoreboardWidth) / 2.0f, 75.0f, ScoreboardWidth, 355.0f + TitleHeight};
+	const CUIRect ScoreboardArea = Scoreboard;
 	CScoreboardRenderState RenderState{};
 
 	if(Teams)
@@ -1194,6 +1195,16 @@ void CScoreboard::OnRender()
 
 	if(!GameClient()->m_Menus.IsActive() && !GameClient()->m_Chat.IsActive())
 	{
+		// Touch devices have no scoreboard key to release, so a touch next to the scoreboard closes it.
+		const bool WasTouchPressed = m_TouchState.m_AnyPressed;
+		Ui()->UpdateTouchState(m_TouchState);
+		const CUIRect Board = {ScoreboardArea.x, ScoreboardArea.y, ScoreboardArea.w, Spectators.y + Spectators.h - ScoreboardArea.y};
+		if(m_MouseUnlocked && m_TouchState.m_AnyPressed && !WasTouchPressed && !Ui()->IsPopupOpen() && !Ui()->MouseInside(&Board))
+		{
+			m_Active = false;
+			LockMouse();
+		}
+
 		Ui()->RenderPopupMenus();
 
 		if(m_MouseUnlocked)
@@ -1284,9 +1295,9 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 
 	if(!pPopupContext->m_IsLocal)
 	{
-		constexpr int ActionsNum = 3;
+		constexpr int ActionsNum = 4;
 		constexpr float ActionSize = 25.0f;
-		const float ActionSpacing = (View.w - (ActionsNum * ActionSize)) / 2;
+		const float ActionSpacing = (View.w - (ActionsNum * ActionSize)) / (ActionsNum - 1);
 		int ActionCorners = IGraphics::CORNER_ALL;
 
 		View.HSplitTop(ItemSpacing * 2, nullptr, &View);
@@ -1329,6 +1340,26 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 			Client.m_EmoticonIgnore ^= 1;
 		}
 		pScoreboard->Ui()->DoToolTip(&pPopupContext->m_EmoticonAction, &Action, Client.m_EmoticonIgnore ? Localize("Unmute emoticons") : Localize("Mute emoticons"));
+
+		Container.VSplitLeft(ActionSpacing, nullptr, &Container);
+		Container.VSplitLeft(ActionSize, &Action, &Container);
+
+		if(pUi->DoButton_FontIcon(&pPopupContext->m_BlockAction, FontIcon::USER_SLASH, Client.m_Foe, &Action, BUTTONFLAG_LEFT, ActionCorners))
+		{
+			pScoreboard->GameClient()->BlockPlayer(pPopupContext->m_ClientId, !Client.m_Foe);
+		}
+		pScoreboard->Ui()->DoToolTip(&pPopupContext->m_BlockAction, &Action, Client.m_Foe ? Localize("Unblock") : Localize("Block"));
+
+		View.HSplitTop(ItemSpacing * 2, nullptr, &View);
+		View.HSplitTop(ButtonSize, &Container, &View);
+		if(pUi->DoButton_PopupMenu(&pPopupContext->m_ReportButton, Localize("Report"), &Container, FontSize, TEXTALIGN_MC))
+		{
+			pScoreboard->GameClient()->ReportPlayer(pPopupContext->m_ClientId);
+			char aBuf[128];
+			str_format(aBuf, sizeof(aBuf), Localize("Reported '%s' to the server"), Client.m_aName);
+			pScoreboard->GameClient()->m_Chat.Echo(aBuf);
+			return CUi::POPUP_CLOSE_CURRENT;
+		}
 	}
 
 	View.HSplitTop(ItemSpacing * 2, nullptr, &View);
