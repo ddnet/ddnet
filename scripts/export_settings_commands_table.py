@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 from glob import glob
+from pathlib import Path
 import csv
 import fnmatch
 import html
@@ -200,9 +201,10 @@ def export_block(title, content):
 
 def read_files(pattern, exclude_pattern=None):
 	for file in glob(pattern, recursive=True):
-		if exclude_pattern and fnmatch.fnmatchcase(file, exclude_pattern):
+		path = Path(file)
+		if exclude_pattern and fnmatch.fnmatchcase(path.as_posix(), exclude_pattern):
 			continue
-		with open(file, "r", encoding="utf-8", errors="ignore") as f:
+		with path.open("r", encoding="utf-8", errors="ignore") as f:
 			yield from f
 
 
