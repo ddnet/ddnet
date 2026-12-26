@@ -381,7 +381,7 @@ void *CGameClient::TranslateGameMsg(int *pMsgId, CUnpacker *pUnpacker, int Conn)
 			{
 				const char *pDescription = pUnpacker->GetString(CUnpacker::SANITIZE_CC);
 				if(pUnpacker->Error())
-					continue;
+					break;
 
 				m_Voting.AddOption(pDescription);
 			}
@@ -396,7 +396,7 @@ void *CGameClient::TranslateGameMsg(int *pMsgId, CUnpacker *pUnpacker, int Conn)
 		{
 			const char *pDescription = pUnpacker->GetString(CUnpacker::SANITIZE_CC);
 			if(pUnpacker->Error())
-				continue;
+				break;
 
 			pMsg->m_NumOptions++;
 			switch(i)
