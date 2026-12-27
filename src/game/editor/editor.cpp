@@ -2301,6 +2301,7 @@ void CEditor::DoColorPickerButton(const void *pId, const CUIRect *pRect, ColorRG
 				{
 					m_ColorPickerPopupContext.m_State = EEditState::ONE_GO;
 					SetColor(ParsedColor.value());
+					m_ColorPickerPopupContext.m_State = EEditState::NONE;
 				}
 			}
 		}
@@ -2328,7 +2329,7 @@ void CEditor::DoColorPickerButton(const void *pId, const CUIRect *pRect, ColorRG
 		if(m_pColorPickerPopupActiveId == pId)
 			SetColor(m_ColorPickerPopupContext.m_RgbaColor);
 	}
-	else
+	else if(m_pColorPickerPopupActiveId == pId)
 	{
 		m_pColorPickerPopupActiveId = nullptr;
 		if(m_ColorPickerPopupContext.m_State == EEditState::EDITING)

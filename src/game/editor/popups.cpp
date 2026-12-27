@@ -718,7 +718,17 @@ CUi::EPopupMenuFunctionResult CEditor::PopupGroup(void *pContext, CUIRect View, 
 
 	// cut the properties that aren't needed
 	if(pEditor->Map()->SelectedGroup()->m_GameGroup)
-		aProps[(int)EGroupProp::POS_X].m_pName = nullptr;
+	{
+		aProps[(int)EGroupProp::POS_X].m_Visible = false;
+		aProps[(int)EGroupProp::POS_Y].m_Visible = false;
+		aProps[(int)EGroupProp::PARA_X].m_Visible = false;
+		aProps[(int)EGroupProp::PARA_Y].m_Visible = false;
+		aProps[(int)EGroupProp::USE_CLIPPING].m_Visible = false;
+		aProps[(int)EGroupProp::CLIP_X].m_Visible = false;
+		aProps[(int)EGroupProp::CLIP_Y].m_Visible = false;
+		aProps[(int)EGroupProp::CLIP_W].m_Visible = false;
+		aProps[(int)EGroupProp::CLIP_H].m_Visible = false;
+	}
 
 	static int s_aIds[(int)EGroupProp::NUM_PROPS] = {0};
 	int NewVal = 0;

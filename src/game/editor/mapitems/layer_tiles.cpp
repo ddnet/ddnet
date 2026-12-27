@@ -1084,23 +1084,24 @@ CUi::EPopupMenuFunctionResult CLayerTiles::RenderProperties(CUIRect *pToolBox)
 		{"Color TO", m_ColorEnvOffset, PROPTYPE_INT, -1000000, 1000000},
 		{"Auto Rule", m_AutomapperConfig, PROPTYPE_AUTOMAPPER, m_Image, 0},
 		{"Reference", m_AutomapperReference, PROPTYPE_AUTOMAPPER_REFERENCE, 0, 0},
-		{"Live Gametiles", m_LiveGameTiles, PROPTYPE_BOOL, 0, 1},
 		{"Seed", m_Seed, PROPTYPE_INT, 0, 1000000000},
+		{"Live Gametiles", m_LiveGameTiles, PROPTYPE_BOOL, 0, 1},
 		{nullptr},
 	};
 
 	if(EntitiesLayer) // remove the image and color properties if this is a game layer
 	{
-		aProps[(int)ETilesProp::IMAGE].m_pName = nullptr;
-		aProps[(int)ETilesProp::COLOR].m_pName = nullptr;
-		aProps[(int)ETilesProp::AUTOMAPPER].m_pName = nullptr;
-		aProps[(int)ETilesProp::AUTOMAPPER_REFERENCE].m_pName = nullptr;
+		aProps[(int)ETilesProp::IMAGE].m_Visible = false;
+		aProps[(int)ETilesProp::COLOR].m_Visible = false;
+		aProps[(int)ETilesProp::AUTOMAPPER].m_Visible = false;
+		aProps[(int)ETilesProp::AUTOMAPPER_REFERENCE].m_Visible = false;
+		aProps[(int)ETilesProp::LIVE_GAMETILES].m_Visible = false;
 	}
 	if(m_Image == -1)
 	{
-		aProps[(int)ETilesProp::AUTOMAPPER].m_pName = nullptr;
-		aProps[(int)ETilesProp::AUTOMAPPER_REFERENCE].m_pName = nullptr;
-		aProps[(int)ETilesProp::SEED].m_pName = nullptr;
+		aProps[(int)ETilesProp::AUTOMAPPER].m_Visible = false;
+		aProps[(int)ETilesProp::AUTOMAPPER_REFERENCE].m_Visible = false;
+		aProps[(int)ETilesProp::SEED].m_Visible = false;
 	}
 
 	static int s_aIds[(int)ETilesProp::NUM_PROPS] = {0};

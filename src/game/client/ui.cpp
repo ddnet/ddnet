@@ -1237,6 +1237,9 @@ int64_t CUi::DoValueSelector(const void *pId, const CUIRect *pRect, const char *
 
 SEditResult<int64_t> CUi::DoValueSelectorWithState(const void *pId, const CUIRect *pRect, const char *pLabel, int64_t Current, int64_t Min, int64_t Max, const SValueSelectorProperties &Props)
 {
+	dbg_assert(Min <= Max, "Invalid value selector range: Min=%" PRId64 " Max=%" PRId64, Min, Max);
+	dbg_assert(in_range(Current, Min, Max), "Invalid value selector value: Current=%" PRId64 " Min=%" PRId64 " Max=%" PRId64, Current, Min, Max);
+
 	// logic
 	const bool Inside = MouseInside(pRect);
 	const int Base = Props.m_IsHex ? 16 : 10;
@@ -1282,7 +1285,12 @@ SEditResult<int64_t> CUi::DoValueSelectorWithState(const void *pId, const CUIRec
 		if(CheckActiveItem(pId))
 		{
 			dbg_assert(m_ActiveValueSelectorState.m_Button >= 0, "m_ActiveValueSelectorState.m_Button invalid");
-			if(Props.m_UseScroll && m_ActiveValueSelectorState.m_Button == 0 && MouseButton(0))
+			if(Props.m_UseScroll && m_ActiveValueSelectorState.m_Button == 0 && ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+			{
+				DisableMouseLock();
+				SetActiveItem(nullptr);
+			}
+			else if(Props.m_UseScroll && m_ActiveValueSelectorState.m_Button == 0 && MouseButton(0))
 			{
 				m_ActiveValueSelectorState.m_ScrollValue += MouseDeltaX() * (Input()->ShiftIsPressed() ? 0.05f : 1.0f);
 
@@ -1290,15 +1298,19 @@ SEditResult<int64_t> CUi::DoValueSelectorWithState(const void *pId, const CUIRec
 				{
 					const int64_t Count = (int64_t)(m_ActiveValueSelectorState.m_ScrollValue / Props.m_Scale);
 					m_ActiveValueSelectorState.m_ScrollValue = std::fmod(m_ActiveValueSelectorState.m_ScrollValue, Props.m_Scale);
-					Current += Props.m_Step * Count;
-					Current = std::clamp(Current, Min, Max);
+					int64_t Value = std::clamp(Current + Props.m_Step * Count, Min, Max);
 					m_ActiveValueSelectorState.m_DidScroll = true;
 
 					// Constrain to discrete steps
 					if(Count > 0)
-						Current = Current / Props.m_Step * Props.m_Step;
-					else
-						Current = std::ceil(Current / (float)Props.m_Step) * Props.m_Step;
+					{
+						Value = Value / Props.m_Step * Props.m_Step;
+					}
+					else if(Count < 0)
+					{
+						Value = (Value / Props.m_Step + (Value % Props.m_Step > 0)) * Props.m_Step;
+					}
+					Current = (int)Value;
 				}
 			}
 		}

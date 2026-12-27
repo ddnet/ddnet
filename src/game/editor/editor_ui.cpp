@@ -185,6 +185,9 @@ bool CEditor::DoClearableEditBox(CLineInput *pLineInput, const CUIRect *pRect, f
 
 SEditResult<int> CEditor::UiDoValueSelector(const void *pId, CUIRect *pRect, const char *pLabel, int Current, int Min, int Max, int Step, float Scale, const char *pToolTip, bool IsDegree, bool IsHex, int Corners, const ColorRGBA *pColor, bool ShowValue)
 {
+	dbg_assert(Min <= Max, "Invalid value selector range: Min=%d Max=%d", Min, Max);
+	dbg_assert(in_range(Current, Min, Max), "Invalid value selector value: Current=%d Min=%d Max=%d", Current, Min, Max);
+
 	// logic
 	static bool s_DidScroll = false;
 	static float s_ScrollValue = 0.0f;
@@ -236,23 +239,32 @@ SEditResult<int> CEditor::UiDoValueSelector(const void *pId, CUIRect *pRect, con
 	{
 		if(Ui()->CheckActiveItem(pId))
 		{
-			if(s_ButtonUsed == 0 && Ui()->MouseButton(0))
+			if(s_ButtonUsed == 0 && Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+			{
+				Ui()->DisableMouseLock();
+				Ui()->SetActiveItem(nullptr);
+			}
+			else if(s_ButtonUsed == 0 && Ui()->MouseButton(0))
 			{
 				s_ScrollValue += Ui()->MouseDeltaX() * (Input()->ShiftIsPressed() ? 0.05f : 1.0f);
 
 				if(absolute(s_ScrollValue) >= Scale)
 				{
-					int Count = (int)(s_ScrollValue / Scale);
+					const int64_t Count = (int64_t)(s_ScrollValue / Scale);
 					s_ScrollValue = std::fmod(s_ScrollValue, Scale);
-					Current += Step * Count;
-					Current = std::clamp(Current, Min, Max);
+					int64_t Value = std::clamp<int64_t>((int64_t)Current + Step * Count, Min, Max);
 					s_DidScroll = true;
 
 					// Constrain to discrete steps
 					if(Count > 0)
-						Current = Current / Step * Step;
-					else
-						Current = std::ceil(Current / (float)Step) * Step;
+					{
+						Value = Value / Step * Step;
+					}
+					else if(Count < 0)
+					{
+						Value = (Value / Step + (Value % Step > 0)) * Step;
+					}
+					Current = (int)Value;
 				}
 			}
 
