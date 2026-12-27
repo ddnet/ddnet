@@ -132,7 +132,7 @@ void CPlayerMapping::CPlayerMap::InitPlayer(CSixupCfg SixupCfg)
 	if(PlayerMappingRequired)
 	{
 		m_NumReserved = 2;
-		m_pMap[m_pPlayerMapping->Server()->GetMaxClients(m_ClientId) - 1] = -1; // player with empty name to say chat msgs
+		m_pMap[m_pPlayerMapping->Server()->GetMaxClients(m_ClientId) - 1] = -1; // reserved client for chat messages with untranslated client IDs
 		m_pMap[m_pPlayerMapping->SeeOthersId(m_ClientId)] = -1; // see others in spec menu
 		m_TotalOverhang = 0;
 
@@ -142,7 +142,8 @@ void CPlayerMapping::CPlayerMap::InitPlayer(CSixupCfg SixupCfg)
 			FakeInfo.m_ClientId = m_pPlayerMapping->Server()->GetMaxClients(m_ClientId) - 1;
 			FakeInfo.m_Local = 0;
 			FakeInfo.m_Team = TEAM_BLUE; // `TEAM_BLUE` to hide from ddrace scoreboards
-			FakeInfo.m_pName = " ";
+			// 0.7 clients strip leading whitespace from names and drop chat from unknown clients.
+			FakeInfo.m_pName = "Chat";
 			FakeInfo.m_pClan = "";
 			FakeInfo.m_Country = -1;
 			FakeInfo.m_Silent = 1;

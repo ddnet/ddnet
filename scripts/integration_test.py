@@ -694,6 +694,67 @@ def client_can_connect_7(test_env):
 	client.wait_for_exit()
 
 
+@test(timeout=90)
+def chat_mapping_7(test_env):
+	server = test_env.server(["sv_map Tsunami", "sv_sixup 1", "sv_spamprotection 0", "sv_spam_mute_duration 0", "sv_max_clients_per_ip 4"])
+	wait_for_startup([server])
+
+	clients = []
+	for name, sixup in [("client7a", True), ("client7b", True), ("client6", False)]:
+		client = test_env.client([f"player_name {name}", "gfx_screen_width 800", "gfx_screen_height 600", "cl_refresh_rate 30"])
+		wait_for_startup([client])
+		address = f"127.0.0.1:{server.port}"
+		if sixup:
+			address = "tw-0.7+udp://" + address
+		client.command(f"connect {address}")
+		join = server.wait_for_log_prefix("server: player has entered the game", timeout=20).line
+		if f"sixup={int(sixup)}" not in join:
+			raise AssertionError(f"Incorrect protocol in {join!r}")
+		client.wait_for_log_prefix("client: got pong from current server", timeout=15)
+		client.command("say /team 1")
+		client.wait_for_log_exact(f"chat/server: *** '{name}' joined team 1", timeout=10)
+		clients.append((name, client))
+
+	def wait_for_chat(client, prefix, suffix):
+		client.wait_for_log(
+			lambda log: log.line.startswith(prefix) and log.line.endswith(suffix),
+			description=f"chat line ending in {suffix!r}",
+			timeout=10,
+		)
+
+	# Check all sender and recipient combinations, including mixed 0.6/0.7.
+	for index, (sender_name, sender) in enumerate(clients):
+		message = f"team message {index}"
+		sender.command(f"say_team {message}")
+		for _, client in clients:
+			wait_for_chat(client, "chat/team: ", f"{sender_name}: {message}")
+
+		for target_name, target in clients:
+			if sender is target:
+				continue
+			message = f"private message from {sender_name} to {target_name}"
+			sender.command(f"say /w {target_name} {message}")
+			wait_for_chat(sender, "chat/whisper: →", message)
+			wait_for_chat(target, "chat/whisper: ←", f"{sender_name}: {message}")
+
+	server.exit()
+	for _, client in clients:
+		client.exit()
+	server.wait_for_exit()
+	for _, client in clients:
+		client.wait_for_exit()
+
+	# A private message must only occur in its sender's and recipient's logs.
+	for sender_name, _ in clients:
+		for target_name, _ in clients:
+			if sender_name == target_name:
+				continue
+			message = f"private message from {sender_name} to {target_name}"
+			for name, client in clients:
+				if name not in (sender_name, target_name) and any(message in line for line in client.full_stdout):
+					raise AssertionError(f"Whisper {message!r} leaked to {name}")
+
+
 @test(requires_websockets=True)
 def client_can_connect_websockets(test_env):
 	client = test_env.client(["dbg_websockets 1", "stdout_output_level 1"])
