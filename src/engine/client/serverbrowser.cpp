@@ -44,16 +44,6 @@ public:
 	bool operator()(int a, int b) { return (g_Config.m_BrSortOrder ? (m_pThis->*m_pfnSort)(b, a) : (m_pThis->*m_pfnSort)(a, b)); }
 };
 
-static bool MatchesPart(const char *a, const char *b)
-{
-	return str_utf8_find_nocase(a, b) != nullptr;
-}
-
-static bool MatchesExactly(const char *a, const char *b)
-{
-	return str_comp(a, &b[1]) == 0;
-}
-
 static NETADDR CommunityAddressKey(const NETADDR &Addr)
 {
 	NETADDR AddressKey = Addr;
@@ -501,102 +491,28 @@ void CServerBrowser::Filter()
 				}
 			}
 
-			if(!Filtered && g_Config.m_BrFilterString[0] != '\0')
-			{
-				Info.m_QuickSearchHit = 0;
-
-				const char *pStr = g_Config.m_BrFilterString;
-				char aFilterStr[sizeof(g_Config.m_BrFilterString)];
-				char aFilterStrTrimmed[sizeof(g_Config.m_BrFilterString)];
-				while((pStr = str_next_token(pStr, IServerBrowser::SEARCH_EXCLUDE_TOKEN, aFilterStr, sizeof(aFilterStr))))
-				{
-					str_copy(aFilterStrTrimmed, str_utf8_skip_whitespaces(aFilterStr));
-					str_utf8_trim_right(aFilterStrTrimmed);
-
-					if(aFilterStrTrimmed[0] == '\0')
-					{
-						continue;
-					}
-					auto MatchesFn = MatchesPart;
-					const int FilterLen = str_length(aFilterStrTrimmed);
-					if(aFilterStrTrimmed[0] == '"' && aFilterStrTrimmed[FilterLen - 1] == '"')
-					{
-						aFilterStrTrimmed[FilterLen - 1] = '\0';
-						MatchesFn = MatchesExactly;
-					}
-
-					// match against server name
-					if(MatchesFn(Info.m_aName, aFilterStrTrimmed))
-					{
-						Info.m_QuickSearchHit |= IServerBrowser::QUICK_SERVERNAME;
-					}
-
-					// match against players
-					for(const auto &Client : Info.m_vClients)
-					{
-						if(MatchesFn(Client.m_aName, aFilterStrTrimmed) ||
-							MatchesFn(Client.m_aClan, aFilterStrTrimmed))
-						{
-							if(g_Config.m_BrFilterConnectingPlayers &&
-								str_comp(Client.m_aName, "(connecting)") == 0 &&
-								Client.m_aClan[0] == '\0')
-							{
-								continue;
-							}
-							Info.m_QuickSearchHit |= IServerBrowser::QUICK_PLAYER;
-							break;
-						}
-					}
-
-					// match against map
-					if(MatchesFn(Info.m_aMap, aFilterStrTrimmed))
-					{
-						Info.m_QuickSearchHit |= IServerBrowser::QUICK_MAPNAME;
-					}
-				}
-
-				if(!Info.m_QuickSearchHit)
-					Filtered = true;
-			}
+			int QuickSearchHit = 0;
+			if(!ServerBrowserMatchesSearch(Info, g_Config.m_BrFilterString, g_Config.m_BrFilterConnectingPlayers, &QuickSearchHit))
+				Filtered = true;
+			Info.m_QuickSearchHit = QuickSearchHit;
 
 			if(!Filtered && g_Config.m_BrExcludeString[0] != '\0')
 			{
 				const char *pStr = g_Config.m_BrExcludeString;
+				const char *pEnd = pStr + str_length(pStr);
 				char aExcludeStr[sizeof(g_Config.m_BrExcludeString)];
-				char aExcludeStrTrimmed[sizeof(g_Config.m_BrExcludeString)];
-				while((pStr = str_next_token(pStr, IServerBrowser::SEARCH_EXCLUDE_TOKEN, aExcludeStr, sizeof(aExcludeStr))))
+				while(pStr != nullptr)
 				{
-					str_copy(aExcludeStrTrimmed, str_utf8_skip_whitespaces(aExcludeStr));
-					str_utf8_trim_right(aExcludeStrTrimmed);
-
-					if(aExcludeStrTrimmed[0] == '\0')
-					{
+					pStr = ServerBrowserSearchNextToken(pStr, pEnd, IServerBrowser::SEARCH_EXCLUDE_TOKEN[0], aExcludeStr, sizeof(aExcludeStr));
+					if(aExcludeStr[0] == '\0')
 						continue;
-					}
-					auto MatchesFn = MatchesPart;
-					const int FilterLen = str_length(aExcludeStrTrimmed);
-					if(aExcludeStrTrimmed[0] == '"' && aExcludeStrTrimmed[FilterLen - 1] == '"')
-					{
-						aExcludeStrTrimmed[FilterLen - 1] = '\0';
-						MatchesFn = MatchesExactly;
-					}
 
-					// match against server name
-					if(MatchesFn(Info.m_aName, aExcludeStrTrimmed))
-					{
-						Filtered = true;
-						break;
-					}
-
-					// match against map
-					if(MatchesFn(Info.m_aMap, aExcludeStrTrimmed))
-					{
-						Filtered = true;
-						break;
-					}
-
-					// match against gametype
-					if(MatchesFn(Info.m_aGameType, aExcludeStrTrimmed))
+					bool Exact = false;
+					const char *pExcludeStr = ServerBrowserSearchTokenText(aExcludeStr, &Exact);
+					const auto MatchesFn = Exact ? ServerBrowserMatchesExactly : ServerBrowserMatchesPart;
+					if(MatchesFn(Info.m_aName, pExcludeStr) ||
+						MatchesFn(Info.m_aMap, pExcludeStr) ||
+						MatchesFn(Info.m_aGameType, pExcludeStr))
 					{
 						Filtered = true;
 						break;

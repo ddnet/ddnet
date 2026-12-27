@@ -102,7 +102,9 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		UI_ELEM_NAME_1,
 		UI_ELEM_NAME_2,
 		UI_ELEM_NAME_3,
-		UI_ELEM_GAMETYPE,
+		UI_ELEM_GAMETYPE_1,
+		UI_ELEM_GAMETYPE_2,
+		UI_ELEM_GAMETYPE_3,
 		UI_ELEM_MAP_1,
 		UI_ELEM_MAP_2,
 		UI_ELEM_MAP_3,
@@ -317,6 +319,18 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 
 		const float FontSize = 12.0f;
 		char aTemp[64];
+		static constexpr int HighlightLabelSlots = 3;
+		const auto &&RenderHighlightedLabel = [&](const char *pText, int SlotBase, const CUIRect &Rect, const SLabelProperties &Props, const ColorRGBA &NormalColor) {
+			const CTextCursor *pReadCursor = nullptr;
+			int Slot = 0;
+			return PrintHighlighted(pText, [&](const char *pStr, int Len, bool Highlighted) {
+				TextRender()->TextColor(Highlighted ? HIGHLIGHTED_TEXT_COLOR : NormalColor);
+				auto &RectEl = *pUiElement->Rect(SlotBase + Slot);
+				Ui()->DoLabelStreamed(RectEl, &Rect, pStr, FontSize, TEXTALIGN_ML, Props, Len, pReadCursor);
+				pReadCursor = &RectEl.m_Cursor;
+				Slot = (Slot + 1) % HighlightLabelSlots;
+			});
+		};
 		for(const auto &Col : s_aCols)
 		{
 			CUIRect Button;
@@ -369,13 +383,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 				Props.m_pTooltipId = &vServerbrowserElementIds[i];
 				bool Printed = false;
 				if(g_Config.m_BrFilterString[0] && (pItem->m_QuickSearchHit & IServerBrowser::QUICK_SERVERNAME))
-					Printed = PrintHighlighted(pItem->m_aName, [&](const char *pFilteredStr, const int FilterLen) {
-						Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_NAME_1), &Button, pItem->m_aName, FontSize, TEXTALIGN_ML, Props, (int)(pFilteredStr - pItem->m_aName));
-						TextRender()->TextColor(HIGHLIGHTED_TEXT_COLOR);
-						Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_NAME_2), &Button, pFilteredStr, FontSize, TEXTALIGN_ML, Props, FilterLen, &pUiElement->Rect(UI_ELEM_NAME_1)->m_Cursor);
-						TextRender()->TextColor(TextRender()->DefaultTextColor());
-						Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_NAME_3), &Button, pFilteredStr + FilterLen, FontSize, TEXTALIGN_ML, Props, -1, &pUiElement->Rect(UI_ELEM_NAME_2)->m_Cursor);
-					});
+					Printed = RenderHighlightedLabel(pItem->m_aName, UI_ELEM_NAME_1, Button, Props, TextRender()->DefaultTextColor());
 				if(!Printed)
 					Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_NAME_1), &Button, pItem->m_aName, FontSize, TEXTALIGN_ML, Props);
 			}
@@ -386,11 +394,13 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 				Props.m_StopAtEnd = true;
 				Props.m_EnableWidthCheck = false;
 				Props.m_pTooltipId = &vServerbrowserElementIds[i];
-				if(g_Config.m_UiColorizeGametype)
-				{
-					TextRender()->TextColor(pItem->m_GametypeColor);
-				}
-				Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_GAMETYPE), &Button, pItem->m_aGameType, FontSize, TEXTALIGN_ML, Props);
+				const ColorRGBA NormalColor = g_Config.m_UiColorizeGametype ? pItem->m_GametypeColor : TextRender()->DefaultTextColor();
+				TextRender()->TextColor(NormalColor);
+				bool Printed = false;
+				if(g_Config.m_BrFilterString[0] && (pItem->m_QuickSearchHit & IServerBrowser::QUICK_GAMETYPE))
+					Printed = RenderHighlightedLabel(pItem->m_aGameType, UI_ELEM_GAMETYPE_1, Button, Props, NormalColor);
+				if(!Printed)
+					Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_GAMETYPE_1), &Button, pItem->m_aGameType, FontSize, TEXTALIGN_ML, Props);
 				TextRender()->TextColor(TextRender()->DefaultTextColor());
 			}
 			else if(Id == COL_MAP)
@@ -413,13 +423,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 				Props.m_pTooltipId = &vServerbrowserElementIds[i];
 				bool Printed = false;
 				if(g_Config.m_BrFilterString[0] && (pItem->m_QuickSearchHit & IServerBrowser::QUICK_MAPNAME))
-					Printed = PrintHighlighted(pItem->m_aMap, [&](const char *pFilteredStr, const int FilterLen) {
-						Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_MAP_1), &Button, pItem->m_aMap, FontSize, TEXTALIGN_ML, Props, (int)(pFilteredStr - pItem->m_aMap));
-						TextRender()->TextColor(HIGHLIGHTED_TEXT_COLOR);
-						Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_MAP_2), &Button, pFilteredStr, FontSize, TEXTALIGN_ML, Props, FilterLen, &pUiElement->Rect(UI_ELEM_MAP_1)->m_Cursor);
-						TextRender()->TextColor(TextRender()->DefaultTextColor());
-						Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_MAP_3), &Button, pFilteredStr + FilterLen, FontSize, TEXTALIGN_ML, Props, -1, &pUiElement->Rect(UI_ELEM_MAP_2)->m_Cursor);
-					});
+					Printed = RenderHighlightedLabel(pItem->m_aMap, UI_ELEM_MAP_1, Button, Props, TextRender()->DefaultTextColor());
 				if(!Printed)
 					Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_MAP_1), &Button, pItem->m_aMap, FontSize, TEXTALIGN_ML, Props);
 			}
@@ -540,8 +544,9 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 		QuickSearch.VSplitLeft(5.0f, nullptr, &QuickSearch);
 
 		static CLineInput s_FilterInput(g_Config.m_BrFilterString, sizeof(g_Config.m_BrFilterString));
-		static char s_aTooltipText[64];
-		str_format(s_aTooltipText, sizeof(s_aTooltipText), "%s: \"solo; nameless tee; kobra 2\"", Localize("Example of usage"));
+		// Large enough for the localized "Example of usage" prefix plus the example string.
+		static char s_aTooltipText[128];
+		str_format(s_aTooltipText, sizeof(s_aTooltipText), "%s: \"solo; nameless tee & k\"", Localize("Example of usage"));
 		Ui()->DoToolTip(&s_FilterInput, &QuickSearch, s_aTooltipText);
 		if(!Ui()->IsPopupOpen() && Input()->KeyPress(KEY_F) && Input()->ModifierIsPressed())
 		{
@@ -569,7 +574,7 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 		QuickExclude.VSplitLeft(5.0f, nullptr, &QuickExclude);
 
 		static CLineInput s_ExcludeInput(g_Config.m_BrExcludeString, sizeof(g_Config.m_BrExcludeString));
-		static char s_aTooltipText[64];
+		static char s_aTooltipText[128];
 		str_format(s_aTooltipText, sizeof(s_aTooltipText), "%s: \"CHN; [A]\"", Localize("Example of usage"));
 		Ui()->DoToolTip(&s_ExcludeInput, &QuickSearch, s_aTooltipText);
 		if(!Ui()->IsPopupOpen() && Input()->KeyPress(KEY_X) && Input()->ShiftIsPressed() && Input()->ModifierIsPressed())
@@ -1371,15 +1376,13 @@ void CMenus::RenderServerbrowserInfoScoreboard(CUIRect View, const CServerInfo *
 		const char *pName = CurrentClient.m_aName;
 		bool Printed = false;
 		if(g_Config.m_BrFilterString[0])
-			Printed = PrintHighlighted(pName, [&](const char *pFilteredStr, const int FilterLen) {
-				TextRender()->TextEx(&NameCursor, pName, (int)(pFilteredStr - pName));
-				TextRender()->TextColor(HIGHLIGHTED_TEXT_COLOR);
-				TextRender()->TextEx(&NameCursor, pFilteredStr, FilterLen);
-				TextRender()->TextColor(TextRender()->DefaultTextColor());
-				TextRender()->TextEx(&NameCursor, pFilteredStr + FilterLen, -1);
+			Printed = PrintHighlighted(pName, [&](const char *pStr, int Len, bool Highlighted) {
+				TextRender()->TextColor(Highlighted ? HIGHLIGHTED_TEXT_COLOR : TextRender()->DefaultTextColor());
+				TextRender()->TextEx(&NameCursor, pStr, Len);
 			});
 		if(!Printed)
 			TextRender()->TextEx(&NameCursor, pName, -1);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
 
 		// clan
 		CTextCursor ClanCursor;
@@ -1390,15 +1393,13 @@ void CMenus::RenderServerbrowserInfoScoreboard(CUIRect View, const CServerInfo *
 		const char *pClan = CurrentClient.m_aClan;
 		Printed = false;
 		if(g_Config.m_BrFilterString[0])
-			Printed = PrintHighlighted(pClan, [&](const char *pFilteredStr, const int FilterLen) {
-				TextRender()->TextEx(&ClanCursor, pClan, (int)(pFilteredStr - pClan));
-				TextRender()->TextColor(0.4f, 0.4f, 1.0f, 1.0f);
-				TextRender()->TextEx(&ClanCursor, pFilteredStr, FilterLen);
-				TextRender()->TextColor(TextRender()->DefaultTextColor());
-				TextRender()->TextEx(&ClanCursor, pFilteredStr + FilterLen, -1);
+			Printed = PrintHighlighted(pClan, [&](const char *pStr, int Len, bool Highlighted) {
+				TextRender()->TextColor(Highlighted ? HIGHLIGHTED_TEXT_COLOR : TextRender()->DefaultTextColor());
+				TextRender()->TextEx(&ClanCursor, pStr, Len);
 			});
 		if(!Printed)
 			TextRender()->TextEx(&ClanCursor, pClan, -1);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
 
 		// flag
 		GameClient()->m_CountryFlags.Render(CurrentClient.m_Country, ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f), Flag.x, Flag.y, Flag.w, Flag.h);
@@ -1871,38 +1872,27 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 }
 
 template<typename F>
-bool CMenus::PrintHighlighted(const char *pName, F &&PrintFn)
+bool CMenus::PrintHighlighted(const char *pText, F &&PrintFn)
 {
-	const char *pStr = g_Config.m_BrFilterString;
-	char aFilterStr[sizeof(g_Config.m_BrFilterString)];
-	char aFilterStrTrimmed[sizeof(g_Config.m_BrFilterString)];
-	while((pStr = str_next_token(pStr, IServerBrowser::SEARCH_EXCLUDE_TOKEN, aFilterStr, sizeof(aFilterStr))))
+	static constexpr int MaxHighlights = 32;
+	CServerBrowserSearchHighlight aHighlights[MaxHighlights];
+	const int NumHighlights = ServerBrowserSearchHighlights(pText, g_Config.m_BrFilterString, aHighlights, MaxHighlights);
+	if(NumHighlights == 0)
+		return false;
+
+	const char *pCur = pText;
+	for(int HighlightIndex = 0; HighlightIndex < NumHighlights; HighlightIndex++)
 	{
-		str_copy(aFilterStrTrimmed, str_utf8_skip_whitespaces(aFilterStr));
-		str_utf8_trim_right(aFilterStrTrimmed);
-		// highlight the parts that matches
-		const char *pFilteredStr;
-		int FilterLen = str_length(aFilterStrTrimmed);
-		if(aFilterStrTrimmed[0] == '"' && aFilterStrTrimmed[FilterLen - 1] == '"')
-		{
-			aFilterStrTrimmed[FilterLen - 1] = '\0';
-			pFilteredStr = str_comp(pName, &aFilterStrTrimmed[1]) == 0 ? pName : nullptr;
-			FilterLen -= 2;
-		}
-		else
-		{
-			const char *pFilteredStrEnd;
-			pFilteredStr = str_utf8_find_nocase(pName, aFilterStrTrimmed, &pFilteredStrEnd);
-			if(pFilteredStr != nullptr && pFilteredStrEnd != nullptr)
-				FilterLen = pFilteredStrEnd - pFilteredStr;
-		}
-		if(pFilteredStr)
-		{
-			PrintFn(pFilteredStr, FilterLen);
-			return true;
-		}
+		const char *pStart = aHighlights[HighlightIndex].m_pStart;
+		const int Len = aHighlights[HighlightIndex].m_Len;
+		if(pStart > pCur)
+			PrintFn(pCur, (int)(pStart - pCur), false);
+		PrintFn(pStart, Len, true);
+		pCur = pStart + Len;
 	}
-	return false;
+	if(*pCur != '\0')
+		PrintFn(pCur, -1, false);
+	return true;
 }
 
 CTeeRenderInfo CMenus::GetTeeRenderInfo(vec2 Size, const char *pSkinName, bool CustomSkinColors, int CustomSkinColorBody, int CustomSkinColorFeet) const
