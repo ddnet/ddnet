@@ -67,7 +67,7 @@ void CScoreboard::ConKeyScoreboard(IConsole::IResult *pResult, void *pUserData)
 
 	pSelf->m_Active = pResult->GetInteger(0) != 0;
 
-	if(!pSelf->IsActive() && pSelf->m_MouseUnlocked)
+	if(!pSelf->IsActive() && !pSelf->GameClient()->m_Chat.IsActive() && pSelf->m_MouseUnlocked)
 	{
 		pSelf->LockMouse();
 	}
@@ -107,6 +107,40 @@ void CScoreboard::ConToggleScoreboardCursor(IConsole::IResult *pResult, void *pU
 	pSelf->m_LastMousePos = OldMousePos;
 }
 
+void CScoreboard::ShowMouseForChat(int KeyId)
+{
+	if(!GameClient()->m_Chat.IsActive() ||
+		GameClient()->m_Menus.IsActive() ||
+		Client()->State() == IClient::STATE_DEMOPLAYBACK)
+		return;
+
+	if(m_ChatMouseHoldKey == KeyId)
+		return;
+
+	m_ChatMouseHoldKey = KeyId;
+	if(m_MouseUnlocked)
+		return;
+
+	if(m_LastMousePos == std::nullopt)
+		SetUiMousePos(Ui()->Screen()->Center());
+	else
+		SetUiMousePos(m_LastMousePos.value());
+	m_MouseUnlocked = true;
+}
+
+void CScoreboard::HideMouseForChat(int KeyId)
+{
+	if(m_ChatMouseHoldKey != KeyId)
+		return;
+
+	m_ChatMouseHoldKey = KEY_UNKNOWN;
+	if(m_MouseUnlocked && !IsActive())
+	{
+		m_LastMousePos = Ui()->MousePos();
+		LockMouse();
+	}
+}
+
 void CScoreboard::OnConsoleInit()
 {
 	Console()->Register("+scoreboard", "", CFGFLAG_CLIENT, ConKeyScoreboard, this, "Show scoreboard");
@@ -123,6 +157,7 @@ void CScoreboard::OnReset()
 	m_Active = false;
 	m_MouseUnlocked = false;
 	m_LastMousePos = std::nullopt;
+	m_ChatMouseHoldKey = KEY_UNKNOWN;
 }
 
 void CScoreboard::ResetTexts()
@@ -158,15 +193,20 @@ void CScoreboard::OnRelease()
 {
 	m_Active = false;
 
-	if(m_MouseUnlocked)
+	if(!GameClient()->m_Chat.IsActive())
 	{
-		LockMouse();
+		m_ChatMouseHoldKey = KEY_UNKNOWN;
+		if(m_MouseUnlocked)
+		{
+			m_LastMousePos = Ui()->MousePos();
+			LockMouse();
+		}
 	}
 }
 
 bool CScoreboard::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 {
-	if(!IsActive() || !m_MouseUnlocked)
+	if(!m_MouseUnlocked || (!IsActive() && !GameClient()->m_Chat.IsActive()))
 		return false;
 
 	Ui()->ConvertMouseMove(&x, &y, CursorType);
@@ -183,7 +223,7 @@ bool CScoreboard::OnInput(const IInput::CEvent &Event)
 		return true;
 	}
 
-	return IsActive() && m_MouseUnlocked;
+	return m_MouseUnlocked && (IsActive() || GameClient()->m_Chat.IsActive());
 }
 
 void CScoreboard::RenderTitle(CUIRect TitleLabel, int Team, const char *pTitle, float TitleFontSize)
@@ -663,7 +703,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 			if(IsColoredTeam)
 			{
 				RowAndSpacing.Draw(GameClient()->GetDDTeamColor(DDTeam).WithAlpha(0.5f), Corners, Rounding);
-				
+
 				CurrentDDTeamSize++;
 
 				if(PrevDDTeam != DDTeam)
@@ -671,7 +711,6 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 					State.m_TeamStartX = Row.x;
 					State.m_TeamStartY = Row.y;
 				}
-
 
 				CurrentDDTeamSize++;
 
@@ -1001,17 +1040,32 @@ void CScoreboard::OnRender()
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 
+	const bool ChatActive = GameClient()->m_Chat.IsActive();
+
 	if(!IsActive())
 	{
 		// lock mouse if scoreboard was opened by being dead or game pause
 		if(m_MouseUnlocked)
 		{
-			LockMouse();
+			if(!ChatActive)
+			{
+				LockMouse();
+				return;
+			}
+
+			if(!GameClient()->m_Menus.IsActive())
+			{
+				Ui()->StartCheck();
+				Ui()->Update();
+				Ui()->MapScreen();
+				RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
+				Ui()->FinishCheck();
+			}
 		}
 		return;
 	}
 
-	if(!GameClient()->m_Menus.IsActive() && !GameClient()->m_Chat.IsActive())
+	if(!GameClient()->m_Menus.IsActive() && (!ChatActive || m_MouseUnlocked))
 	{
 		Ui()->StartCheck();
 		Ui()->Update();
@@ -1188,7 +1242,7 @@ void CScoreboard::OnRender()
 
 	RenderRecordingNotification((Screen.w / 7) * 4 + 10);
 
-	if(!GameClient()->m_Menus.IsActive() && !GameClient()->m_Chat.IsActive())
+	if(!GameClient()->m_Menus.IsActive() && (!ChatActive || m_MouseUnlocked))
 	{
 		Ui()->RenderPopupMenus();
 

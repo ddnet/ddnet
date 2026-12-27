@@ -16,6 +16,7 @@
 #include <game/client/lineinput.h>
 #include <game/client/render.h>
 
+#include <string>
 #include <vector>
 
 constexpr auto SAVES_FILE = "ddnet-saves.txt";
@@ -28,7 +29,7 @@ class CChat : public CComponent
 
 	enum
 	{
-		MAX_LINES = 64,
+		MAX_LINES = 1000,
 	};
 
 	CLineInputBuffered<MAX_CHAT_LENGTH> m_Input;
@@ -39,6 +40,7 @@ class CChat : public CComponent
 		void Reset(CChat &This);
 
 		bool m_Initialized;
+		int64_t m_Id = 0;
 		int64_t m_Time;
 		float m_aYOffset[2];
 		int m_ClientId;
@@ -67,6 +69,30 @@ class CChat : public CComponent
 
 	CLine m_aLines[MAX_LINES];
 	int m_CurrentLine;
+	int m_NumLines = 0;
+	int m_ScrollOffset = 0;
+	int64_t m_NextLineId = 0;
+
+	struct SSelectionRange
+	{
+		int64_t m_LineId;
+		int m_StartChar;
+		int m_EndChar;
+	};
+
+	bool m_Selecting = false;
+	bool m_SelectionJustReleased = false;
+	bool m_WantsSelectionCopy = false;
+	vec2 m_SelectionPress = vec2(0.0f, 0.0f);
+	vec2 m_SelectionRelease = vec2(0.0f, 0.0f);
+	std::vector<SSelectionRange> m_vSelectionRanges;
+	std::string m_SelectionText;
+
+	vec2 ChatMousePos() const;
+	const char *LineMessageText(const CLine &Line, char *pBuf, size_t BufSize) const;
+	std::string LineSelectionText(const CLine &Line) const;
+	const CLine *FindLineById(int64_t Id) const;
+	std::string RangeSelectionText(const SSelectionRange &Range) const;
 
 	enum
 	{

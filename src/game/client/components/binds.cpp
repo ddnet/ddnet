@@ -266,6 +266,29 @@ void CBinds::GetKey(const char *pBindStr, char *pBuf, size_t BufSize) const
 	}
 }
 
+bool CBinds::HasBindCommand(int KeyId, int ModifierCombination, const char *pCommand) const
+{
+	const char *pBind = Get(KeyId, ModifierCombination);
+	const int CommandLength = str_length(pCommand);
+	const char *pCmd = pBind;
+	while(*pCmd)
+	{
+		while(*pCmd == ';' || *pCmd == ' ')
+			++pCmd;
+		const char *pEnd = pCmd;
+		while(*pEnd && *pEnd != ';')
+			++pEnd;
+		while(pEnd > pCmd && pEnd[-1] == ' ')
+			--pEnd;
+
+		if(pEnd - pCmd == CommandLength && str_comp_nocase_num(pCmd, pCommand, CommandLength) == 0)
+			return true;
+
+		pCmd = *pEnd ? pEnd + 1 : pEnd;
+	}
+	return false;
+}
+
 void CBinds::SetDefaults()
 {
 	UnbindAll();

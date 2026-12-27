@@ -5,6 +5,7 @@
 
 #include <engine/console.h>
 #include <engine/graphics.h>
+#include <engine/keys.h>
 
 #include <game/client/component.h>
 #include <game/client/ui.h>
@@ -42,6 +43,7 @@ class CScoreboard : public CComponent
 
 	std::optional<vec2> m_LastMousePos;
 	bool m_MouseUnlocked = false;
+	int m_ChatMouseHoldKey = KEY_UNKNOWN;
 
 	void SetUiMousePos(vec2 Pos);
 	void LockMouse();
@@ -114,6 +116,10 @@ public:
 	bool OnInput(const IInput::CEvent &Event) override;
 
 	bool IsActive() const;
+
+	void ShowMouseForChat(int KeyId);
+	void HideMouseForChat(int KeyId);
+	bool IsMouseUnlocked() const { return m_MouseUnlocked; }
 };
 
 #endif
