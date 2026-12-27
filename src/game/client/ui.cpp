@@ -1285,7 +1285,12 @@ SEditResult<int64_t> CUi::DoValueSelectorWithState(const void *pId, const CUIRec
 		if(CheckActiveItem(pId))
 		{
 			dbg_assert(m_ActiveValueSelectorState.m_Button >= 0, "m_ActiveValueSelectorState.m_Button invalid");
-			if(Props.m_UseScroll && m_ActiveValueSelectorState.m_Button == 0 && MouseButton(0))
+			if(Props.m_UseScroll && m_ActiveValueSelectorState.m_Button == 0 && ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+			{
+				DisableMouseLock();
+				SetActiveItem(nullptr);
+			}
+			else if(Props.m_UseScroll && m_ActiveValueSelectorState.m_Button == 0 && MouseButton(0))
 			{
 				m_ActiveValueSelectorState.m_ScrollValue += MouseDeltaX() * (Input()->ShiftIsPressed() ? 0.05f : 1.0f);
 

@@ -239,7 +239,12 @@ SEditResult<int> CEditor::UiDoValueSelector(const void *pId, CUIRect *pRect, con
 	{
 		if(Ui()->CheckActiveItem(pId))
 		{
-			if(s_ButtonUsed == 0 && Ui()->MouseButton(0))
+			if(s_ButtonUsed == 0 && Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+			{
+				Ui()->DisableMouseLock();
+				Ui()->SetActiveItem(nullptr);
+			}
+			else if(s_ButtonUsed == 0 && Ui()->MouseButton(0))
 			{
 				s_ScrollValue += Ui()->MouseDeltaX() * (Input()->ShiftIsPressed() ? 0.05f : 1.0f);
 
