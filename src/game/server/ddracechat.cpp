@@ -1759,13 +1759,7 @@ void CGameContext::ConTeleTo(IConsole::IResult *pResult, void *pUserData)
 		// Set calling tee's position to that of the destination tee
 		Pos = pDestCharacter->m_Pos;
 	}
-
-	// Teleport tee
-	pSelf->Teleport(pCallingCharacter, Pos);
-	pCallingCharacter->ResetJumps();
-	pCallingCharacter->Unfreeze();
-	pCallingCharacter->ResetVelocity();
-	pCallingPlayer->m_LastTeleTee.Save(pCallingCharacter);
+	pSelf->PracticeTeleport(pCallingCharacter, Pos);
 }
 
 void CGameContext::ConTeleXY(IConsole::IResult *pResult, void *pUserData)
@@ -1875,11 +1869,7 @@ void CGameContext::ConTeleCursor(IConsole::IResult *pResult, void *pUserData)
 			return;
 		Pos = pChrTo->m_Pos;
 	}
-	pSelf->Teleport(pChr, Pos);
-	pChr->ResetJumps();
-	pChr->Unfreeze();
-	pChr->ResetVelocity();
-	pPlayer->m_LastTeleTee.Save(pChr);
+	pSelf->PracticeTeleport(pChr, Pos);
 }
 
 void CGameContext::ConLastTele(IConsole::IResult *pResult, void *pUserData)
