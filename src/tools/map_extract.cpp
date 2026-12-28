@@ -51,18 +51,6 @@ static void ExtractMapImages(IMap *pMap, const char *pPathSave)
 		str_format(aBuf, sizeof(aBuf), "%s/%s.png", pPathSave, pName);
 		pMap->UnloadData(pItem->m_ImageName);
 
-		if(pItem->m_Version >= 2 && pItem->m_MustBe1 != 1)
-		{
-			log_error(TOOL_NAME, "ignoring image '%s' with unknown format %d", aBuf, pItem->m_MustBe1);
-			continue;
-		}
-
-		if(pItem->m_Width <= 0 || pItem->m_Height <= 0)
-		{
-			log_error(TOOL_NAME, "ignoring image '%s' with invalid dimensions %dx%d", aBuf, pItem->m_Width, pItem->m_Height);
-			continue;
-		}
-
 		CImageInfo Image;
 		Image.m_Width = pItem->m_Width;
 		Image.m_Height = pItem->m_Height;

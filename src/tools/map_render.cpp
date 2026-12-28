@@ -167,14 +167,6 @@ namespace MapRenderer
 					pName = "(error)";
 				}
 
-				if(pImg->m_Version > 1 && pImg->m_MustBe1 != 1)
-				{
-					log_warn_color(WarningLogColor, TOOL_NAME, "Failed to load map image %d '%s': invalid map image type.", i, pName);
-					if(pImg->m_ImageName >= 0)
-						m_pMap->UnloadData(pImg->m_ImageName);
-					continue;
-				}
-
 				if(pImg->m_External)
 				{
 					char aPath[IO_MAX_PATH_LENGTH];
@@ -188,7 +180,7 @@ namespace MapRenderer
 					ImageInfo.m_Height = pImg->m_Height;
 					ImageInfo.m_Format = CImageInfo::FORMAT_RGBA;
 					ImageInfo.m_pData = static_cast<uint8_t *>(m_pMap->GetData(pImg->m_ImageData));
-					if(ImageInfo.m_pData && (size_t)m_pMap->GetDataSize(pImg->m_ImageData) >= ImageInfo.DataSize() && pImg->m_Height > 0 && pImg->m_Width > 0)
+					if(ImageInfo.m_pData && (size_t)m_pMap->GetDataSize(pImg->m_ImageData) >= ImageInfo.DataSize())
 					{
 						char aTexName[IO_MAX_PATH_LENGTH];
 						str_format(aTexName, sizeof(aTexName), "embedded: %s", pName);
