@@ -20,7 +20,7 @@
 	*;
 }
 
--keepclassmembers, allowoptimization public class org.libsdl.app.* {
+-keepclassmembers, allowoptimization class org.libsdl.app.* {
 	*;
 }
 

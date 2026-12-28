@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   check-clang-tidy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     env:
       CARGO_HTTP_MULTIPLEXING: false
     steps:
@@ -37,7 +37,7 @@ jobs:
           libmariadb-dev \
           libminiupnpc-dev \
           libnotify-dev \
-          libsdl2-dev \
+          libsdl3-dev \
           libsqlite3-dev \
           libswresample-dev \
           libswscale-dev \
