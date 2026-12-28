@@ -5284,9 +5284,16 @@ int main(int argc, const char **argv)
 	// Do not automatically translate touch events to mouse events and vice versa.
 	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	// SDL reports a pen as both mouse and touch by default.
 #if defined(CONF_PLATFORM_ANDROID) || defined(CONF_PLATFORM_IOS)
 	SDL_SetHint(SDL_HINT_PEN_MOUSE_EVENTS, "0");
+#else
+	SDL_SetHint(SDL_HINT_PEN_TOUCH_EVENTS, "0");
 #endif
+
+	// By default SDL takes the keycodes of non-Latin layouts from the US layout, but
+	// SDL_GetScancodeFromKey looks them up in the real one, which breaks inp_translated_keys.
+	SDL_SetHint(SDL_HINT_KEYCODE_OPTIONS, "none");
 
 	// Only the Windows backend of SDL sends candidates, so our own IME UI is not an
 	// option on the other platforms.

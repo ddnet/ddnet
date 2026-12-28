@@ -889,8 +889,16 @@ void CGraphicsBackend_SDL_GL::GetVideoModes(CVideoMode *pModes, int MaxModes, in
 	SDL_DisplayMode **ppModesAvailable = SDL_GetFullscreenDisplayModes(DisplayId, nullptr);
 	if(!ppModesAvailable || !ppModesAvailable[0])
 	{
-		log_error("gfx", "Unable to get fullscreen display modes of screen %d: %s", Index, SDL_GetError());
 		SDL_free(ppModesAvailable);
+		// SDL lists no fullscreen modes on Android and Emscripten, only the desktop mode exists there.
+		const SDL_DisplayMode *pOnlyMode = SDL_GetDesktopDisplayMode(DisplayId);
+		if(!pOnlyMode)
+		{
+			log_error("gfx", "Unable to get display modes of screen %d: %s", Index, SDL_GetError());
+			return;
+		}
+		DisplayToVideoMode(&pModes[0], pOnlyMode, HiDPIScale, pOnlyMode->refresh_rate);
+		*pNumModes = 1;
 		return;
 	}
 
@@ -1120,12 +1128,17 @@ int CGraphicsBackend_SDL_GL::Init(const char *pName, int *pScreen, int *pWidth, 
 
 	for(int i = 0; i < ModesCount; i++)
 	{
-		if(*pWidth == aModes[i].m_WindowWidth && *pHeight == aModes[i].m_WindowHeight && (*pRefreshRate == aModes[i].m_RefreshRate || *pRefreshRate == 0))
+		if(*pWidth != aModes[i].m_WindowWidth || *pHeight != aModes[i].m_WindowHeight)
+			continue;
+		const bool ExactMatch = *pRefreshRate == aModes[i].m_RefreshRate || *pRefreshRate == 0;
+		// SDL2 reported 59.94 Hz as 59 on Windows, so older configs contain that instead of 60.
+		if(ExactMatch || *pRefreshRate + 1 == aModes[i].m_RefreshRate)
 		{
 			SupportedResolution = true;
 			IndexOfResolution = i;
-			break;
 		}
+		if(ExactMatch)
+			break;
 	}
 
 	// set flags
@@ -1151,8 +1164,8 @@ int CGraphicsBackend_SDL_GL::Init(const char *pName, int *pScreen, int *pWidth, 
 		*pRefreshRate = RoundRefreshRate(pDisplayMode->refresh_rate);
 	}
 
-	// if in fullscreen and refresh rate wasn't set yet, just use the one from the found list
-	if(*pRefreshRate == 0 && SupportedResolution)
+	// use the refresh rate from the found list, as it may not be set yet or come from SDL2
+	if(SupportedResolution)
 	{
 		*pRefreshRate = aModes[IndexOfResolution].m_RefreshRate;
 	}
@@ -1595,6 +1608,10 @@ int CGraphicsBackend_SDL_GL::IndexFromDisplayId(SDL_DisplayID DisplayId)
 
 bool CGraphicsBackend_SDL_GL::SetExclusiveFullscreenMode(int Index, int Width, int Height, int RefreshRate)
 {
+#if defined(CONF_PLATFORM_ANDROID) || defined(CONF_PLATFORM_EMSCRIPTEN)
+	// SDL lists no fullscreen modes here, so only desktop fullscreen is available.
+	return SDL_SetWindowFullscreenMode(m_pWindow, nullptr);
+#else
 	const SDL_DisplayID DisplayId = DisplayIdFromIndex(Index);
 	if(DisplayId == 0)
 	{
@@ -1608,6 +1625,7 @@ bool CGraphicsBackend_SDL_GL::SetExclusiveFullscreenMode(int Index, int Width, i
 		return false;
 	}
 	return SDL_SetWindowFullscreenMode(m_pWindow, &ClosestMode);
+#endif
 }
 
 int CGraphicsBackend_SDL_GL::GetWindowScreen()

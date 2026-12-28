@@ -438,7 +438,7 @@ int CInput::FindKeyByName(const char *pKeyName) const
 		{"audionext", KEY_MEDIA_NEXT_TRACK},
 		{"audioprev", KEY_MEDIA_PREVIOUS_TRACK},
 		{"audiostop", KEY_MEDIA_STOP},
-		{"audioplay", KEY_MEDIA_PLAY},
+		{"audioplay", KEY_MEDIA_PLAY_PAUSE},
 		{"audiomute", KEY_MUTE},
 		{"audiorewind", KEY_MEDIA_REWIND},
 		{"audiofastforward", KEY_MEDIA_FAST_FORWARD},
