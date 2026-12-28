@@ -1,7 +1,6 @@
 #include <base/dbg.h>
 #include <base/io.h>
 #include <base/log.h>
-#include <base/mem.h>
 #include <base/str.h>
 
 #include <engine/map.h>
@@ -16,13 +15,13 @@
 
 static constexpr const char *const TOOL_NAME = "config_store";
 
-static void Process(IStorage *pStorage, const char *pMapName, const char *pConfigName)
+static bool Process(IStorage *pStorage, const char *pMapName, const char *pConfigName)
 {
 	CLineReader LineReader;
 	if(!LineReader.OpenFile(pStorage->OpenFile(pConfigName, IOFLAG_READ, IStorage::TYPE_ABSOLUTE)))
 	{
 		log_error(TOOL_NAME, "Failed to import settings from '%s': failed to open config for reading", pConfigName);
-		return;
+		return false;
 	}
 	std::vector<const char *> vpConfigLines;
 	while(const char *pLine = LineReader.Get())
@@ -34,7 +33,7 @@ static void Process(IStorage *pStorage, const char *pMapName, const char *pConfi
 	if(!pMap->Load(pStorage, pMapName, IStorage::TYPE_ABSOLUTE))
 	{
 		log_error(TOOL_NAME, "Failed to import settings from '%s': failed to open map '%s' for reading", pConfigName, pMapName);
-		return;
+		return false;
 	}
 
 	const CMapItemInfoSettings *pSettingsItem = static_cast<CMapItemInfoSettings *>(pMap->FindItem(MAPITEMTYPE_INFO, 0));
@@ -43,7 +42,7 @@ static void Process(IStorage *pStorage, const char *pMapName, const char *pConfi
 		if(vpConfigLines.empty())
 		{
 			log_info(TOOL_NAME, "Configs coincide, not updating map");
-			return;
+			return true;
 		}
 	}
 	else
@@ -52,14 +51,14 @@ static void Process(IStorage *pStorage, const char *pMapName, const char *pConfi
 		if(!vpMapLines.has_value())
 		{
 			log_error(TOOL_NAME, "Failed to read settings from map '%s'", pMapName);
-			return;
+			return false;
 		}
 		if((vpConfigLines.empty() && vpMapLines.value().size() == 1 && vpMapLines.value().front()[0] == '\0') ||
 			std::equal(vpConfigLines.begin(), vpConfigLines.end(), vpMapLines.value().begin(), vpMapLines.value().end(),
 				[&](const char *pConfigLine, const char *pMapLine) { return str_comp(pConfigLine, pMapLine) == 0; }))
 		{
 			log_info(TOOL_NAME, "Configs coincide, not updating map");
-			return;
+			return true;
 		}
 		pMap->UnloadData(pSettingsItem->m_Settings);
 		if(vpConfigLines.empty())
@@ -119,9 +118,10 @@ static void Process(IStorage *pStorage, const char *pMapName, const char *pConfi
 	if(!Writer.Open(pStorage, pMapName))
 	{
 		log_error(TOOL_NAME, "Failed to import settings from '%s': failed to open map '%s' for writing", pConfigName, pMapName);
-		return;
+		return false;
 	}
 	Writer.Finish();
 	log_info(TOOL_NAME, "Imported settings from '%s' into '%s'", pConfigName, pMapName);
+	return true;
 }
 #include "config_common.h"
