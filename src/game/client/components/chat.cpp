@@ -39,6 +39,10 @@ void CChat::CLine::Reset(CChat &This)
 {
 	This.TextRender()->DeleteTextContainer(m_TextContainerIndex);
 	This.Graphics()->DeleteQuadContainer(m_QuadContainerIndex);
+	This.TextRender()->DeleteTextContainer(m_PrefixSelectionContainerIndex);
+	This.TextRender()->DeleteTextContainer(m_BodySelectionContainerIndex);
+	m_SelectionStartChar = -1;
+	m_SelectionEndChar = -1;
 	m_Initialized = false;
 	m_Id = 0;
 	m_Time = 0;
@@ -110,6 +114,7 @@ void CChat::RebuildChat()
 			continue;
 		TextRender()->DeleteTextContainer(Line.m_TextContainerIndex);
 		Graphics()->DeleteQuadContainer(Line.m_QuadContainerIndex);
+		ClearLineSelection(Line);
 		// recalculate sizes
 		Line.m_aYOffset[0] = -1.0f;
 		Line.m_aYOffset[1] = -1.0f;
@@ -122,11 +127,7 @@ void CChat::ClearLines()
 		Line.Reset(*this);
 	m_NumLines = 0;
 	m_ScrollOffset = 0;
-	m_Selecting = false;
-	m_SelectionJustReleased = false;
-	m_WantsSelectionCopy = false;
-	m_vSelectionRanges.clear();
-	m_SelectionText.clear();
+	ResetSelection();
 	m_PrevScoreBoardShowed = false;
 	m_PrevShowChat = false;
 }
@@ -151,10 +152,11 @@ const char *CChat::LineMessageText(const CLine &Line, char *pBuf, size_t BufSize
 	return pBuf;
 }
 
-std::string CChat::LineSelectionText(const CLine &Line) const
+void CChat::LinePrefixText(const CLine &Line, char *pBuf, size_t BufSize) const
 {
+	const bool HasName = Line.m_ClientId >= 0 && Line.m_aName[0] != '\0';
 	char aClientId[16] = "";
-	if(g_Config.m_ClShowIds && Line.m_ClientId >= 0 && Line.m_aName[0] != '\0')
+	if(g_Config.m_ClShowIds && HasName)
 		GameClient()->FormatClientId(Line.m_ClientId, aClientId, EClientIdFormat::INDENT_AUTO);
 
 	char aCount[12];
@@ -163,49 +165,189 @@ std::string CChat::LineSelectionText(const CLine &Line) const
 	else
 		str_format(aCount, sizeof(aCount), " [%d]", Line.m_TimesRepeated + 1);
 
-	char aText[MAX_CHAT_LENGTH];
-	const char *pText = LineMessageText(Line, aText, sizeof(aText));
-
-	std::string Result;
-	if(Line.m_ClientId >= 0 && Line.m_aName[0] != '\0' && Line.m_Friend && g_Config.m_ClMessageFriend)
-		Result += "♥ ";
-	Result += aClientId;
-	Result += Line.m_aName;
+	pBuf[0] = '\0';
+	if(HasName && Line.m_Friend && g_Config.m_ClMessageFriend)
+		str_append(pBuf, "♥ ", BufSize);
+	str_append(pBuf, aClientId, BufSize);
+	str_append(pBuf, Line.m_aName, BufSize);
 	if(Line.m_TimesRepeated > 0)
-		Result += aCount;
-	if(Line.m_ClientId >= 0 && Line.m_aName[0] != '\0')
-		Result += ": ";
-	Result += pText;
-	return Result;
+		str_append(pBuf, aCount, BufSize);
+	if(HasName)
+		str_append(pBuf, ": ", BufSize);
 }
 
-const CChat::CLine *CChat::FindLineById(int64_t Id) const
+void CChat::LineSelectionText(const CLine &Line, char *pBuf, size_t BufSize) const
 {
-	for(const CLine &Line : m_aLines)
+	LinePrefixText(Line, pBuf, BufSize);
+	char aText[MAX_CHAT_LENGTH];
+	str_append(pBuf, LineMessageText(Line, aText, sizeof(aText)), BufSize);
+}
+
+void CChat::ClearLineSelection(CLine &Line) const
+{
+	TextRender()->DeleteTextContainer(Line.m_PrefixSelectionContainerIndex);
+	TextRender()->DeleteTextContainer(Line.m_BodySelectionContainerIndex);
+	Line.m_SelectionStartChar = -1;
+	Line.m_SelectionEndChar = -1;
+}
+
+void CChat::ResetSelection()
+{
+	m_Selecting = false;
+	m_SelectionJustReleased = false;
+	m_vSelectionRanges.clear();
+	for(auto &Line : m_aLines)
+		ClearLineSelection(Line);
+}
+
+void CChat::PrepareSelectionCursors(const CLine &Line, vec2 TextPos, float LineWidth, float RealMsgPaddingTee, bool IsScoreBoardOpen, CTextCursor &PrefixCursor, CTextCursor &BodyCursor) const
+{
+	const bool HasName = Line.m_ClientId >= 0 && Line.m_aName[0] != '\0';
+	const float ChatFontSize = FontSize();
+
+	PrefixCursor.SetPosition(TextPos);
+	PrefixCursor.m_FontSize = ChatFontSize;
+	PrefixCursor.m_LineWidth = LineWidth;
+	if(HasName)
+		PrefixCursor.m_X += RealMsgPaddingTee;
+
+	char aClientId[16] = "";
+	if(g_Config.m_ClShowIds && HasName)
+		GameClient()->FormatClientId(Line.m_ClientId, aClientId, EClientIdFormat::INDENT_AUTO);
+
+	char aCount[12];
+	if(Line.m_ClientId < 0)
+		str_format(aCount, sizeof(aCount), "[%d] ", Line.m_TimesRepeated + 1);
+	else
+		str_format(aCount, sizeof(aCount), " [%d]", Line.m_TimesRepeated + 1);
+
+	CTextCursor MeasureCursor;
+	MeasureCursor.SetPosition(TextPos);
+	MeasureCursor.m_FontSize = ChatFontSize;
+	MeasureCursor.m_Flags = 0;
+	MeasureCursor.m_LineWidth = LineWidth;
+	if(HasName)
 	{
-		if(Line.m_Initialized && Line.m_Id == Id)
-			return &Line;
+		MeasureCursor.m_X += RealMsgPaddingTee;
+		if(Line.m_Friend && g_Config.m_ClMessageFriend)
+			TextRender()->TextEx(&MeasureCursor, "♥ ");
 	}
-	return nullptr;
+	TextRender()->TextEx(&MeasureCursor, aClientId);
+	TextRender()->TextEx(&MeasureCursor, Line.m_aName);
+	if(Line.m_TimesRepeated > 0)
+		TextRender()->TextEx(&MeasureCursor, aCount);
+	if(HasName)
+		TextRender()->TextEx(&MeasureCursor, ": ");
+
+	BodyCursor = MeasureCursor;
+	BodyCursor.m_Flags = TEXTFLAG_RENDER;
+	BodyCursor.m_GlyphCount = 0;
+	BodyCursor.m_CharCount = 0;
+	BodyCursor.m_LongestLineWidth = 0.0f;
+	if(!IsScoreBoardOpen && !g_Config.m_ClChatOld)
+	{
+		BodyCursor.m_StartX = MeasureCursor.m_X;
+		BodyCursor.m_LineWidth -= MeasureCursor.m_LongestLineWidth;
+	}
 }
 
-std::string CChat::RangeSelectionText(const SSelectionRange &Range) const
+bool CChat::CalculateSegmentRange(CTextCursor Cursor, const char *pText, int Length, const vec2 &PressMouse, const vec2 &ReleaseMouse, int &RangeStart, int &RangeEnd)
 {
-	const CLine *pLine = FindLineById(Range.m_LineId);
-	if(!pLine)
-		return "";
-	const std::string FullText = LineSelectionText(*pLine);
-	const int NumChars = str_utf8_dist(FullText.c_str(), FullText.c_str() + FullText.size());
-	const int StartChar = std::clamp(Range.m_StartChar, 0, NumChars);
-	const int EndChar = std::clamp(Range.m_EndChar, StartChar, NumChars);
-	const size_t ByteStart = str_utf8_offset_chars_to_bytes(FullText.c_str(), StartChar);
-	const size_t ByteEnd = str_utf8_offset_chars_to_bytes(FullText.c_str(), EndChar);
-	return FullText.substr(ByteStart, ByteEnd - ByteStart);
+	Cursor.m_Flags = TEXTFLAG_RENDER;
+	Cursor.m_CalculateSelectionMode = TEXT_CURSOR_SELECTION_MODE_CALCULATE;
+	Cursor.m_PressMouse = PressMouse;
+	Cursor.m_ReleaseMouse = ReleaseMouse;
+
+	const ColorRGBA OldTextColor = TextRender()->GetTextColor();
+	TextRender()->TextColor(ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
+	if(m_SelectionCalcContainerIndex.Valid())
+		TextRender()->RecreateTextContainerSoft(m_SelectionCalcContainerIndex, &Cursor, pText, Length);
+	else
+		TextRender()->CreateTextContainer(m_SelectionCalcContainerIndex, &Cursor, pText, Length);
+	TextRender()->TextColor(OldTextColor);
+
+	if(Cursor.m_SelectionStart < 0 || Cursor.m_SelectionEnd < 0)
+		return false;
+
+	RangeStart = std::min(Cursor.m_SelectionStart, Cursor.m_SelectionEnd);
+	RangeEnd = std::max(Cursor.m_SelectionStart, Cursor.m_SelectionEnd);
+	return RangeStart < RangeEnd;
+}
+
+void CChat::UpdateLineSelection(CLine &Line, int StartChar, int EndChar, vec2 TextPos, float LineWidth, float RealMsgPaddingTee, bool IsScoreBoardOpen) const
+{
+	if(StartChar < 0 || EndChar <= StartChar)
+	{
+		StartChar = -1;
+		EndChar = -1;
+	}
+
+	if(Line.m_SelectionStartChar == StartChar && Line.m_SelectionEndChar == EndChar)
+		return;
+
+	ClearLineSelection(Line);
+	Line.m_SelectionStartChar = StartChar;
+	Line.m_SelectionEndChar = EndChar;
+	if(StartChar < 0)
+		return;
+
+	char aPrefix[128];
+	char aFullText[MAX_CHAT_LENGTH + 256];
+	LinePrefixText(Line, aPrefix, sizeof(aPrefix));
+	LineSelectionText(Line, aFullText, sizeof(aFullText));
+	const size_t PrefixBytes = str_length(aPrefix);
+	const int PrefixChars = (int)str_utf8_offset_bytes_to_chars(aPrefix, PrefixBytes);
+	const int TotalChars = (int)str_utf8_offset_bytes_to_chars(aFullText, str_length(aFullText));
+
+	StartChar = std::clamp(StartChar, 0, TotalChars);
+	EndChar = std::clamp(EndChar, StartChar, TotalChars);
+	if(StartChar == EndChar)
+	{
+		Line.m_SelectionStartChar = -1;
+		Line.m_SelectionEndChar = -1;
+		return;
+	}
+
+	CTextCursor PrefixCursor, BodyCursor;
+	PrepareSelectionCursors(Line, TextPos, LineWidth, RealMsgPaddingTee, IsScoreBoardOpen, PrefixCursor, BodyCursor);
+
+	const ColorRGBA OldTextColor = TextRender()->GetTextColor();
+	const unsigned OldRenderFlags = TextRender()->GetRenderFlags();
+	TextRender()->TextColor(ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
+	TextRender()->SetRenderFlags(OldRenderFlags | ETextRenderFlags::TEXT_RENDER_FLAG_NO_AUTOMATIC_QUAD_UPLOAD);
+
+	const int PrefixStart = std::clamp(StartChar, 0, PrefixChars);
+	const int PrefixEnd = std::clamp(EndChar, 0, PrefixChars);
+	if(PrefixStart < PrefixEnd)
+	{
+		PrefixCursor.m_CalculateSelectionMode = TEXT_CURSOR_SELECTION_MODE_SET;
+		PrefixCursor.m_SelectionStart = PrefixStart;
+		PrefixCursor.m_SelectionEnd = PrefixEnd;
+		TextRender()->CreateTextContainer(Line.m_PrefixSelectionContainerIndex, &PrefixCursor, aFullText, (int)PrefixBytes);
+	}
+
+	const int BodyStart = std::clamp(StartChar - PrefixChars, 0, TotalChars - PrefixChars);
+	const int BodyEnd = std::clamp(EndChar - PrefixChars, 0, TotalChars - PrefixChars);
+	if(BodyStart < BodyEnd)
+	{
+		BodyCursor.m_CalculateSelectionMode = TEXT_CURSOR_SELECTION_MODE_SET;
+		BodyCursor.m_SelectionStart = BodyStart;
+		BodyCursor.m_SelectionEnd = BodyEnd;
+		TextRender()->CreateTextContainer(Line.m_BodySelectionContainerIndex, &BodyCursor, aFullText + PrefixBytes);
+	}
+
+	TextRender()->SetRenderFlags(OldRenderFlags);
+	TextRender()->TextColor(OldTextColor);
 }
 
 void CChat::OnWindowResize()
 {
 	RebuildChat();
+}
+
+void CChat::OnShutdown()
+{
+	TextRender()->DeleteTextContainer(m_SelectionCalcContainerIndex);
 }
 
 void CChat::Reset()
@@ -270,6 +412,38 @@ void CChat::ConChat(IConsole::IResult *pResult, void *pUserData)
 void CChat::ConShowChat(IConsole::IResult *pResult, void *pUserData)
 {
 	((CChat *)pUserData)->m_Show = pResult->GetInteger(0) != 0;
+}
+
+void CChat::ConToggleChatCursor(IConsole::IResult *pResult, void *pUserData)
+{
+	CChat *pSelf = static_cast<CChat *>(pUserData);
+	if(!pSelf->IsActive() ||
+		pSelf->GameClient()->m_Menus.IsActive() ||
+		pSelf->Client()->State() == IClient::STATE_DEMOPLAYBACK)
+		return;
+
+	if(pSelf->GameClient()->m_Scoreboard.IsMouseUnlocked())
+		pSelf->HideMouseForChat();
+	else
+		pSelf->ShowMouseForChat();
+}
+
+void CChat::ShowMouseForChat()
+{
+	if(!IsActive() ||
+		GameClient()->m_Menus.IsActive() ||
+		Client()->State() == IClient::STATE_DEMOPLAYBACK)
+		return;
+
+	CScoreboard &Scoreboard = GameClient()->m_Scoreboard;
+	Scoreboard.UnlockMouse();
+}
+
+void CChat::HideMouseForChat()
+{
+	CScoreboard &Scoreboard = GameClient()->m_Scoreboard;
+	if(Scoreboard.IsMouseUnlocked() && !Scoreboard.IsActive())
+		Scoreboard.LockMouse();
 }
 
 void CChat::ConEcho(IConsole::IResult *pResult, void *pUserData)
@@ -338,6 +512,7 @@ void CChat::OnConsoleInit()
 	Console()->Register("echo", "r[message]", CFGFLAG_CLIENT | CFGFLAG_STORE, ConEcho, this, "Echo the text in chat window");
 	Console()->Register("echo_config", "r[config]", CFGFLAG_CLIENT | CFGFLAG_STORE, ConEchoConfig, this, "Echo the config value in chat window");
 	Console()->Register("clear_chat", "", CFGFLAG_CLIENT | CFGFLAG_STORE, ConClearChat, this, "Clear chat messages");
+	Console()->Register("toggle_chat_cursor", "", CFGFLAG_CLIENT, ConToggleChatCursor, this, "Toggle chat cursor");
 }
 
 void CChat::OnInit()
@@ -353,27 +528,27 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 	if(m_Mode == MODE_NONE)
 		return false;
 
-	if(Event.m_Flags & IInput::FLAG_RELEASE)
-		GameClient()->m_Scoreboard.HideMouseForChat(Event.m_Key);
-
-	if(Event.m_Key == KEY_MOUSE_1 && GameClient()->m_Scoreboard.IsMouseUnlocked())
+	if(Event.m_Key == KEY_MOUSE_1)
 	{
-		if(Event.m_Flags & IInput::FLAG_PRESS)
+		if(Event.m_Flags & IInput::FLAG_PRESS && GameClient()->m_Scoreboard.IsMouseUnlocked())
 		{
+			ResetSelection();
 			m_Selecting = true;
-			m_SelectionJustReleased = false;
 			m_SelectionPress = ChatMousePos();
 			m_SelectionRelease = m_SelectionPress;
-			m_vSelectionRanges.clear();
-			m_SelectionText.clear();
+			return true;
 		}
-		else if(Event.m_Flags & IInput::FLAG_RELEASE)
+		if(Event.m_Flags & IInput::FLAG_RELEASE)
 		{
-			m_Selecting = false;
-			m_SelectionJustReleased = true;
-			m_SelectionRelease = ChatMousePos();
+			if(m_Selecting)
+			{
+				m_Selecting = false;
+				m_SelectionJustReleased = true;
+				m_SelectionRelease = ChatMousePos();
+			}
+			if(GameClient()->m_Scoreboard.IsMouseUnlocked())
+				return true;
 		}
-		return true;
 	}
 
 	if(Event.m_Flags & IInput::FLAG_PRESS)
@@ -390,24 +565,14 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 		}
 	}
 
-	if(Event.m_Flags & IInput::FLAG_PRESS)
-	{
-		const int KeyModifierMask = CBinds::GetModifierMaskOfKey(Event.m_Key);
-		const int ModifierMask = CBinds::GetModifierMask(Input()) & ~KeyModifierMask;
-		const CBinds &Binds = GameClient()->m_Binds;
-		if(Binds.HasBindCommand(Event.m_Key, ModifierMask, "toggle_scoreboard_cursor") ||
-			(ModifierMask != KeyModifier::NONE &&
-				ModifierMask != ((1 << KeyModifier::CTRL) | (1 << KeyModifier::SHIFT)) &&
-				ModifierMask != ((1 << KeyModifier::GUI) | (1 << KeyModifier::SHIFT)) &&
-				Binds.HasBindCommand(Event.m_Key, KeyModifier::NONE, "toggle_scoreboard_cursor")))
-		{
-			GameClient()->m_Scoreboard.ShowMouseForChat(Event.m_Key);
-			return true;
-		}
-	}
-
 	if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
 	{
+		if(GameClient()->m_Scoreboard.IsMouseUnlocked() && !GameClient()->m_Scoreboard.IsActive())
+		{
+			HideMouseForChat();
+			return true;
+		}
+
 		DisableMode();
 		GameClient()->OnRelease();
 		if(g_Config.m_ClChatReset)
@@ -431,6 +596,27 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 		DisableMode();
 		GameClient()->OnRelease();
 		m_Input.Clear();
+	}
+	if(Event.m_Flags & IInput::FLAG_PRESS && Input()->ModifierIsPressed() && Event.m_Key == KEY_C && !m_Input.HasSelection())
+	{
+		std::string SelectionText;
+		for(const CSelectionRange &Range : m_vSelectionRanges)
+		{
+			if(Range.m_Text.empty() || Range.m_LineId < m_NextLineId - m_NumLines + 1 || Range.m_LineId > m_NextLineId)
+				continue;
+
+			const int LineOffset = (int)(m_NextLineId - Range.m_LineId);
+			const CLine &Line = m_aLines[(m_CurrentLine - LineOffset + MAX_LINES) % MAX_LINES];
+			if(!Line.m_Initialized || Line.m_Id != Range.m_LineId)
+				continue;
+
+			if(!SelectionText.empty())
+				SelectionText += '\n';
+			SelectionText += Range.m_Text;
+		}
+		if(!SelectionText.empty())
+			Input()->SetClipboardText(SelectionText.c_str());
+		return true;
 	}
 	if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_TAB)
 	{
@@ -668,9 +854,6 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 		}
 	}
 
-	if(Event.m_Flags & IInput::FLAG_PRESS && Input()->ModifierIsPressed() && Event.m_Key == KEY_C && !m_Input.HasSelection())
-		m_WantsSelectionCopy = true;
-
 	return true;
 }
 
@@ -698,10 +881,7 @@ void CChat::DisableMode()
 	{
 		m_Mode = MODE_NONE;
 		m_ScrollOffset = 0;
-		m_Selecting = false;
-		m_SelectionJustReleased = false;
-		m_vSelectionRanges.clear();
-		m_SelectionText.clear();
+		ResetSelection();
 		m_Input.Deactivate();
 	}
 }
@@ -914,12 +1094,63 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 		str_comp(PreviousLine.m_aText, pLine) == 0 &&
 		PreviousLine.m_CustomColor == CustomColor)
 	{
+		char aOldPrefix[128];
+		LinePrefixText(PreviousLine, aOldPrefix, sizeof(aOldPrefix));
+
 		PreviousLine.m_TimesRepeated++;
 		TextRender()->DeleteTextContainer(PreviousLine.m_TextContainerIndex);
 		Graphics()->DeleteQuadContainer(PreviousLine.m_QuadContainerIndex);
+		ClearLineSelection(PreviousLine);
 		PreviousLine.m_Time = time();
 		PreviousLine.m_aYOffset[0] = -1.0f;
 		PreviousLine.m_aYOffset[1] = -1.0f;
+
+		if(!m_vSelectionRanges.empty())
+		{
+			char aNewPrefix[128];
+			LinePrefixText(PreviousLine, aNewPrefix, sizeof(aNewPrefix));
+			const size_t OldPrefixBytes = str_length(aOldPrefix);
+			const size_t NewPrefixBytes = str_length(aNewPrefix);
+			const int PrefixCharDelta = (int)str_utf8_offset_bytes_to_chars(aNewPrefix, NewPrefixBytes) - (int)str_utf8_offset_bytes_to_chars(aOldPrefix, OldPrefixBytes);
+
+			size_t CommonBytes = 0;
+			const size_t MinPrefixBytes = std::min(OldPrefixBytes, NewPrefixBytes);
+			while(CommonBytes < MinPrefixBytes && aOldPrefix[CommonBytes] == aNewPrefix[CommonBytes])
+				++CommonBytes;
+			const int ChangeChar = (int)str_utf8_offset_bytes_to_chars(aOldPrefix, CommonBytes);
+
+			char aNewText[MAX_CHAT_LENGTH + 256];
+			LineSelectionText(PreviousLine, aNewText, sizeof(aNewText));
+			const int TotalChars = (int)str_utf8_offset_bytes_to_chars(aNewText, str_length(aNewText));
+
+			const auto ShiftChar = [ChangeChar, PrefixCharDelta](int CharIndex) {
+				return CharIndex <= ChangeChar ? CharIndex : std::max(ChangeChar, CharIndex + PrefixCharDelta);
+			};
+
+			for(auto It = m_vSelectionRanges.begin(); It != m_vSelectionRanges.end();)
+			{
+				if(It->m_LineId != PreviousLine.m_Id)
+				{
+					++It;
+					continue;
+				}
+
+				const int StartChar = std::clamp(ShiftChar(It->m_StartChar), 0, TotalChars);
+				const int EndChar = std::clamp(ShiftChar(It->m_EndChar), StartChar, TotalChars);
+				if(StartChar == EndChar)
+				{
+					It = m_vSelectionRanges.erase(It);
+					continue;
+				}
+
+				It->m_StartChar = StartChar;
+				It->m_EndChar = EndChar;
+				const size_t ByteStart = str_utf8_offset_chars_to_bytes(aNewText, StartChar);
+				const size_t ByteEnd = str_utf8_offset_chars_to_bytes(aNewText, EndChar);
+				It->m_Text.assign(aNewText + ByteStart, ByteEnd - ByteStart);
+				++It;
+			}
+		}
 
 		FChatMsgCheckAndPrint(PreviousLine);
 		return;
@@ -1118,9 +1349,9 @@ void CChat::OnPrepareLines(float y)
 	float TextBegin = Begin + RealMsgPaddingX / 2.0f;
 	int OffsetType = IsScoreBoardOpen ? 1 : 0;
 
-	for(int i = m_ScrollOffset; i < m_NumLines; i++)
+	for(int LineOffset = m_ScrollOffset; LineOffset < m_NumLines; LineOffset++)
 	{
-		CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
+		CLine &Line = m_aLines[((m_CurrentLine - LineOffset) + MAX_LINES) % MAX_LINES];
 		if(!Line.m_Initialized)
 			break;
 		if(Now > Line.m_Time + 16 * time_freq() && !m_PrevShowChat && m_ScrollOffset == 0)
@@ -1131,6 +1362,7 @@ void CChat::OnPrepareLines(float y)
 
 		TextRender()->DeleteTextContainer(Line.m_TextContainerIndex);
 		Graphics()->DeleteQuadContainer(Line.m_QuadContainerIndex);
+		ClearLineSelection(Line);
 
 		char aClientId[16] = "";
 		if(g_Config.m_ClShowIds && Line.m_ClientId >= 0 && Line.m_aName[0] != '\0')
@@ -1335,7 +1567,7 @@ void CChat::OnRender()
 	vec2 SelectionRelease = m_SelectionRelease;
 	if(SelectionPress.y > SelectionRelease.y || (SelectionPress.y == SelectionRelease.y && SelectionPress.x > SelectionRelease.x))
 		std::swap(SelectionPress, SelectionRelease);
-	std::vector<SSelectionRange> NewSelectionRanges;
+	std::vector<CSelectionRange> vNewSelectionRanges;
 
 	float x = 5.0f;
 	float y = 300.0f - 20.0f * FontSize() / 6.0f;
@@ -1434,13 +1666,15 @@ void CChat::OnRender()
 	const float RealMsgPaddingTee = g_Config.m_ClChatOld ? 0.0f : MessageTeeSize() + MESSAGE_TEE_PADDING_RIGHT;
 	const float LineWidth = (IsScoreBoardOpen ? std::max(85.0f, FontSize() * 85.0f / 6.0f) : g_Config.m_ClChatWidth) - (RealMsgPaddingX * 1.5f) - RealMsgPaddingTee;
 	const float TextBegin = x + RealMsgPaddingX / 2.0f;
+	const ColorRGBA OldSelectionColor = TextRender()->GetTextSelectionColor();
 
 	const float ChatBottom = y;
 	int VisibleLines = 0;
+	int LastLineOffset = m_ScrollOffset - 1;
 
-	for(int i = m_ScrollOffset; i < m_NumLines; i++)
+	for(int LineOffset = m_ScrollOffset; LineOffset < m_NumLines; LineOffset++)
 	{
-		CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
+		CLine &Line = m_aLines[((m_CurrentLine - LineOffset) + MAX_LINES) % MAX_LINES];
 		if(!Line.m_Initialized)
 			break;
 		if(Now > Line.m_Time + 16 * time_freq() && !m_PrevShowChat && m_ScrollOffset == 0)
@@ -1487,81 +1721,121 @@ void CChat::OnRender()
 			TextRender()->RenderTextContainer(Line.m_TextContainerIndex, TextColor, TextOutlineColor, 0, (y + RealMsgPaddingY / 2.0f) - Line.m_TextYOffset);
 		}
 
-		if(CalculatingSelection || !m_vSelectionRanges.empty())
+		const float TextRenderOffsetY = (y + RealMsgPaddingY / 2.0f) - Line.m_TextYOffset;
+		int RangeStart = -1;
+		int RangeEnd = -1;
+		if(!CalculatingSelection)
 		{
-			const SSelectionRange *pRange = nullptr;
-			if(!CalculatingSelection)
+			for(const CSelectionRange &Range : m_vSelectionRanges)
 			{
-				for(const SSelectionRange &Range : m_vSelectionRanges)
+				if(Range.m_LineId == Line.m_Id)
 				{
-					if(Range.m_LineId == Line.m_Id)
-					{
-						pRange = &Range;
-						break;
-					}
-				}
-			}
-
-			if(CalculatingSelection || pRange != nullptr)
-			{
-				const std::string FullText = LineSelectionText(Line);
-
-				CTextCursor SelCursor;
-				SelCursor.SetPosition(vec2(TextBegin + ((Line.m_ClientId >= 0 && Line.m_aName[0] != '\0') ? RealMsgPaddingTee : 0.0f), y + RealMsgPaddingY / 2.0f));
-				SelCursor.m_FontSize = FontSize();
-				SelCursor.m_LineWidth = LineWidth;
-				if(CalculatingSelection)
-				{
-					SelCursor.m_CalculateSelectionMode = TEXT_CURSOR_SELECTION_MODE_CALCULATE;
-					SelCursor.m_PressMouse = SelectionPress;
-					SelCursor.m_ReleaseMouse = SelectionRelease;
-				}
-				else
-				{
-					const int NumChars = str_utf8_dist(FullText.c_str(), FullText.c_str() + FullText.size());
-					SelCursor.m_CalculateSelectionMode = TEXT_CURSOR_SELECTION_MODE_SET;
-					SelCursor.m_SelectionStart = std::clamp(pRange->m_StartChar, 0, NumChars);
-					SelCursor.m_SelectionEnd = std::clamp(pRange->m_EndChar, 0, NumChars);
-				}
-
-				const int PrevRenderFlags = TextRender()->GetRenderFlags();
-				TextRender()->SetRenderFlags(PrevRenderFlags | ETextRenderFlags::TEXT_RENDER_FLAG_ONE_TIME_USE | ETextRenderFlags::TEXT_RENDER_FLAG_NO_AUTOMATIC_QUAD_UPLOAD);
-				STextContainerIndex OverlayIndex;
-				TextRender()->CreateTextContainer(OverlayIndex, &SelCursor, FullText.c_str());
-				TextRender()->RenderTextContainer(OverlayIndex, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
-				TextRender()->DeleteTextContainer(OverlayIndex);
-				TextRender()->SetRenderFlags(PrevRenderFlags);
-
-				if(CalculatingSelection && SelCursor.m_SelectionStart >= 0 && SelCursor.m_SelectionEnd >= 0)
-				{
-					NewSelectionRanges.push_back({Line.m_Id, std::min(SelCursor.m_SelectionStart, SelCursor.m_SelectionEnd), std::max(SelCursor.m_SelectionStart, SelCursor.m_SelectionEnd)});
+					RangeStart = Range.m_StartChar;
+					RangeEnd = Range.m_EndChar;
+					break;
 				}
 			}
 		}
+
+		if(CalculatingSelection || RangeStart >= 0 || Line.m_SelectionStartChar >= 0 || Line.m_PrefixSelectionContainerIndex.Valid() || Line.m_BodySelectionContainerIndex.Valid())
+		{
+			if(CalculatingSelection)
+			{
+				char aPrefix[128];
+				char aFullText[MAX_CHAT_LENGTH + 256];
+				LinePrefixText(Line, aPrefix, sizeof(aPrefix));
+				LineSelectionText(Line, aFullText, sizeof(aFullText));
+				const size_t PrefixBytes = str_length(aPrefix);
+				const int PrefixChars = (int)str_utf8_offset_bytes_to_chars(aPrefix, PrefixBytes);
+				const int TotalChars = (int)str_utf8_offset_bytes_to_chars(aFullText, str_length(aFullText));
+
+				CTextCursor PrefixCursor, BodyCursor;
+				PrepareSelectionCursors(Line, vec2(TextBegin, Line.m_TextYOffset), LineWidth, RealMsgPaddingTee, IsScoreBoardOpen, PrefixCursor, BodyCursor);
+
+				const vec2 MouseOffset(0.0f, -TextRenderOffsetY);
+				const vec2 PressMouse = SelectionPress + MouseOffset;
+				const vec2 ReleaseMouse = SelectionRelease + MouseOffset;
+
+				int PrefixRangeStart = -1;
+				int PrefixRangeEnd = -1;
+				if(CalculateSegmentRange(PrefixCursor, aFullText, (int)PrefixBytes, PressMouse, ReleaseMouse, PrefixRangeStart, PrefixRangeEnd))
+				{
+					RangeStart = PrefixRangeStart;
+					RangeEnd = PrefixRangeEnd;
+				}
+
+				int BodyRangeStart = -1;
+				int BodyRangeEnd = -1;
+				if(CalculateSegmentRange(BodyCursor, aFullText + PrefixBytes, -1, PressMouse, ReleaseMouse, BodyRangeStart, BodyRangeEnd))
+				{
+					BodyRangeStart += PrefixChars;
+					BodyRangeEnd += PrefixChars;
+					RangeStart = RangeStart < 0 ? BodyRangeStart : std::min(RangeStart, BodyRangeStart);
+					RangeEnd = RangeEnd < 0 ? BodyRangeEnd : std::max(RangeEnd, BodyRangeEnd);
+				}
+
+				if(RangeStart >= 0 && RangeEnd > RangeStart)
+				{
+					RangeStart = std::clamp(RangeStart, 0, TotalChars);
+					RangeEnd = std::clamp(RangeEnd, RangeStart, TotalChars);
+				}
+				if(RangeStart < 0 || RangeEnd <= RangeStart)
+				{
+					RangeStart = -1;
+					RangeEnd = -1;
+				}
+				else
+				{
+					CSelectionRange Range;
+					Range.m_LineId = Line.m_Id;
+					Range.m_StartChar = RangeStart;
+					Range.m_EndChar = RangeEnd;
+					const size_t ByteStart = str_utf8_offset_chars_to_bytes(aFullText, RangeStart);
+					const size_t ByteEnd = str_utf8_offset_chars_to_bytes(aFullText, RangeEnd);
+					Range.m_Text.assign(aFullText + ByteStart, ByteEnd - ByteStart);
+					vNewSelectionRanges.push_back(std::move(Range));
+				}
+			}
+
+			UpdateLineSelection(Line, RangeStart, RangeEnd, vec2(TextBegin, Line.m_TextYOffset), LineWidth, RealMsgPaddingTee, IsScoreBoardOpen);
+		}
+
+		if(Line.m_PrefixSelectionContainerIndex.Valid() || Line.m_BodySelectionContainerIndex.Valid())
+		{
+			TextRender()->TextSelectionColor(TextRender()->DefaultTextSelectionColor().WithMultipliedAlpha(Blend));
+			const ColorRGBA TransparentColor(0.0f, 0.0f, 0.0f, 0.0f);
+			if(Line.m_PrefixSelectionContainerIndex.Valid())
+				TextRender()->RenderTextContainer(Line.m_PrefixSelectionContainerIndex, TransparentColor, TransparentColor, 0, TextRenderOffsetY);
+			if(Line.m_BodySelectionContainerIndex.Valid())
+				TextRender()->RenderTextContainer(Line.m_BodySelectionContainerIndex, TransparentColor, TransparentColor, 0, TextRenderOffsetY);
+		}
+
+		LastLineOffset = LineOffset;
 	}
+
+	TextRender()->TextSelectionColor(OldSelectionColor);
 
 	if(CalculatingSelection)
 	{
-		std::sort(NewSelectionRanges.begin(), NewSelectionRanges.end(), [](const SSelectionRange &A, const SSelectionRange &B) { return A.m_LineId < B.m_LineId; });
-		m_vSelectionRanges = std::move(NewSelectionRanges);
-		m_SelectionJustReleased = false;
-	}
+		for(const CSelectionRange &Range : m_vSelectionRanges)
+		{
+			if(Range.m_LineId < m_NextLineId - m_NumLines + 1 || Range.m_LineId > m_NextLineId)
+				continue;
 
-	m_SelectionText.clear();
-	bool FirstSelection = true;
-	for(const SSelectionRange &Range : m_vSelectionRanges)
-	{
-		const std::string SelectedText = RangeSelectionText(Range);
-		if(!FirstSelection)
-			m_SelectionText += "\n";
-		m_SelectionText += SelectedText;
-		FirstSelection = false;
-	}
-	if(m_WantsSelectionCopy)
-	{
-		m_WantsSelectionCopy = false;
-		if(!m_SelectionText.empty())
-			Input()->SetClipboardText(m_SelectionText.c_str());
+			const int LineOffset = (int)(m_NextLineId - Range.m_LineId);
+			if(LineOffset >= m_ScrollOffset && LineOffset <= LastLineOffset)
+				continue;
+
+			const CLine &Line = m_aLines[(m_CurrentLine - LineOffset + MAX_LINES) % MAX_LINES];
+			if(!Line.m_Initialized || Line.m_Id != Range.m_LineId)
+				continue;
+
+			vNewSelectionRanges.push_back(Range);
+		}
+
+		std::sort(vNewSelectionRanges.begin(), vNewSelectionRanges.end(), [](const CSelectionRange &A, const CSelectionRange &B) { return A.m_LineId < B.m_LineId; });
+		m_vSelectionRanges = std::move(vNewSelectionRanges);
+		m_SelectionJustReleased = false;
 	}
 
 	if(m_ScrollOffset > 0 && m_NumLines > 1)

@@ -56,6 +56,10 @@ class CChat : public CComponent
 
 		STextContainerIndex m_TextContainerIndex;
 		int m_QuadContainerIndex;
+		STextContainerIndex m_PrefixSelectionContainerIndex;
+		STextContainerIndex m_BodySelectionContainerIndex;
+		int m_SelectionStartChar = -1;
+		int m_SelectionEndChar = -1;
 
 		std::shared_ptr<CManagedTeeRenderInfo> m_pManagedTeeRenderInfo;
 
@@ -73,26 +77,30 @@ class CChat : public CComponent
 	int m_ScrollOffset = 0;
 	int64_t m_NextLineId = 0;
 
-	struct SSelectionRange
+	struct CSelectionRange
 	{
-		int64_t m_LineId;
-		int m_StartChar;
-		int m_EndChar;
+		int64_t m_LineId = 0;
+		int m_StartChar = 0;
+		int m_EndChar = 0;
+		std::string m_Text;
 	};
 
 	bool m_Selecting = false;
 	bool m_SelectionJustReleased = false;
-	bool m_WantsSelectionCopy = false;
 	vec2 m_SelectionPress = vec2(0.0f, 0.0f);
 	vec2 m_SelectionRelease = vec2(0.0f, 0.0f);
-	std::vector<SSelectionRange> m_vSelectionRanges;
-	std::string m_SelectionText;
+	STextContainerIndex m_SelectionCalcContainerIndex;
+	std::vector<CSelectionRange> m_vSelectionRanges;
 
 	vec2 ChatMousePos() const;
 	const char *LineMessageText(const CLine &Line, char *pBuf, size_t BufSize) const;
-	std::string LineSelectionText(const CLine &Line) const;
-	const CLine *FindLineById(int64_t Id) const;
-	std::string RangeSelectionText(const SSelectionRange &Range) const;
+	void LinePrefixText(const CLine &Line, char *pBuf, size_t BufSize) const;
+	void LineSelectionText(const CLine &Line, char *pBuf, size_t BufSize) const;
+	void ClearLineSelection(CLine &Line) const;
+	void ResetSelection();
+	void PrepareSelectionCursors(const CLine &Line, vec2 TextPos, float LineWidth, float RealMsgPaddingTee, bool IsScoreBoardOpen, CTextCursor &PrefixCursor, CTextCursor &BodyCursor) const;
+	bool CalculateSegmentRange(CTextCursor Cursor, const char *pText, int Length, const vec2 &PressMouse, const vec2 &ReleaseMouse, int &RangeStart, int &RangeEnd);
+	void UpdateLineSelection(CLine &Line, int StartChar, int EndChar, vec2 TextPos, float LineWidth, float RealMsgPaddingTee, bool IsScoreBoardOpen) const;
 
 	enum
 	{
@@ -178,6 +186,7 @@ class CChat : public CComponent
 	static void ConEcho(IConsole::IResult *pResult, void *pUserData);
 	static void ConEchoConfig(IConsole::IResult *pResult, void *pUserData);
 	static void ConClearChat(IConsole::IResult *pResult, void *pUserData);
+	static void ConToggleChatCursor(IConsole::IResult *pResult, void *pUserData);
 
 	static void ConchainChatOld(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
 	static void ConchainChatFontSize(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
@@ -185,6 +194,8 @@ class CChat : public CComponent
 
 	bool LineShouldHighlight(const char *pLine, const char *pName);
 	void StoreSave(const char *pText);
+	void ShowMouseForChat();
+	void HideMouseForChat();
 
 public:
 	CChat();
@@ -202,6 +213,7 @@ public:
 	void EchoConfig(const char *pName);
 
 	void OnWindowResize() override;
+	void OnShutdown() override;
 	void OnConsoleInit() override;
 	void OnStateChange(int NewState, int OldState) override;
 	void OnRender() override;

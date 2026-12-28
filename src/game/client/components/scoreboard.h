@@ -43,10 +43,8 @@ class CScoreboard : public CComponent
 
 	std::optional<vec2> m_LastMousePos;
 	bool m_MouseUnlocked = false;
-	int m_ChatMouseHoldKey = KEY_UNKNOWN;
 
 	void SetUiMousePos(vec2 Pos);
-	void LockMouse();
 
 	class CScoreboardPopupContext : public SPopupMenuId
 	{
@@ -117,9 +115,9 @@ public:
 
 	bool IsActive() const;
 
-	void ShowMouseForChat(int KeyId);
-	void HideMouseForChat(int KeyId);
 	bool IsMouseUnlocked() const { return m_MouseUnlocked; }
+	void LockMouse();
+	void UnlockMouse();
 };
 
 #endif

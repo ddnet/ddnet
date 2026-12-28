@@ -54,8 +54,23 @@ void CScoreboard::LockMouse()
 {
 	Ui()->ClosePopupMenus();
 	m_MouseUnlocked = false;
-	SetUiMousePos(m_LastMousePos.value());
+	if(m_LastMousePos != std::nullopt)
+		SetUiMousePos(m_LastMousePos.value());
 	m_LastMousePos = Ui()->MousePos();
+}
+
+void CScoreboard::UnlockMouse()
+{
+	if(m_MouseUnlocked)
+		return;
+
+	vec2 OldMousePos = Ui()->MousePos();
+	if(m_LastMousePos != std::nullopt)
+		SetUiMousePos(m_LastMousePos.value());
+	else
+		SetUiMousePos(Ui()->Screen()->Center());
+	m_LastMousePos = OldMousePos;
+	m_MouseUnlocked = true;
 }
 
 void CScoreboard::ConKeyScoreboard(IConsole::IResult *pResult, void *pUserData)
@@ -85,59 +100,13 @@ void CScoreboard::ConToggleScoreboardCursor(IConsole::IResult *pResult, void *pU
 		return;
 	}
 
-	pSelf->m_MouseUnlocked = !pSelf->m_MouseUnlocked;
-
-	if(!pSelf->m_MouseUnlocked)
+	if(pSelf->m_MouseUnlocked)
 	{
-		pSelf->Ui()->ClosePopupMenus();
-	}
-
-	vec2 OldMousePos = pSelf->Ui()->MousePos();
-
-	if(pSelf->m_LastMousePos == std::nullopt)
-	{
-		pSelf->SetUiMousePos(pSelf->Ui()->Screen()->Center());
+		pSelf->LockMouse();
 	}
 	else
 	{
-		pSelf->SetUiMousePos(pSelf->m_LastMousePos.value());
-	}
-
-	// save pos, so moving the mouse in esc menu doesn't change the position
-	pSelf->m_LastMousePos = OldMousePos;
-}
-
-void CScoreboard::ShowMouseForChat(int KeyId)
-{
-	if(!GameClient()->m_Chat.IsActive() ||
-		GameClient()->m_Menus.IsActive() ||
-		Client()->State() == IClient::STATE_DEMOPLAYBACK)
-		return;
-
-	if(m_ChatMouseHoldKey == KeyId)
-		return;
-
-	m_ChatMouseHoldKey = KeyId;
-	if(m_MouseUnlocked)
-		return;
-
-	if(m_LastMousePos == std::nullopt)
-		SetUiMousePos(Ui()->Screen()->Center());
-	else
-		SetUiMousePos(m_LastMousePos.value());
-	m_MouseUnlocked = true;
-}
-
-void CScoreboard::HideMouseForChat(int KeyId)
-{
-	if(m_ChatMouseHoldKey != KeyId)
-		return;
-
-	m_ChatMouseHoldKey = KEY_UNKNOWN;
-	if(m_MouseUnlocked && !IsActive())
-	{
-		m_LastMousePos = Ui()->MousePos();
-		LockMouse();
+		pSelf->UnlockMouse();
 	}
 }
 
@@ -157,7 +126,6 @@ void CScoreboard::OnReset()
 	m_Active = false;
 	m_MouseUnlocked = false;
 	m_LastMousePos = std::nullopt;
-	m_ChatMouseHoldKey = KEY_UNKNOWN;
 }
 
 void CScoreboard::ResetTexts()
@@ -195,7 +163,6 @@ void CScoreboard::OnRelease()
 
 	if(!GameClient()->m_Chat.IsActive())
 	{
-		m_ChatMouseHoldKey = KEY_UNKNOWN;
 		if(m_MouseUnlocked)
 		{
 			m_LastMousePos = Ui()->MousePos();

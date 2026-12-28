@@ -31,6 +31,14 @@ bool CBinds::CBindsSpecial::OnInput(const IInput::CEvent &Event)
 		return m_pBinds->OnInput(Event);
 	}
 
+	if(m_pBinds->GameClient()->m_Chat.IsActive() && !m_pBinds->GameClient()->m_GameConsole.IsActive() && (Event.m_Flags & IInput::FLAG_REPEAT) == 0)
+	{
+		const int KeyModifierMask = CBinds::GetModifierMaskOfKey(Event.m_Key);
+		const int ModifierMask = CBinds::GetModifierMask(m_pBinds->Input()) & ~KeyModifierMask;
+		if(m_pBinds->HasBindCommand(Event.m_Key, ModifierMask, "toggle_chat_cursor"))
+			return m_pBinds->OnInput(Event);
+	}
+
 	return false;
 }
 
@@ -53,6 +61,19 @@ void CBinds::Bind(int KeyId, const char *pStr, bool FreeOnly, int ModifierCombin
 
 	if(FreeOnly && Get(KeyId, ModifierCombination)[0])
 		return;
+
+	char aCursorBinds[512];
+	if(str_comp(pStr, "toggle_chat_cursor") == 0 || str_comp(pStr, "toggle_scoreboard_cursor") == 0)
+	{
+		const char *pOtherCursorCommand = str_comp(pStr, "toggle_chat_cursor") == 0 ? "toggle_scoreboard_cursor" : "toggle_chat_cursor";
+		if(HasBindCommand(KeyId, ModifierCombination, pOtherCursorCommand))
+		{
+			if(HasBindCommand(KeyId, ModifierCombination, pStr))
+				return;
+			str_format(aCursorBinds, sizeof(aCursorBinds), "%s; %s", Get(KeyId, ModifierCombination), pStr);
+			pStr = aCursorBinds;
+		}
+	}
 
 	free(m_aapKeyBindings[ModifierCombination][KeyId]);
 	m_aapKeyBindings[ModifierCombination][KeyId] = nullptr;
@@ -576,5 +597,11 @@ void CBinds::SetDDRaceBinds(bool FreeOnly)
 		Bind(KEY_W, "+jump", FreeOnly);
 	}
 
-	g_Config.m_ClDDRaceBindsSet = 3;
+	if(g_Config.m_ClDDRaceBindsSet < 4)
+	{
+		const bool DontModifyScoreboardCursor = FreeOnly && str_comp(Get(KEY_LALT, KeyModifier::NONE), "toggle_scoreboard_cursor") != 0;
+		Bind(KEY_LALT, "toggle_chat_cursor", DontModifyScoreboardCursor);
+	}
+
+	g_Config.m_ClDDRaceBindsSet = 4;
 }
