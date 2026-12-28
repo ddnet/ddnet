@@ -173,7 +173,8 @@ void CImportantAlert::DoImportantAlert(const char *pTitle, const char *pLogGroup
 	DeleteTextContainers();
 
 	char aLine[sizeof(m_aMessageText)];
-	while((pMessage = str_next_token(pMessage, "\n", aLine, sizeof(aLine))))
+	const char *pLine = m_aMessageText;
+	while((pLine = str_next_token(pLine, "\n", aLine, sizeof(aLine))))
 	{
 		if(aLine[0] != '\0')
 		{

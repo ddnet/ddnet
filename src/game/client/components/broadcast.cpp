@@ -101,7 +101,8 @@ void CBroadcast::DoBroadcast(const char *pText)
 	{
 		const LOG_COLOR LogColor = color_cast<LOG_COLOR>(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClMessageHighlightColor)));
 		char aLine[sizeof(m_aBroadcastText)];
-		while((pText = str_next_token(pText, "\n", aLine, sizeof(aLine))))
+		const char *pLine = m_aBroadcastText;
+		while((pLine = str_next_token(pLine, "\n", aLine, sizeof(aLine))))
 		{
 			if(aLine[0] != '\0')
 			{
