@@ -1325,6 +1325,12 @@ TEST(Str, StrToInts)
 {
 	int aInts[8];
 
+	StrToInts(aInts, 1, "");
+	EXPECT_EQ(aInts[0], 0x80808000);
+
+	StrToInts(aInts, 1, " ");
+	EXPECT_EQ(aInts[0], 0xA0808000);
+
 	StrToInts(aInts, 1, "a");
 	EXPECT_EQ(aInts[0], 0xE1808000);
 
@@ -1371,6 +1377,14 @@ TEST(Str, IntsToStr)
 {
 	int aInts[8];
 	char aStr[sizeof(aInts)];
+
+	aInts[0] = 0x80808000;
+	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
+
+	aInts[0] = 0xA0808000;
+	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, " ");
 
 	aInts[0] = 0xE1808000;
 	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
