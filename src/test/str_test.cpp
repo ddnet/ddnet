@@ -1472,6 +1472,17 @@ TEST(Str, IntsToStr)
 	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
 	EXPECT_STREQ(aStr, "abc");
 
+	// control characters are not allowed
+	aInts[0] = 0x8A808000; // \n
+	EXPECT_FALSE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
+	aInts[0] = 0x8D808000; // \r
+	EXPECT_FALSE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
+	aInts[0] = 0x89808000; // \t
+	EXPECT_FALSE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
+
 	// basic fuzzing: no input integer should result in invalid UTF-8 in the string
 	for(int i = 0; i <= 0xFFFFFF; i += 7) // checking all values takes a bit too long
 	{
