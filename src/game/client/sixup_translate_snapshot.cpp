@@ -406,7 +406,10 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, const CSnapshot *pS
 			CTranslationContext::CClientData &Client = TranslationContext.m_aClients[ClientId];
 			Client.m_Active = true;
 			Client.m_Team = pInfo->m_Team;
-			IntsToStr(pInfo->m_aName, std::size(pInfo->m_aName), Client.m_aName, std::size(Client.m_aName));
+			if(!IntsToStr(pInfo->m_aName, std::size(pInfo->m_aName), Client.m_aName, std::size(Client.m_aName)))
+			{
+				str_copy(Client.m_aName, "nameless tee");
+			}
 			IntsToStr(pInfo->m_aClan, std::size(pInfo->m_aClan), Client.m_aClan, std::size(Client.m_aClan));
 			Client.m_Country = pInfo->m_Country;
 			if(!in_range(Client.m_Country, CountryCode::MINIMUM, CountryCode::MAXIMUM))
