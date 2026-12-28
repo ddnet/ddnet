@@ -90,8 +90,25 @@ void CBroadcast::OnMessage(int MsgType, void *pRawMsg)
 	}
 }
 
+static bool IsValidText(const char *pString)
+{
+	for(size_t Index = 0; pString[Index] != '\0'; ++Index)
+	{
+		if((unsigned char)pString[Index] < ' ' && pString[Index] != '\n')
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void CBroadcast::DoBroadcast(const char *pText)
 {
+	if(!IsValidText(pText))
+	{
+		return;
+	}
+
 	str_copy(m_aBroadcastText, pText);
 	m_BroadcastTick = Client()->GameTick(g_Config.m_ClDummy) + Client()->GameTickSpeed() * 10;
 	m_BroadcastRenderOffset = -1.0f;
