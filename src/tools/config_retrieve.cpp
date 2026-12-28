@@ -10,13 +10,13 @@
 
 static constexpr const char *const TOOL_NAME = "config_retrieve";
 
-static void Process(IStorage *pStorage, const char *pMapName, const char *pConfigName)
+static bool Process(IStorage *pStorage, const char *pMapName, const char *pConfigName)
 {
 	std::shared_ptr<IMap> pMap = CreateMap();
 	if(!pMap->Load(pStorage, pMapName, IStorage::TYPE_ABSOLUTE))
 	{
 		log_error(TOOL_NAME, "Failed to open map '%s' for reading", pMapName);
-		return;
+		return false;
 	}
 
 	const CMapItemInfoSettings *pSettingsItem = static_cast<const CMapItemInfoSettings *>(pMap->FindItem(MAPITEMTYPE_INFO, 0));
@@ -30,7 +30,7 @@ static void Process(IStorage *pStorage, const char *pMapName, const char *pConfi
 		if(!vpSettings.has_value())
 		{
 			log_error(TOOL_NAME, "Failed to read settings from map '%s'", pMapName);
-			return;
+			return false;
 		}
 		if(vpSettings.value().empty())
 		{
@@ -42,7 +42,7 @@ static void Process(IStorage *pStorage, const char *pMapName, const char *pConfi
 			if(!Config)
 			{
 				log_error(TOOL_NAME, "Failed to open config '%s' for writing", pConfigName);
-				return;
+				return false;
 			}
 			for(const char *pSetting : vpSettings.value())
 			{
@@ -54,5 +54,6 @@ static void Process(IStorage *pStorage, const char *pMapName, const char *pConfi
 		}
 	}
 	pMap->Unload();
+	return true;
 }
 #include "config_common.h"
