@@ -793,6 +793,24 @@ void *CDataFileReader::GetDataSwapped(int Index)
 	return m_pDataFile->GetData(Index, true);
 }
 
+static bool IsValidString(const char *pString)
+{
+	if(!str_utf8_check(pString))
+	{
+		return false;
+	}
+
+	for(size_t Index = 0; pString[Index] != '\0'; ++Index)
+	{
+		if((unsigned char)pString[Index] < ' ' && pString[Index] != '\t')
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
 const char *CDataFileReader::GetDataString(int Index)
 {
 	dbg_assert(m_pDataFile != nullptr, "File not open");
@@ -809,7 +827,7 @@ const char *CDataFileReader::GetDataString(int Index)
 	}
 
 	const char *pData = static_cast<const char *>(GetData(Index));
-	if(pData == nullptr || mem_has_null(pData, DataSize - 1) || pData[DataSize - 1] != '\0' || !str_utf8_check(pData))
+	if(pData == nullptr || mem_has_null(pData, DataSize - 1) || pData[DataSize - 1] != '\0' || !IsValidString(pData))
 	{
 		return nullptr;
 	}
@@ -834,7 +852,7 @@ std::optional<std::vector<const char *>> CDataFileReader::GetDataStringArray(int
 	}
 	for(const char *pString = pData; pString < pData + DataSize; pString += str_length(pString) + 1)
 	{
-		if(!str_utf8_check(pString))
+		if(!IsValidString(pString))
 		{
 			return std::nullopt;
 		}

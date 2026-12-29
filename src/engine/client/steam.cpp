@@ -34,7 +34,7 @@ public:
 
 	void ParseConnectString(const char *pConnect)
 	{
-		if(pConnect[0])
+		if(pConnect[0] && str_utf8_check(pConnect) && !str_has_cc(pConnect))
 		{
 			NETADDR Connect;
 			if(net_host_lookup(pConnect, &Connect, NETTYPE_ALL) == 0)

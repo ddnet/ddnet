@@ -161,8 +161,25 @@ void CImportantAlert::RenderImportantAlert()
 	}
 }
 
+static bool IsValidMessage(const char *pString)
+{
+	for(size_t Index = 0; pString[Index] != '\0'; ++Index)
+	{
+		if((unsigned char)pString[Index] < ' ' && pString[Index] != '\n')
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void CImportantAlert::DoImportantAlert(const char *pTitle, const char *pLogGroup, const char *pMessage)
 {
+	if(!IsValidMessage(pMessage))
+	{
+		return;
+	}
+
 	str_copy(m_aTitleText, pTitle);
 	str_copy(m_aMessageText, pMessage);
 	m_Active = true;
@@ -173,7 +190,8 @@ void CImportantAlert::DoImportantAlert(const char *pTitle, const char *pLogGroup
 	DeleteTextContainers();
 
 	char aLine[sizeof(m_aMessageText)];
-	while((pMessage = str_next_token(pMessage, "\n", aLine, sizeof(aLine))))
+	const char *pLine = m_aMessageText;
+	while((pLine = str_next_token(pLine, "\n", aLine, sizeof(aLine))))
 	{
 		if(aLine[0] != '\0')
 		{

@@ -1325,6 +1325,12 @@ TEST(Str, StrToInts)
 {
 	int aInts[8];
 
+	StrToInts(aInts, 1, "");
+	EXPECT_EQ(aInts[0], 0x80808000);
+
+	StrToInts(aInts, 1, " ");
+	EXPECT_EQ(aInts[0], 0xA0808000);
+
 	StrToInts(aInts, 1, "a");
 	EXPECT_EQ(aInts[0], 0xE1808000);
 
@@ -1371,6 +1377,14 @@ TEST(Str, IntsToStr)
 {
 	int aInts[8];
 	char aStr[sizeof(aInts)];
+
+	aInts[0] = 0x80808000;
+	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
+
+	aInts[0] = 0xA0808000;
+	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, " ");
 
 	aInts[0] = 0xE1808000;
 	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
@@ -1457,6 +1471,17 @@ TEST(Str, IntsToStr)
 	aInts[0] = 0xE1E2E3E4;
 	EXPECT_TRUE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
 	EXPECT_STREQ(aStr, "abc");
+
+	// control characters are not allowed
+	aInts[0] = 0x8A808000; // \n
+	EXPECT_FALSE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
+	aInts[0] = 0x8D808000; // \r
+	EXPECT_FALSE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
+	aInts[0] = 0x89808000; // \t
+	EXPECT_FALSE(IntsToStr(aInts, 1, aStr, std::size(aStr)));
+	EXPECT_STREQ(aStr, "");
 
 	// basic fuzzing: no input integer should result in invalid UTF-8 in the string
 	for(int i = 0; i <= 0xFFFFFF; i += 7) // checking all values takes a bit too long

@@ -111,8 +111,8 @@ bool IntsToStr(const int *pInts, size_t NumInts, char *pStr, size_t StrSize)
 	// Ensure null-termination
 	pStr[StrIndex - 1] = '\0';
 
-	// Ensure valid UTF-8
-	if(str_utf8_check(pStr))
+	// Ensure valid UTF-8 and no control characters
+	if(str_utf8_check(pStr) && !str_has_cc(pStr))
 	{
 		return true;
 	}

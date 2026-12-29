@@ -90,8 +90,25 @@ void CBroadcast::OnMessage(int MsgType, void *pRawMsg)
 	}
 }
 
+static bool IsValidText(const char *pString)
+{
+	for(size_t Index = 0; pString[Index] != '\0'; ++Index)
+	{
+		if((unsigned char)pString[Index] < ' ' && pString[Index] != '\n')
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void CBroadcast::DoBroadcast(const char *pText)
 {
+	if(!IsValidText(pText))
+	{
+		return;
+	}
+
 	str_copy(m_aBroadcastText, pText);
 	m_BroadcastTick = Client()->GameTick(g_Config.m_ClDummy) + Client()->GameTickSpeed() * 10;
 	m_BroadcastRenderOffset = -1.0f;
@@ -101,7 +118,8 @@ void CBroadcast::DoBroadcast(const char *pText)
 	{
 		const LOG_COLOR LogColor = color_cast<LOG_COLOR>(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClMessageHighlightColor)));
 		char aLine[sizeof(m_aBroadcastText)];
-		while((pText = str_next_token(pText, "\n", aLine, sizeof(aLine))))
+		const char *pLine = m_aBroadcastText;
+		while((pLine = str_next_token(pLine, "\n", aLine, sizeof(aLine))))
 		{
 			if(aLine[0] != '\0')
 			{
