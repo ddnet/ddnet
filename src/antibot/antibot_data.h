@@ -3,14 +3,60 @@
 
 #include <base/vmath.h>
 
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
 enum
 {
-	ANTIBOT_ABI_VERSION = 12,
+	ANTIBOT_ABI_VERSION = 13,
 
 	ANTIBOT_MSGFLAG_NONVITAL = 1,
 	ANTIBOT_MSGFLAG_FLUSH = 2,
 
 	ANTIBOT_MAX_CLIENTS = 128,
+
+	ANTIBOT_CLIENTSTATE_EMPTY = 0,
+
+	ANTIBOT_DNSBL_NONE = 0,
+	ANTIBOT_DNSBL_PENDING = 1,
+	ANTIBOT_DNSBL_BLACKLISTED = 2,
+	ANTIBOT_DNSBL_WHITELISTED = 3,
+};
+
+template<typename T>
+struct CAntibotPointer
+{
+	const void *m_pBase;
+	size_t m_ClientStride;
+	int m_NumSteps;
+	size_t m_aOffsets[2];
+
+	const T *Resolve(int ClientId) const
+	{
+		if(ClientId < 0 || ClientId >= ANTIBOT_MAX_CLIENTS)
+		{
+			return nullptr;
+		}
+		const char *pLocation = static_cast<const char *>(m_pBase) + ClientId * m_ClientStride;
+		for(int Step = 0; Step < m_NumSteps; Step++)
+		{
+			const char *pObject;
+			std::memcpy(&pObject, pLocation, sizeof(pObject));
+			if(!pObject)
+			{
+				return nullptr;
+			}
+			pLocation = pObject + m_aOffsets[Step];
+		}
+		return reinterpret_cast<const T *>(pLocation);
+	}
+
+	T Value(int ClientId, T Default) const
+	{
+		const T *pValue = Resolve(ClientId);
+		return pValue ? *pValue : Default;
+	}
 };
 
 struct CAntibotMapData
@@ -22,26 +68,25 @@ struct CAntibotMapData
 
 struct CAntibotPlayerData
 {
-	char m_aAddress[64];
-	bool m_Sixup;
-	bool m_DnsblNone;
-	bool m_DnsblPending;
-	bool m_DnsblBlacklisted;
-	bool m_Authed;
+	CAntibotPointer<int> m_State;
+	CAntibotPointer<char> m_Address;
+	CAntibotPointer<bool> m_Sixup;
+	CAntibotPointer<int> m_DnsblState;
+	CAntibotPointer<char> m_RoleName;
 };
 
 struct CAntibotInputData
 {
-	int m_Direction;
-	int m_TargetX;
-	int m_TargetY;
-	int m_Jump;
-	int m_Fire;
-	int m_Hook;
-	int m_PlayerFlags;
-	int m_WantedWeapon;
-	int m_NextWeapon;
-	int m_PrevWeapon;
+	int m_Direction = 0;
+	int m_TargetX = -1;
+	int m_TargetY = -1;
+	int m_Jump = -1;
+	int m_Fire = -1;
+	int m_Hook = -1;
+	int m_PlayerFlags = -1;
+	int m_WantedWeapon = -1;
+	int m_NextWeapon = -1;
+	int m_PrevWeapon = -1;
 };
 
 // Defined by the network protocol, unlikely to change.
@@ -54,19 +99,19 @@ struct CAntibotInputData
 
 struct CAntibotCharacterData
 {
-	char m_aName[16];
-	CAntibotInputData m_aLatestInputs[3];
+	CAntibotPointer<char> m_Name;
+	CAntibotPointer<int> m_Team;
+	CAntibotPointer<int> m_Paused;
+	CAntibotPointer<int64_t> m_ForcePauseTime;
 
-	bool m_Alive;
-	bool m_Pause;
-	int m_Team;
-
-	vec2 m_Pos;
-	vec2 m_Vel;
-	int m_Angle;
-	int m_HookedPlayer;
-	int m_SpawnTick;
-	int m_WeaponChangeTick;
+	CAntibotPointer<bool> m_Alive;
+	CAntibotPointer<CAntibotInputData> m_aLatestInputs[3];
+	CAntibotPointer<vec2> m_Pos;
+	CAntibotPointer<vec2> m_Vel;
+	CAntibotPointer<int> m_Angle;
+	CAntibotPointer<int> m_HookedPlayer;
+	CAntibotPointer<int> m_SpawnTick;
+	CAntibotPointer<int> m_WeaponChangeTick;
 };
 
 struct CAntibotVersion
@@ -107,12 +152,78 @@ struct CAntibotData
 	void (*m_pfnTeehistorian)(const void *pData, int DataSize, void *pUser);
 	void *m_pUser;
 };
+
+class CAntibotPlayer
+{
+	const CAntibotPlayerData *m_pData;
+	int m_ClientId;
+
+	template<typename T>
+	T Value(const CAntibotPointer<T> &Pointer, T Default) const
+	{
+		return Connected() ? *Pointer.Resolve(m_ClientId) : Default;
+	}
+
+public:
+	CAntibotPlayer(const CAntibotPlayerData *pData, int ClientId) :
+		m_pData(pData), m_ClientId(ClientId) {}
+
+	bool Connected() const { return m_pData->m_State.Value(m_ClientId, ANTIBOT_CLIENTSTATE_EMPTY) != ANTIBOT_CLIENTSTATE_EMPTY; }
+	const char *Address() const { return Connected() ? m_pData->m_Address.Resolve(m_ClientId) : ""; }
+	bool Sixup() const { return Value(m_pData->m_Sixup, false); }
+	bool DnsblNone() const { return Value(m_pData->m_DnsblState, -1) == ANTIBOT_DNSBL_NONE; }
+	bool DnsblPending() const { return Value(m_pData->m_DnsblState, -1) == ANTIBOT_DNSBL_PENDING; }
+	bool DnsblBlacklisted() const { return Value(m_pData->m_DnsblState, -1) == ANTIBOT_DNSBL_BLACKLISTED; }
+	// Name of the rcon role, for example "admin". Empty if not logged in.
+	const char *RoleName() const
+	{
+		const char *pRoleName = m_pData->m_RoleName.Resolve(m_ClientId);
+		return pRoleName ? pRoleName : "";
+	}
+};
+
+class CAntibotCharacter
+{
+	const CAntibotCharacterData *m_pData;
+	int m_ClientId;
+
+	template<typename T>
+	T Value(const CAntibotPointer<T> &Pointer, T Default) const
+	{
+		return Alive() ? *Pointer.Resolve(m_ClientId) : Default;
+	}
+
+public:
+	CAntibotCharacter(const CAntibotCharacterData *pData, int ClientId) :
+		m_pData(pData), m_ClientId(ClientId) {}
+
+	const char *Name() const
+	{
+		const char *pName = m_pData->m_Name.Resolve(m_ClientId);
+		return pName ? pName : "";
+	}
+	bool Alive() const { return m_pData->m_Alive.Value(m_ClientId, false); }
+	bool Pause() const { return m_pData->m_Paused.Value(m_ClientId, 0) != 0 || m_pData->m_ForcePauseTime.Value(m_ClientId, 0) != 0; }
+	int Team() const { return m_pData->m_Team.Value(m_ClientId, -1); }
+	CAntibotInputData LatestInput(int Age) const { return Value(m_pData->m_aLatestInputs[Age], CAntibotInputData()); }
+	vec2 Pos() const { return Value(m_pData->m_Pos, vec2(-1, -1)); }
+	vec2 Vel() const { return Value(m_pData->m_Vel, vec2(0, 0)); }
+	int Angle() const { return Value(m_pData->m_Angle, -1); }
+	int HookedPlayer() const { return Value(m_pData->m_HookedPlayer, -1); }
+	int SpawnTick() const { return Value(m_pData->m_SpawnTick, -1); }
+	int WeaponChangeTick() const { return Value(m_pData->m_WeaponChangeTick, -1); }
+};
+
 struct CAntibotRoundData
 {
-	int m_Tick;
-	CAntibotPlayerData m_aPlayers[ANTIBOT_MAX_CLIENTS];
-	CAntibotCharacterData m_aCharacters[ANTIBOT_MAX_CLIENTS];
+	const int *m_pTick;
+	CAntibotPlayerData m_Players;
+	CAntibotCharacterData m_Characters;
 	CAntibotMapData m_Map;
+
+	int Tick() const { return *m_pTick; }
+	CAntibotPlayer Player(int ClientId) const { return CAntibotPlayer(&m_Players, ClientId); }
+	CAntibotCharacter Character(int ClientId) const { return CAntibotCharacter(&m_Characters, ClientId); }
 };
 
 #endif // ANTIBOT_ANTIBOT_DATA_H

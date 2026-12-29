@@ -1427,50 +1427,30 @@ int CCharacter::Team()
 	return Teams()->m_Core.Team(m_pPlayer->GetCid());
 }
 
-void CCharacter::FillAntibot(CAntibotCharacterData *pData)
+void CCharacter::FillAntibot(CAntibotCharacterData *pData, const CPlayer *const *ppPlayers, size_t CharacterOffset)
 {
-	pData->m_Pos = m_Pos;
-	pData->m_Vel = m_Core.m_Vel;
-	pData->m_Angle = m_Core.m_Angle;
-	pData->m_HookedPlayer = m_Core.HookedPlayer();
-	pData->m_SpawnTick = m_SpawnTick;
-	pData->m_WeaponChangeTick = m_WeaponChangeTick;
+	static_assert(sizeof(CAntibotInputData) == sizeof(CNetObj_PlayerInput));
+	static_assert(offsetof(CAntibotInputData, m_Direction) == offsetof(CNetObj_PlayerInput, m_Direction));
+	static_assert(offsetof(CAntibotInputData, m_TargetX) == offsetof(CNetObj_PlayerInput, m_TargetX));
+	static_assert(offsetof(CAntibotInputData, m_TargetY) == offsetof(CNetObj_PlayerInput, m_TargetY));
+	static_assert(offsetof(CAntibotInputData, m_Jump) == offsetof(CNetObj_PlayerInput, m_Jump));
+	static_assert(offsetof(CAntibotInputData, m_Fire) == offsetof(CNetObj_PlayerInput, m_Fire));
+	static_assert(offsetof(CAntibotInputData, m_Hook) == offsetof(CNetObj_PlayerInput, m_Hook));
+	static_assert(offsetof(CAntibotInputData, m_PlayerFlags) == offsetof(CNetObj_PlayerInput, m_PlayerFlags));
+	static_assert(offsetof(CAntibotInputData, m_WantedWeapon) == offsetof(CNetObj_PlayerInput, m_WantedWeapon));
+	static_assert(offsetof(CAntibotInputData, m_NextWeapon) == offsetof(CNetObj_PlayerInput, m_NextWeapon));
+	static_assert(offsetof(CAntibotInputData, m_PrevWeapon) == offsetof(CNetObj_PlayerInput, m_PrevWeapon));
 
-	// 0
-	pData->m_aLatestInputs[0].m_Direction = m_LatestInput.m_Direction;
-	pData->m_aLatestInputs[0].m_TargetX = m_LatestInput.m_TargetX;
-	pData->m_aLatestInputs[0].m_TargetY = m_LatestInput.m_TargetY;
-	pData->m_aLatestInputs[0].m_Jump = m_LatestInput.m_Jump;
-	pData->m_aLatestInputs[0].m_Fire = m_LatestInput.m_Fire;
-	pData->m_aLatestInputs[0].m_Hook = m_LatestInput.m_Hook;
-	pData->m_aLatestInputs[0].m_PlayerFlags = m_LatestInput.m_PlayerFlags;
-	pData->m_aLatestInputs[0].m_WantedWeapon = m_LatestInput.m_WantedWeapon;
-	pData->m_aLatestInputs[0].m_NextWeapon = m_LatestInput.m_NextWeapon;
-	pData->m_aLatestInputs[0].m_PrevWeapon = m_LatestInput.m_PrevWeapon;
-
-	// 1
-	pData->m_aLatestInputs[1].m_Direction = m_LatestPrevInput.m_Direction;
-	pData->m_aLatestInputs[1].m_TargetX = m_LatestPrevInput.m_TargetX;
-	pData->m_aLatestInputs[1].m_TargetY = m_LatestPrevInput.m_TargetY;
-	pData->m_aLatestInputs[1].m_Jump = m_LatestPrevInput.m_Jump;
-	pData->m_aLatestInputs[1].m_Fire = m_LatestPrevInput.m_Fire;
-	pData->m_aLatestInputs[1].m_Hook = m_LatestPrevInput.m_Hook;
-	pData->m_aLatestInputs[1].m_PlayerFlags = m_LatestPrevInput.m_PlayerFlags;
-	pData->m_aLatestInputs[1].m_WantedWeapon = m_LatestPrevInput.m_WantedWeapon;
-	pData->m_aLatestInputs[1].m_NextWeapon = m_LatestPrevInput.m_NextWeapon;
-	pData->m_aLatestInputs[1].m_PrevWeapon = m_LatestPrevInput.m_PrevWeapon;
-
-	// 2
-	pData->m_aLatestInputs[2].m_Direction = m_LatestPrevPrevInput.m_Direction;
-	pData->m_aLatestInputs[2].m_TargetX = m_LatestPrevPrevInput.m_TargetX;
-	pData->m_aLatestInputs[2].m_TargetY = m_LatestPrevPrevInput.m_TargetY;
-	pData->m_aLatestInputs[2].m_Jump = m_LatestPrevPrevInput.m_Jump;
-	pData->m_aLatestInputs[2].m_Fire = m_LatestPrevPrevInput.m_Fire;
-	pData->m_aLatestInputs[2].m_Hook = m_LatestPrevPrevInput.m_Hook;
-	pData->m_aLatestInputs[2].m_PlayerFlags = m_LatestPrevPrevInput.m_PlayerFlags;
-	pData->m_aLatestInputs[2].m_WantedWeapon = m_LatestPrevPrevInput.m_WantedWeapon;
-	pData->m_aLatestInputs[2].m_NextWeapon = m_LatestPrevPrevInput.m_NextWeapon;
-	pData->m_aLatestInputs[2].m_PrevWeapon = m_LatestPrevPrevInput.m_PrevWeapon;
+	pData->m_Alive = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_Alive)}};
+	pData->m_aLatestInputs[0] = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_LatestInput)}};
+	pData->m_aLatestInputs[1] = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_LatestPrevInput)}};
+	pData->m_aLatestInputs[2] = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_LatestPrevPrevInput)}};
+	pData->m_Pos = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_Pos)}};
+	pData->m_Vel = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_Core.m_Vel)}};
+	pData->m_Angle = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_Core.m_Angle)}};
+	pData->m_HookedPlayer = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_Core.m_HookedPlayer)}};
+	pData->m_SpawnTick = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_SpawnTick)}};
+	pData->m_WeaponChangeTick = {ppPlayers, sizeof(*ppPlayers), 2, {CharacterOffset, offsetof(CCharacter, m_WeaponChangeTick)}};
 }
 
 void CCharacter::HandleBroadcast()

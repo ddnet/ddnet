@@ -207,7 +207,7 @@ public:
 	void SetTeams(CGameTeams *pTeams);
 	bool TrySetRescue(int RescueMode);
 
-	void FillAntibot(CAntibotCharacterData *pData);
+	static void FillAntibot(CAntibotCharacterData *pData, const CPlayer *const *ppPlayers, size_t CharacterOffset);
 	void Pause(bool Pause);
 	bool Freeze(int Seconds);
 	bool Freeze();

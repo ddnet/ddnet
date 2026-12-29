@@ -167,6 +167,8 @@ public:
 		int m_Country;
 		std::optional<int> m_Score;
 		int m_AuthKey;
+		// nullptr if not logged in
+		const char *m_pRoleName;
 		int m_AuthTries;
 		bool m_AuthHidden;
 		int m_NextMapChunk;
@@ -196,6 +198,7 @@ public:
 		void *m_pPersistentData;
 
 		void Reset();
+		void ResetAuth();
 
 		// DDRace
 

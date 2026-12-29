@@ -20,6 +20,7 @@
 class CCharacter;
 class CGameContext;
 class IServer;
+struct CAntibotCharacterData;
 struct CVoteOptionServer;
 struct CNetObj_PlayerInput;
 struct CScorePlayerResult;
@@ -195,6 +196,7 @@ public:
 	int Pause(int State, bool Force);
 	int ForcePause(int Time);
 	int IsPaused() const;
+	static void FillAntibot(CAntibotCharacterData *pData, const CPlayer *const *ppPlayers);
 	bool CanSpec() const;
 
 	bool IsPlaying() const;

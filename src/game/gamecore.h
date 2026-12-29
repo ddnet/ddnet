@@ -180,6 +180,8 @@ typedef std::function<void(int ClientId, bool DisallowReset)> FAntiPingInterfere
 
 class CCharacterCore
 {
+	friend class CCharacter;
+
 	CWorldCore *m_pWorld = nullptr;
 	CCollision *m_pCollision;
 
