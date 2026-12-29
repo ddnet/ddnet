@@ -370,7 +370,7 @@ bool CMap::ValidateImageItems(CDataFileReader &NewDataFile)
 		if(pImage->m_Version == 1)
 		{
 			// Don't upgrade to version 2. We don't need to read its property anywhere else except below.
-			return true;
+			continue;
 		}
 		if(ImageItemSize < sizeof(CMapItemImage_v2))
 		{
