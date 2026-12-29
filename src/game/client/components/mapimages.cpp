@@ -178,6 +178,14 @@ void CMapImages::OnMapLoad()
 	OnMapLoadImpl(GameClient()->Layers(), GameClient()->Map());
 }
 
+void CMapImages::OnStateChange(int NewState, int OldState)
+{
+	if(NewState < IClient::STATE_ONLINE)
+	{
+		Unload();
+	}
+}
+
 void CMapImages::LoadBackground(class CLayers *pLayers, class IMap *pMap)
 {
 	OnMapLoadImpl(pLayers, pMap);
