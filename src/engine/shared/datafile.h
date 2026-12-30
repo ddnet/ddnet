@@ -98,6 +98,8 @@ private:
 		void *m_pCompressedData;
 		int m_CompressedSize;
 		ECompressionLevel m_CompressionLevel;
+
+		[[nodiscard]] bool Compress(const void *pData);
 	};
 
 	class CItemInfo
@@ -151,6 +153,8 @@ public:
 	[[nodiscard]] bool Open(class IStorage *pStorage, const char *pFilename, int StorageType = IStorage::TYPE_SAVE);
 	int AddItem(int Type, int Id, size_t Size, const void *pData, const CUuid *pUuid = nullptr);
 	int AddData(size_t Size, const void *pData, ECompressionLevel CompressionLevel = COMPRESSION_DEFAULT);
+	// Compress borrowed data before returning instead of copying it for Finish.
+	[[nodiscard]] bool AddDataImmediate(size_t Size, const void *pData);
 	int AddDataSwapped(size_t Size, const void *pData);
 	int AddDataString(const char *pStr);
 	int AddDataStringArray(const std::vector<const char *> &vpStrings);
