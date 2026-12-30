@@ -172,7 +172,7 @@ bool CRenderLayerTile::CTileLayerVisuals::Init(unsigned int Width, unsigned int 
 		if(Width >= std::numeric_limits<std::ptrdiff_t>::max() || Height >= std::numeric_limits<std::ptrdiff_t>::max())
 			return false;
 
-	m_vTilesOfLayer.resize((size_t)Height * (size_t)Width);
+	m_DrawIndex.Init((size_t)Height * (size_t)Width);
 
 	m_vBorderTop.resize(Width);
 	m_vBorderBottom.resize(Width);
@@ -338,15 +338,7 @@ void CRenderLayerTile::RenderTileLayer(const ColorRGBA &Color, const CRenderLaye
 		{
 			std::vector<STileLayerDrawInfo> vDraws;
 			vDraws.reserve(Y1 - Y0);
-			for(size_t y = Y0; y < Y1; ++y)
-			{
-				const auto &Start = Visuals.m_vTilesOfLayer[y * Visuals.m_Width + X0];
-				const auto &End = Visuals.m_vTilesOfLayer[y * Visuals.m_Width + X1 - 1];
-				dbg_assert(End.FirstIndex() >= Start.FirstIndex(), "Tile offsets are not monotone.");
-				const unsigned int IndexCount = End.FirstIndex() - Start.FirstIndex() + (End.DoDraw() ? 6 : 0);
-				if(IndexCount > 0)
-					vDraws.push_back({Start.FirstIndex(), IndexCount, (float)y});
-			}
+			Visuals.m_DrawIndex.AppendDraws(Visuals.m_Width, X0, X1, Y0, Y1, vDraws);
 			if(!vDraws.empty())
 				Graphics()->RenderTileLayer(Visuals.m_BufferContainerIndex, Color, vDraws.data(), vDraws.size());
 		}
@@ -668,11 +660,9 @@ void CRenderLayerTile::UploadTileData(std::optional<CTileLayerVisuals> &VisualsO
 			int AngleRotate = -1;
 			GetTileData(&Index, &Flags, &AngleRotate, x, y, CurOverlay);
 
-			auto &Visual = Visuals.m_vTilesOfLayer[y * m_pLayerTilemap->m_Width + x];
-			Visual.SetIndexBufferByteOffset((offset_ptr32)vTileVertices.size());
 			if(Index != 0)
 			{
-				Visual.Draw(true);
+				Visuals.m_DrawIndex.MarkDraw((size_t)y * m_pLayerTilemap->m_Width + x);
 				STileVertex Vertex{(uint16_t)x, 0, 0};
 				if(DoTextureCoords)
 				{
@@ -742,6 +732,8 @@ void CRenderLayerTile::UploadTileData(std::optional<CTileLayerVisuals> &VisualsO
 			}
 		}
 	}
+
+	Visuals.m_DrawIndex.Finish();
 
 	// shrink clip region
 	// we only apply the clip once for the first overlay type (tile visuals). Physic layers can have multiple layers for text, e.g. speedup force
