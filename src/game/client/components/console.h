@@ -107,7 +107,7 @@ class CGameConsole : public CComponent
 
 		void ClearBacklog() REQUIRES(!m_BacklogPendingLock);
 		void UpdateBacklogTextAttributes();
-		void PumpBacklogPending() REQUIRES(!m_BacklogPendingLock);
+		int PumpBacklogPending() REQUIRES(!m_BacklogPendingLock);
 		void ClearHistory();
 		void Reset();
 
