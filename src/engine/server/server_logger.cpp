@@ -15,28 +15,35 @@ void CServerLogger::Log(const CLogMessage *pMessage)
 	{
 		return;
 	}
-	m_PendingLock.lock();
 	if(m_MainThread == std::this_thread::get_id())
 	{
-		if(!m_vPending.empty())
-		{
-			if(m_pServer)
-			{
-				for(const auto &Message : m_vPending)
-				{
-					m_pServer->SendLogLine(&Message);
-				}
-			}
-			m_vPending.clear();
-		}
-		m_PendingLock.unlock();
+		Flush();
 		if(m_pServer)
+		{
 			m_pServer->SendLogLine(pMessage);
+		}
 	}
 	else
 	{
+		const CLockScope LockScope(m_PendingLock);
 		m_vPending.push_back(*pMessage);
-		m_PendingLock.unlock();
+	}
+}
+
+void CServerLogger::Flush()
+{
+	dbg_assert(m_MainThread == std::this_thread::get_id(), "CServerLogger::Flush not called from the main thread");
+	std::vector<CLogMessage> vPending;
+	{
+		const CLockScope LockScope(m_PendingLock);
+		std::swap(vPending, m_vPending);
+	}
+	if(m_pServer)
+	{
+		for(const auto &Message : vPending)
+		{
+			m_pServer->SendLogLine(&Message);
+		}
 	}
 }
 

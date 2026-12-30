@@ -109,7 +109,8 @@ int main(int argc, const char **argv)
 	signal(SIGTERM, HandleSigIntTerm);
 
 	CServer *pServer = CreateServer();
-	pServer->SetLoggers(pFutureFileLogger, std::move(pStdoutLogger));
+	auto pServerLogger = std::make_shared<CServerLogger>(pServer);
+	pServer->SetLoggers(pFutureFileLogger, std::move(pStdoutLogger), pServerLogger);
 
 	IKernel *pKernel = IKernel::Create();
 	pKernel->RegisterInterface(pServer);
@@ -213,7 +214,6 @@ int main(int argc, const char **argv)
 		pFutureFileLogger->Set(log_logger_noop());
 	}
 
-	auto pServerLogger = std::make_shared<CServerLogger>(pServer);
 	pEngine->SetAdditionalLogger(pServerLogger);
 
 	// run the server
