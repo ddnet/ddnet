@@ -206,16 +206,18 @@ void CMenus::RenderSettingsTee7(CUIRect MainView)
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
 	static CButtonContainer s_SkinRefreshButton;
-	if(DoButton_Menu(&s_SkinRefreshButton, FontIcon::ARROW_ROTATE_RIGHT, 0, &RefreshButton) ||
-		(!Ui()->IsPopupOpen() && !GameClient()->m_GameConsole.IsActive() && (Input()->KeyPress(KEY_F5) || (Input()->ModifierIsPressed() && Input()->KeyPress(KEY_R)))))
-	{
-		// reset render flags for possible loading screen
-		TextRender()->SetRenderFlags(0);
-		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
-		GameClient()->RefreshSkins(CSkinDescriptor::FLAG_SEVEN);
-	}
+	bool ShouldRefresh = false;
+	ShouldRefresh |= DoButton_Menu(&s_SkinRefreshButton, FontIcon::ARROW_ROTATE_RIGHT, 0, &RefreshButton) != 0;
 	TextRender()->SetRenderFlags(0);
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+	ShouldRefresh |= !Ui()->IsPopupOpen() &&
+			 !GameClient()->m_GameConsole.IsActive() &&
+			 (Input()->KeyPress(KEY_F5) || (Input()->ModifierIsPressed() && Input()->KeyPress(KEY_R)));
+	ShouldRefresh &= m_Popup == POPUP_NONE; // do not refresh if popup to confirm deletion is already being opened
+	if(ShouldRefresh)
+	{
+		GameClient()->RefreshSkins(CSkinDescriptor::FLAG_SEVEN);
+	}
 }
 
 void CMenus::PopupConfirmDeleteSkin7()
