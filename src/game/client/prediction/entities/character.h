@@ -182,7 +182,7 @@ private:
 	void DDRacePostCoreTick();
 	void HandleTuneLayer();
 
-	int m_StrongWeakId;
+	uint8_t m_StrongWeakId;
 
 	int m_LastWeaponSwitchTick;
 	int m_LastTuneZoneTick;

@@ -53,7 +53,7 @@ void CPlayerMapping::Tick()
 		if(!pPlayer || Server()->ClientSupportsServerMaxClients(i) || GameServer()->GetClientVersion(i) < VERSION_DDNET_OLD)
 			continue;
 
-		int StrongWeakId = 0;
+		uint8_t StrongWeakId = 0;
 		for(int c = 0; c < NumCharacters; c++)
 		{
 			int Id = aCharacterIds[c];
