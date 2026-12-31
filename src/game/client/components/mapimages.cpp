@@ -100,7 +100,9 @@ void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
 		}
 	}
 
-	// load new textures
+	// Submit embedded textures in batches. One image can exceed the target.
+	constexpr size_t BatchBytes = 16 * 1024 * 1024;
+	size_t QueuedBytes = 0;
 	bool ShowWarning = false;
 	for(int i = 0; i < m_Count; i++)
 	{
@@ -154,7 +156,15 @@ void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
 				char aTexName[IO_MAX_PATH_LENGTH];
 				str_format(aTexName, sizeof(aTexName), "embedded: %s", pName);
 				m_aTextures[i] = Graphics()->LoadTextureRaw(ImageInfo, LoadFlag, aTexName);
+				QueuedBytes += ImageInfo.DataSize();
+				// The command owns its copy. Release the source before waiting
+				// for the graphics thread to finish the previous batch.
 				pMap->UnloadData(pImg->m_ImageData);
+				if(QueuedBytes >= BatchBytes)
+				{
+					Graphics()->SubmitTextureBatch();
+					QueuedBytes = 0;
+				}
 			}
 			else
 			{

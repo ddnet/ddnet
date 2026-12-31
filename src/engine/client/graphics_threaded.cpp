@@ -431,6 +431,16 @@ IGraphics::CTextureHandle CGraphics_Threaded::LoadTextureRaw(const CImageInfo &I
 	return TextureHandle;
 }
 
+void CGraphics_Threaded::SubmitTextureBatch()
+{
+#if defined(CONF_VIDEORECORDER)
+	// An extra buffer submission can advance the video recorder.
+	if(IVideo::Current())
+		return;
+#endif
+	KickCommandBuffer();
+}
+
 IGraphics::CTextureHandle CGraphics_Threaded::LoadTextureRawMove(CImageInfo &Image, int Flags, const char *pTexName)
 {
 	if(Image.m_Format != CImageInfo::FORMAT_RGBA)
