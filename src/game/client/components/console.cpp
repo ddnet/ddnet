@@ -264,7 +264,6 @@ CGameConsole::CInstance::CInstance(int Type)
 	m_Backlog.SetPopCallback([this](CBacklogEntry *pEntry) {
 		if(pEntry->m_LineCount != -1)
 		{
-			m_NewLineCounter -= pEntry->m_LineCount;
 			for(auto &SearchMatch : m_vSearchMatches)
 			{
 				SearchMatch.m_StartLine += pEntry->m_LineCount;
@@ -313,7 +312,7 @@ void CGameConsole::CInstance::UpdateBacklogTextAttributes()
 	}
 }
 
-void CGameConsole::CInstance::PumpBacklogPending()
+int CGameConsole::CInstance::PumpBacklogPending()
 {
 	{
 		// We must ensure that no log messages are printed while owning
@@ -329,16 +328,19 @@ void CGameConsole::CInstance::PumpBacklogPending()
 		m_BacklogPending.Init();
 	}
 
-	// Update text attributes and count number of added lines
+	// Walk in render order because a full ring buffer can skip the oldest entry in reverse.
+	int TotalLines = 0;
 	m_pGameConsole->Ui()->MapScreen();
-	for(CBacklogEntry *pEntry = m_Backlog.First(); pEntry; pEntry = m_Backlog.Next(pEntry))
+	for(CBacklogEntry *pEntry = m_Backlog.Last(); pEntry; pEntry = m_Backlog.Prev(pEntry))
 	{
 		if(pEntry->m_LineCount == -1)
 		{
 			UpdateEntryTextAttributes(pEntry);
 			m_NewLineCounter += pEntry->m_LineCount;
 		}
+		TotalLines += pEntry->m_LineCount;
 	}
+	return TotalLines;
 }
 
 void CGameConsole::CInstance::ClearHistory()
@@ -1467,7 +1469,7 @@ void CGameConsole::OnRender()
 			}
 		}
 
-		pConsole->PumpBacklogPending();
+		const int TotalLines = pConsole->PumpBacklogPending();
 		if(pConsole->m_NewLineCounter != 0)
 		{
 			pConsole->UpdateSearch();
@@ -1476,10 +1478,9 @@ void CGameConsole::OnRender()
 			if(pConsole->m_BacklogCurLine != 0 || pConsole->m_HasSelection)
 			{
 				pConsole->m_BacklogCurLine += pConsole->m_NewLineCounter;
-				pConsole->m_BacklogLastActiveLine += pConsole->m_NewLineCounter;
+				if(pConsole->m_BacklogLastActiveLine >= 0)
+					pConsole->m_BacklogLastActiveLine += pConsole->m_NewLineCounter;
 			}
-			if(pConsole->m_NewLineCounter < 0)
-				pConsole->m_NewLineCounter = 0;
 		}
 
 		// render console log (current entry, status, wrap lines)
@@ -1499,7 +1500,11 @@ void CGameConsole::OnRender()
 
 		const float XScale = Graphics()->ScreenWidth() / Screen.w;
 		const float YScale = Graphics()->ScreenHeight() / Screen.h;
-		const float CalcOffsetY = LineHeight * std::floor((y - RowHeight) / LineHeight);
+		const int VisibleLines = (int)std::floor((y - RowHeight) / LineHeight);
+		const int MaxScroll = std::max(0, TotalLines - std::max(1, VisibleLines));
+		pConsole->m_BacklogCurLine = std::min(pConsole->m_BacklogCurLine, MaxScroll);
+		pConsole->m_BacklogLastActiveLine = std::min(pConsole->m_BacklogLastActiveLine, MaxScroll);
+		const float CalcOffsetY = LineHeight * VisibleLines;
 		const float ClipStartY = (y - CalcOffsetY) * YScale;
 		Graphics()->ClipEnable(0, ClipStartY, Screen.w * XScale, (y + 2.0f) * YScale - ClipStartY);
 
