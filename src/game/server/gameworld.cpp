@@ -179,6 +179,8 @@ void CGameWorld::Snap(int SnappingClient)
 
 void CGameWorld::Reset()
 {
+	GameServer()->m_pController->OnPreReset();
+
 	// reset all entities
 	for(CEntity *pFirstEntity : m_apFirstEntityTypes)
 	{

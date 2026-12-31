@@ -66,8 +66,7 @@ CCharacter::~CCharacter()
 
 void CCharacter::Reset()
 {
-	StopRecording();
-	Destroy();
+	m_MarkedForDestroy = true;
 }
 
 bool CCharacter::Spawn(CPlayer *pPlayer, vec2 Pos)
@@ -149,9 +148,12 @@ bool CCharacter::Spawn(CPlayer *pPlayer, vec2 Pos)
 
 void CCharacter::Destroy()
 {
-	GameServer()->m_World.m_Core.m_apCharacters[m_pPlayer->GetCid()] = nullptr;
+	StopRecording();
 	m_Alive = false;
 	SetSolo(false);
+	GameServer()->m_World.m_Core.m_apCharacters[m_pPlayer->GetCid()] = nullptr;
+	Teams()->OnCharacterDeath(GetPlayer()->GetCid(), WEAPON_GAME);
+	CancelSwapRequests();
 }
 
 void CCharacter::SetWeapon(int W)
