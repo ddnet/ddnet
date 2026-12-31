@@ -42,6 +42,7 @@ class CScoreboard : public CComponent
 
 	std::optional<vec2> m_LastMousePos;
 	bool m_MouseUnlocked = false;
+	CUi::CTouchState m_TouchState;
 
 	void SetUiMousePos(vec2 Pos);
 	void LockMouse();
@@ -53,7 +54,9 @@ class CScoreboard : public CComponent
 		CButtonContainer m_FriendAction;
 		CButtonContainer m_MuteAction;
 		CButtonContainer m_EmoticonAction;
+		CButtonContainer m_BlockAction;
 
+		CButtonContainer m_ReportButton;
 		CButtonContainer m_SpectateButton;
 
 		int m_ClientId;
@@ -114,6 +117,7 @@ public:
 	bool OnInput(const IInput::CEvent &Event) override;
 
 	bool IsActive() const;
+	bool IsMouseUnlocked() const { return m_MouseUnlocked; }
 };
 
 #endif
