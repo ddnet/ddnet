@@ -5,7 +5,7 @@
 
 enum
 {
-	ANTIBOT_ABI_VERSION = 12,
+	ANTIBOT_ABI_VERSION = 13,
 
 	ANTIBOT_MSGFLAG_NONVITAL = 1,
 	ANTIBOT_MSGFLAG_FLUSH = 2,
@@ -113,6 +113,42 @@ struct CAntibotRoundData
 	CAntibotPlayerData m_aPlayers[ANTIBOT_MAX_CLIENTS];
 	CAntibotCharacterData m_aCharacters[ANTIBOT_MAX_CLIENTS];
 	CAntibotMapData m_Map;
+};
+
+struct CAntibotCallbacks
+{
+	// Must stay the first member, it is checked before anything else is used.
+	int m_AbiVersion = ANTIBOT_ABI_VERSION;
+
+	void (*m_pfnInit)(CAntibotData *pCallbackData) = [](CAntibotData *) {};
+	void (*m_pfnRoundStart)(CAntibotRoundData *pRoundData) = [](CAntibotRoundData *) {};
+	// Called instead of `m_pfnRoundStart` if the module is loaded during a
+	// round. `pRoundData` is already filled: Connected clients have an
+	// address, clients with a player have a name.
+	void (*m_pfnReload)(CAntibotRoundData *pRoundData) = [](CAntibotRoundData *) {};
+	void (*m_pfnRoundEnd)() = []() {};
+	void (*m_pfnUpdateData)() = []() {};
+	void (*m_pfnDestroy)() = []() {};
+	// The ClientId can be -1 when the command comes from a config file
+	// or from a econ/fifo connection
+	void (*m_pfnConsoleCommand)(int ClientId, const char *pCommand) = [](int, const char *) {};
+	void (*m_pfnOnPlayerInit)(int ClientId) = [](int) {};
+	void (*m_pfnOnPlayerDestroy)(int ClientId) = [](int) {};
+	void (*m_pfnOnSpawn)(int ClientId) = [](int) {};
+	void (*m_pfnOnHammerFireReloading)(int ClientId) = [](int) {};
+	void (*m_pfnOnHammerFire)(int ClientId) = [](int) {};
+	void (*m_pfnOnHammerHit)(int ClientId, int TargetId) = [](int, int) {};
+	void (*m_pfnOnDirectInput)(int ClientId) = [](int) {};
+	void (*m_pfnOnCharacterTick)(int ClientId) = [](int) {};
+	void (*m_pfnOnHookAttach)(int ClientId, bool Player) = [](int, bool) {};
+	void (*m_pfnOnEngineTick)() = []() {};
+	void (*m_pfnOnEngineClientJoin)(int ClientId) = [](int) {};
+	void (*m_pfnOnEngineClientDrop)(int ClientId, const char *pReason) = [](int, const char *) {};
+	// Returns true if the message shouldn't be processed by the server.
+	bool (*m_pfnOnEngineClientMessage)(int ClientId, const void *pData, int Size, int Flags) = [](int, const void *, int, int) { return false; };
+	bool (*m_pfnOnEngineServerMessage)(int ClientId, const void *pData, int Size, int Flags) = [](int, const void *, int, int) { return false; };
+	// Returns true if the server should simulate receiving a client message.
+	bool (*m_pfnOnEngineSimulateClientMessage)(int *pClientId, void *pBuffer, int BufferSize, int *pOutSize, int *pFlags) = [](int *, void *, int, int *, int *) { return false; };
 };
 
 #endif // ANTIBOT_ANTIBOT_DATA_H
