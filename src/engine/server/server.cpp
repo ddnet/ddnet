@@ -6,6 +6,7 @@
 #include "databases/connection.h"
 #include "databases/connection_pool.h"
 #include "register.h"
+#include "server_logger.h"
 
 #include <base/bytes.h>
 #include <base/fs.h>
@@ -3748,6 +3749,8 @@ int CServer::Run()
 				m_ReloadedWhenEmpty = false;
 			}
 
+			m_pServerLogger->Flush();
+
 			// wait for incoming data
 			if(NonActive && Config()->m_SvShutdownWhenEmpty)
 			{
@@ -5035,8 +5038,9 @@ void CServer::SetErrorShutdown(const char *pReason)
 	str_copy(m_aErrorShutdownReason, pReason);
 }
 
-void CServer::SetLoggers(std::shared_ptr<ILogger> &&pFileLogger, std::shared_ptr<ILogger> &&pStdoutLogger)
+void CServer::SetLoggers(std::shared_ptr<ILogger> &&pFileLogger, std::shared_ptr<ILogger> &&pStdoutLogger, std::shared_ptr<CServerLogger> &pServerLogger)
 {
 	m_pFileLogger = pFileLogger;
 	m_pStdoutLogger = pStdoutLogger;
+	m_pServerLogger = pServerLogger;
 }
