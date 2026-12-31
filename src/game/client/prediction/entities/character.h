@@ -129,6 +129,8 @@ public:
 	void SetTuneZone(int Zone);
 	int GetOverriddenTuneZone() const;
 	int GetPureTuneZone() const;
+	// like GetOverriddenTuneZone, but not delayed until the next tick
+	int CurrentTuneZone();
 
 	bool HammerHitDisabled() const { return m_Core.m_HammerHitDisabled; }
 	bool ShotgunHitDisabled() const { return m_Core.m_ShotgunHitDisabled; }

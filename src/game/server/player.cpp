@@ -284,6 +284,9 @@ void CPlayer::Tick()
 		GameServer()->SendTuningParams(m_ClientId, m_TuneZone);
 	}
 
+	if(m_pCharacter && m_pCharacter->IsAlive())
+		m_CharacterTuneZone = GameServer()->Collision()->IsTune(GameServer()->Collision()->GetMapIndex(m_pCharacter->m_Pos));
+
 	if(m_OverrideEmoteReset >= 0 && m_OverrideEmoteReset <= Server()->Tick())
 	{
 		m_OverrideEmoteReset = -1;
