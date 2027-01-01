@@ -1031,6 +1031,7 @@ void CSkins::CSkinDownloadJob::Run()
 			{
 				if(State() == IJob::STATE_ABORTED)
 				{
+					free(pPngData);
 					return;
 				}
 				m_pSkins->LoadSkinData(m_aName, m_Data);
