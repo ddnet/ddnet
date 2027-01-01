@@ -1,12 +1,17 @@
 #ifndef ENGINE_SHARED_NETBAN_H
 #define ENGINE_SHARED_NETBAN_H
 
+#include <base/bytes.h>
 #include <base/mem.h>
 #include <base/net.h>
 #include <base/str.h>
 #include <base/time.h>
 
 #include <engine/console.h>
+
+#include <cstdint>
+#include <tuple>
+#include <vector>
 
 inline int NetComp(const NETADDR *pAddr1, const NETADDR *pAddr2)
 {
@@ -46,7 +51,10 @@ protected:
 		return NetMatch(pRange, pAddr, 0, pRange->m_LB.type == NETTYPE_IPV4 ? 4 : 16);
 	}
 
-	const char *NetToString(const NETADDR *pData, char *pBuffer, unsigned BufferSize) const
+	static CNetRange NetRange(const NETADDR *pAddr) { return {*pAddr, *pAddr}; }
+	static CNetRange NetRange(const CNetRange *pRange) { return *pRange; }
+
+	static const char *NetToString(const NETADDR *pData, char *pBuffer, unsigned BufferSize)
 	{
 		char aAddrStr[NETADDR_MAXSTRSIZE];
 		net_addr_str(pData, aAddrStr, sizeof(aAddrStr), false);
@@ -54,7 +62,7 @@ protected:
 		return pBuffer;
 	}
 
-	const char *NetToString(const CNetRange *pData, char *pBuffer, unsigned BufferSize) const
+	static const char *NetToString(const CNetRange *pData, char *pBuffer, unsigned BufferSize)
 	{
 		char aAddrStr1[NETADDR_MAXSTRSIZE], aAddrStr2[NETADDR_MAXSTRSIZE];
 		net_addr_str(&pData->m_LB, aAddrStr1, sizeof(aAddrStr1), false);
@@ -62,19 +70,6 @@ protected:
 		str_format(pBuffer, BufferSize, "<{'%s' - '%s'}>", aAddrStr1, aAddrStr2);
 		return pBuffer;
 	}
-
-	class CNetHash
-	{
-	public:
-		int m_Hash;
-		int m_HashIndex; // matching parts for ranges, 0 for addr
-
-		CNetHash() = default;
-		CNetHash(const NETADDR *pAddr);
-		CNetHash(const CNetRange *pRange);
-
-		static int MakeHashArray(const NETADDR *pAddr, CNetHash aHash[17]);
-	};
 
 	struct CBanInfo
 	{
@@ -93,62 +88,94 @@ protected:
 	{
 		T m_Data;
 		CBanInfo m_Info;
-		CNetHash m_NetHash;
 
-		// hash list
-		CBan *m_pHashNext;
-		CBan *m_pHashPrev;
-
-		// used or free list
+		// used list
 		CBan *m_pNext;
 		CBan *m_pPrev;
 	};
 
-	template<class T, int HashCount>
+	template<class T>
 	class CBanPool
 	{
 	public:
 		typedef T CDataType;
 
-		CBan<CDataType> *Add(const CDataType *pData, const CBanInfo *pInfo, const CNetHash *pNetHash);
+		~CBanPool() { Reset(); }
+
+		CBan<CDataType> *Add(const CDataType *pData, const CBanInfo *pInfo);
 		int Remove(CBan<CDataType> *pBan);
 		void Update(CBan<CDataType> *pBan, const CBanInfo *pInfo);
+		void RemoveExpired(int64_t Now);
 		void Reset();
 
-		int Num() const { return m_CountUsed; }
-		bool IsFull() const { return m_CountUsed == MAX_BANS; }
+		int Num() const { return m_vIndex.size(); }
 
 		CBan<CDataType> *First() const { return m_pFirstUsed; }
-		CBan<CDataType> *First(const CNetHash *pNetHash) const { return m_aapHashList[pNetHash->m_HashIndex][pNetHash->m_Hash]; }
-		CBan<CDataType> *Find(const CDataType *pData, const CNetHash *pNetHash) const
+		CBan<CDataType> *Find(const CDataType *pData) const
 		{
-			for(CBan<CDataType> *pBan = m_aapHashList[pNetHash->m_HashIndex][pNetHash->m_Hash]; pBan; pBan = pBan->m_pHashNext)
+			const CNetRange Range = NetRange(pData);
+			const CKey Key = MakeKey(&Range.m_LB);
+			for(size_t i = UpperBound(Key); i > 0 && m_vLowerBounds[i - 1] == Key; --i)
 			{
-				if(NetComp(&pBan->m_Data, pData) == 0)
-					return pBan;
+				if(NetComp(&m_vIndex[i - 1].m_pBan->m_Data, pData) == 0)
+					return m_vIndex[i - 1].m_pBan;
 			}
-
 			return nullptr;
+		}
+		CBan<CDataType> *FindMatch(const NETADDR *pAddr) const
+		{
+			const CKey Key = MakeKey(pAddr);
+			const size_t End = UpperBound(Key);
+			if(End == 0)
+				return nullptr;
+			const CIndexEntry &Last = m_vIndex[End - 1];
+			if(Last.m_UpperBound >= Key)
+				return Last.m_pBan;
+			const CIndexEntry &Furthest = m_vIndex[End - 1 - Last.m_FurthestOffset];
+			return Furthest.m_UpperBound >= Key ? Furthest.m_pBan : nullptr;
 		}
 		CBan<CDataType> *Get(int Index) const;
 
 	private:
-		enum
+		typedef std::tuple<unsigned, uint64_t, uint64_t> CKey;
+
+		struct CIndexEntry
 		{
-			MAX_BANS = 2048,
+			CBan<CDataType> *m_pBan;
+			CKey m_UpperBound;
+			size_t m_FurthestOffset;
 		};
 
-		CBan<CDataType> *m_aapHashList[HashCount][256];
-		CBan<CDataType> m_aBans[MAX_BANS];
-		CBan<CDataType> *m_pFirstFree;
-		CBan<CDataType> *m_pFirstUsed;
-		int m_CountUsed;
+		std::vector<CKey> m_vLowerBounds;
+		std::vector<CIndexEntry> m_vIndex;
+
+		CBan<CDataType> *m_pFirstUsed = nullptr;
 
 		void InsertUsed(CBan<CDataType> *pBan);
+		void UpdateFurthest(size_t Start, size_t LastChanged);
+
+		static CKey MakeKey(const NETADDR *pAddr)
+		{
+			const auto Word = [pAddr](int Index) -> uint64_t { return bytes_be_to_uint(&pAddr->ip[Index * 4]); };
+			if(pAddr->type == NETTYPE_IPV4)
+				return {pAddr->type, Word(0), 0};
+			return {pAddr->type, Word(0) << 32 | Word(1), Word(2) << 32 | Word(3)};
+		}
+
+		size_t UpperBound(const CKey &Key) const
+		{
+			size_t Start = 0;
+			for(size_t Size = m_vLowerBounds.size(); Size > 0; Size /= 2)
+			{
+				const size_t Half = (Size + 1) / 2;
+				Start += Half * (m_vLowerBounds[Start + Half - 1] <= Key);
+			}
+			return Start;
+		}
 	};
 
-	typedef CBanPool<NETADDR, 1> CBanAddrPool;
-	typedef CBanPool<CNetRange, 16> CBanRangePool;
+	typedef CBanPool<NETADDR> CBanAddrPool;
+	typedef CBanPool<CNetRange> CBanRangePool;
 	typedef CBan<NETADDR> CBanAddr;
 	typedef CBan<CNetRange> CBanRange;
 

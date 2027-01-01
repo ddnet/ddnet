@@ -8,45 +8,10 @@
 #include <engine/shared/config.h>
 #include <engine/storage.h>
 
-CNetBan::CNetHash::CNetHash(const NETADDR *pAddr)
-{
-	if(pAddr->type == NETTYPE_IPV4)
-		m_Hash = (pAddr->ip[0] + pAddr->ip[1] + pAddr->ip[2] + pAddr->ip[3]) & 0xFF;
-	else
-		m_Hash = (pAddr->ip[0] + pAddr->ip[1] + pAddr->ip[2] + pAddr->ip[3] + pAddr->ip[4] + pAddr->ip[5] + pAddr->ip[6] + pAddr->ip[7] +
-				 pAddr->ip[8] + pAddr->ip[9] + pAddr->ip[10] + pAddr->ip[11] + pAddr->ip[12] + pAddr->ip[13] + pAddr->ip[14] + pAddr->ip[15]) &
-			 0xFF;
-	m_HashIndex = 0;
-}
+#include <utility>
 
-CNetBan::CNetHash::CNetHash(const CNetRange *pRange)
-{
-	m_Hash = 0;
-	m_HashIndex = 0;
-	for(int i = 0; pRange->m_LB.ip[i] == pRange->m_UB.ip[i]; ++i)
-	{
-		m_Hash += pRange->m_LB.ip[i];
-		++m_HashIndex;
-	}
-	m_Hash &= 0xFF;
-}
-
-int CNetBan::CNetHash::MakeHashArray(const NETADDR *pAddr, CNetHash aHash[17])
-{
-	int Length = pAddr->type == NETTYPE_IPV4 ? 4 : 16;
-	aHash[0].m_Hash = 0;
-	aHash[0].m_HashIndex = 0;
-	for(int i = 1, Sum = 0; i <= Length; ++i)
-	{
-		Sum += pAddr->ip[i - 1];
-		aHash[i].m_Hash = Sum & 0xFF;
-		aHash[i].m_HashIndex = i % Length;
-	}
-	return Length;
-}
-
-template<class T, int HashCount>
-void CNetBan::CBanPool<T, HashCount>::InsertUsed(CBan<T> *pBan)
+template<class T>
+void CNetBan::CBanPool<T>::InsertUsed(CBan<T> *pBan)
 {
 	if(m_pFirstUsed)
 	{
@@ -82,54 +47,53 @@ void CNetBan::CBanPool<T, HashCount>::InsertUsed(CBan<T> *pBan)
 	}
 }
 
-template<class T, int HashCount>
-typename CNetBan::CBan<T> *CNetBan::CBanPool<T, HashCount>::Add(const T *pData, const CBanInfo *pInfo, const CNetHash *pNetHash)
+template<class T>
+void CNetBan::CBanPool<T>::UpdateFurthest(size_t Start, size_t LastChanged)
 {
-	if(!m_pFirstFree)
-		return nullptr;
+	for(size_t i = Start; i < m_vIndex.size(); ++i)
+	{
+		const size_t Previous = i > 0 ? m_vIndex[i - 1].m_FurthestOffset + 1 : 0;
+		const size_t Offset = m_vIndex[i - Previous].m_UpperBound > m_vIndex[i].m_UpperBound ? Previous : 0;
+		if(i - Offset > LastChanged && m_vIndex[i].m_FurthestOffset == Offset)
+			return;
+		m_vIndex[i].m_FurthestOffset = Offset;
+	}
+}
 
+template<class T>
+typename CNetBan::CBan<T> *CNetBan::CBanPool<T>::Add(const T *pData, const CBanInfo *pInfo)
+{
 	// create new ban
-	CBan<T> *pBan = m_pFirstFree;
-	pBan->m_Data = *pData;
-	pBan->m_Info = *pInfo;
-	pBan->m_NetHash = *pNetHash;
-	if(pBan->m_pNext)
-		pBan->m_pNext->m_pPrev = pBan->m_pPrev;
-	if(pBan->m_pPrev)
-		pBan->m_pPrev->m_pNext = pBan->m_pNext;
-	else
-		m_pFirstFree = pBan->m_pNext;
+	CBan<T> *pBan = new CBan<T>{*pData, *pInfo, nullptr, nullptr};
 
-	// add it to the hash list
-	if(m_aapHashList[pNetHash->m_HashIndex][pNetHash->m_Hash])
-		m_aapHashList[pNetHash->m_HashIndex][pNetHash->m_Hash]->m_pHashPrev = pBan;
-	pBan->m_pHashPrev = nullptr;
-	pBan->m_pHashNext = m_aapHashList[pNetHash->m_HashIndex][pNetHash->m_Hash];
-	m_aapHashList[pNetHash->m_HashIndex][pNetHash->m_Hash] = pBan;
+	// add it to the index
+	const CNetRange Range = NetRange(pData);
+	const CKey LowerBound = MakeKey(&Range.m_LB);
+	const size_t Index = UpperBound(LowerBound);
+	m_vLowerBounds.insert(m_vLowerBounds.begin() + Index, LowerBound);
+	m_vIndex.insert(m_vIndex.begin() + Index, {pBan, MakeKey(&Range.m_UB), 0});
+	UpdateFurthest(Index, Index);
 
 	// insert it into the used list
 	InsertUsed(pBan);
 
-	// update ban count
-	++m_CountUsed;
-
 	return pBan;
 }
 
-template<class T, int HashCount>
-int CNetBan::CBanPool<T, HashCount>::Remove(CBan<T> *pBan)
+template<class T>
+int CNetBan::CBanPool<T>::Remove(CBan<T> *pBan)
 {
 	if(pBan == nullptr)
 		return -1;
 
-	// remove from hash list
-	if(pBan->m_pHashNext)
-		pBan->m_pHashNext->m_pHashPrev = pBan->m_pHashPrev;
-	if(pBan->m_pHashPrev)
-		pBan->m_pHashPrev->m_pHashNext = pBan->m_pHashNext;
-	else
-		m_aapHashList[pBan->m_NetHash.m_HashIndex][pBan->m_NetHash.m_Hash] = pBan->m_pHashNext;
-	pBan->m_pHashNext = pBan->m_pHashPrev = nullptr;
+	// remove from index
+	const CNetRange Range = NetRange(&pBan->m_Data);
+	size_t Index = UpperBound(MakeKey(&Range.m_LB)) - 1;
+	while(m_vIndex[Index].m_pBan != pBan)
+		--Index;
+	m_vLowerBounds.erase(m_vLowerBounds.begin() + Index);
+	m_vIndex.erase(m_vIndex.begin() + Index);
+	UpdateFurthest(Index, Index);
 
 	// remove from used list
 	if(pBan->m_pNext)
@@ -139,21 +103,13 @@ int CNetBan::CBanPool<T, HashCount>::Remove(CBan<T> *pBan)
 	else
 		m_pFirstUsed = pBan->m_pNext;
 
-	// add to recycle list
-	if(m_pFirstFree)
-		m_pFirstFree->m_pPrev = pBan;
-	pBan->m_pPrev = nullptr;
-	pBan->m_pNext = m_pFirstFree;
-	m_pFirstFree = pBan;
-
-	// update ban count
-	--m_CountUsed;
+	delete pBan;
 
 	return 0;
 }
 
-template<class T, int HashCount>
-void CNetBan::CBanPool<T, HashCount>::Update(CBan<CDataType> *pBan, const CBanInfo *pInfo)
+template<class T>
+void CNetBan::CBanPool<T>::Update(CBan<CDataType> *pBan, const CBanInfo *pInfo)
 {
 	pBan->m_Info = *pInfo;
 
@@ -175,27 +131,49 @@ void CNetBan::UnbanAll()
 	m_BanRangePool.Reset();
 }
 
-template<class T, int HashCount>
-void CNetBan::CBanPool<T, HashCount>::Reset()
+template<class T>
+void CNetBan::CBanPool<T>::Reset()
 {
-	mem_zero(m_aapHashList, sizeof(m_aapHashList));
-	mem_zero(m_aBans, sizeof(m_aBans));
-	m_pFirstUsed = nullptr;
-	m_CountUsed = 0;
-
-	for(int i = 1; i < MAX_BANS - 1; ++i)
-	{
-		m_aBans[i].m_pNext = &m_aBans[i + 1];
-		m_aBans[i].m_pPrev = &m_aBans[i - 1];
-	}
-
-	m_aBans[0].m_pNext = &m_aBans[1];
-	m_aBans[MAX_BANS - 1].m_pPrev = &m_aBans[MAX_BANS - 2];
-	m_pFirstFree = &m_aBans[0];
+	while(m_pFirstUsed)
+		delete std::exchange(m_pFirstUsed, m_pFirstUsed->m_pNext);
+	m_vLowerBounds.clear();
+	m_vIndex.clear();
 }
 
-template<class T, int HashCount>
-typename CNetBan::CBan<T> *CNetBan::CBanPool<T, HashCount>::Get(int Index) const
+template<class T>
+void CNetBan::CBanPool<T>::RemoveExpired(int64_t Now)
+{
+	const auto IsExpired = [Now](const CBan<T> *pBan) {
+		return pBan->m_Info.m_Expires != CBanInfo::EXPIRES_NEVER && pBan->m_Info.m_Expires < Now;
+	};
+	if(!m_pFirstUsed || !IsExpired(m_pFirstUsed))
+		return;
+
+	size_t NumLeft = 0;
+	for(size_t i = 0; i < m_vIndex.size(); ++i)
+	{
+		if(IsExpired(m_vIndex[i].m_pBan))
+			continue;
+		m_vLowerBounds[NumLeft] = m_vLowerBounds[i];
+		m_vIndex[NumLeft] = m_vIndex[i];
+		++NumLeft;
+	}
+	m_vLowerBounds.resize(NumLeft);
+	m_vIndex.resize(NumLeft);
+	UpdateFurthest(0, NumLeft);
+
+	while(m_pFirstUsed && IsExpired(m_pFirstUsed))
+	{
+		char aNetStr[256];
+		log_info("net_ban", "ban %s expired", NetToString(&m_pFirstUsed->m_Data, aNetStr, sizeof(aNetStr)));
+		delete std::exchange(m_pFirstUsed, m_pFirstUsed->m_pNext);
+	}
+	if(m_pFirstUsed)
+		m_pFirstUsed->m_pPrev = nullptr;
+}
+
+template<class T>
+typename CNetBan::CBan<T> *CNetBan::CBanPool<T>::Get(int Index) const
 {
 	if(Index < 0 || Index >= Num())
 		return nullptr;
@@ -208,6 +186,9 @@ typename CNetBan::CBan<T> *CNetBan::CBanPool<T, HashCount>::Get(int Index) const
 
 	return nullptr;
 }
+
+template class CNetBan::CBanPool<NETADDR>;
+template class CNetBan::CBanPool<CNetRange>;
 
 template<class T>
 int CNetBan::Ban(T *pBanPool, const typename T::CDataType *pData, int Seconds, const char *pReason, bool VerbatimReason)
@@ -228,8 +209,7 @@ int CNetBan::Ban(T *pBanPool, const typename T::CDataType *pData, int Seconds, c
 	str_copy(Info.m_aReason, pReason);
 
 	// check if it already exists
-	CNetHash NetHash(pData);
-	CBan<typename T::CDataType> *pBan = pBanPool->Find(pData, &NetHash);
+	CBan<typename T::CDataType> *pBan = pBanPool->Find(pData);
 	if(pBan)
 	{
 		// adjust the ban
@@ -240,25 +220,24 @@ int CNetBan::Ban(T *pBanPool, const typename T::CDataType *pData, int Seconds, c
 		return 1;
 	}
 
-	// add ban and print result
-	pBan = pBanPool->Add(pData, &Info, &NetHash);
-	if(pBan)
+	if(pBanPool->Num() >= g_Config.m_SvBansMax)
 	{
-		char aBuf[256];
-		MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_BANADD);
-		log_info("net_ban", "%s", aBuf);
-		return 0;
+		log_error("net_ban", "ban failed (full banlist)");
+		return -1;
 	}
 
-	log_error("net_ban", "ban failed (full banlist)");
-	return -1;
+	// add ban and print result
+	pBan = pBanPool->Add(pData, &Info);
+	char aBuf[256];
+	MakeBanInfo(pBan, aBuf, sizeof(aBuf), MSGTYPE_BANADD);
+	log_info("net_ban", "%s", aBuf);
+	return 0;
 }
 
 template<class T>
 int CNetBan::Unban(T *pBanPool, const typename T::CDataType *pData)
 {
-	CNetHash NetHash(pData);
-	CBan<typename T::CDataType> *pBan = pBanPool->Find(pData, &NetHash);
+	CBan<typename T::CDataType> *pBan = pBanPool->Find(pData);
 	if(pBan)
 	{
 		char aBuf[256];
@@ -295,18 +274,8 @@ void CNetBan::Update()
 	int64_t Now = time_timestamp();
 
 	// remove expired bans
-	while(m_BanAddrPool.First() && m_BanAddrPool.First()->m_Info.m_Expires != CBanInfo::EXPIRES_NEVER && m_BanAddrPool.First()->m_Info.m_Expires < Now)
-	{
-		char aNetStr[256];
-		log_info("net_ban", "ban %s expired", NetToString(&m_BanAddrPool.First()->m_Data, aNetStr, sizeof(aNetStr)));
-		m_BanAddrPool.Remove(m_BanAddrPool.First());
-	}
-	while(m_BanRangePool.First() && m_BanRangePool.First()->m_Info.m_Expires != CBanInfo::EXPIRES_NEVER && m_BanRangePool.First()->m_Info.m_Expires < Now)
-	{
-		char aNetStr[256];
-		log_info("net_ban", "ban %s expired", NetToString(&m_BanRangePool.First()->m_Data, aNetStr, sizeof(aNetStr)));
-		m_BanRangePool.Remove(m_BanRangePool.First());
-	}
+	m_BanAddrPool.RemoveExpired(Now);
+	m_BanRangePool.RemoveExpired(Now);
 }
 
 int CNetBan::BanAddr(const NETADDR *pAddr, int Seconds, const char *pReason, bool VerbatimReason)
@@ -382,11 +351,9 @@ bool CNetBan::IsBanned(const NETADDR *pOrigAddr, char *pBuf, unsigned BufferSize
 		pAddr = &Addr;
 		Addr.type = NETTYPE_IPV6;
 	}
-	CNetHash aHash[17];
-	int Length = CNetHash::MakeHashArray(pAddr, aHash);
 
 	// check ban addresses
-	CBanAddr *pBan = m_BanAddrPool.Find(pAddr, &aHash[Length]);
+	CBanAddr *pBan = m_BanAddrPool.Find(pAddr);
 	if(pBan)
 	{
 		MakeBanInfo(pBan, pBuf, BufferSize, MSGTYPE_PLAYER);
@@ -394,16 +361,11 @@ bool CNetBan::IsBanned(const NETADDR *pOrigAddr, char *pBuf, unsigned BufferSize
 	}
 
 	// check ban ranges
-	for(int i = Length - 1; i >= 0; --i)
+	CBanRange *pBanRange = m_BanRangePool.FindMatch(pAddr);
+	if(pBanRange)
 	{
-		for(CBanRange *pBanRange = m_BanRangePool.First(&aHash[i]); pBanRange; pBanRange = pBanRange->m_pHashNext)
-		{
-			if(NetMatch(&pBanRange->m_Data, pAddr, i, Length))
-			{
-				MakeBanInfo(pBanRange, pBuf, BufferSize, MSGTYPE_PLAYER);
-				return true;
-			}
-		}
+		MakeBanInfo(pBanRange, pBuf, BufferSize, MSGTYPE_PLAYER);
+		return true;
 	}
 
 	return false;
