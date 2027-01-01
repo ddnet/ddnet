@@ -149,6 +149,7 @@ public:
 	void SelectNothing() { SetSelection(GetCursorOffset(), GetCursorOffset()); }
 	void SelectAll()
 	{
+		UpdateStrData(); // handle length being changed externally
 		SetCursorOffset(GetLength());
 		SetSelection(0, GetLength());
 	}
