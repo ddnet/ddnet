@@ -4584,7 +4584,13 @@ bool CGameContext::OnMapChange(char *pNewMapName, int MapNameSize)
 		}
 		const void *pData = pImportedMap->GetData(DataIndex);
 		const int Size = pImportedMap->GetDataSize(DataIndex);
-		dbg_assert(Writer.AddData(Size, pData) == DataIndex, "Data indices mismatch");
+		// Compress while the reader owns this block. The server writes the
+		// map synchronously, so no copy needs to survive until Finish.
+		if(!Writer.AddDataImmediate(Size, pData))
+		{
+			log_error("mapchange", "Failed to import data block %d from '%s'", DataIndex, pNewMapName);
+			return false;
+		}
 		pImportedMap->UnloadData(DataIndex);
 	}
 

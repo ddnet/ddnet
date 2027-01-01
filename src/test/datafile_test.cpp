@@ -112,3 +112,34 @@ TEST(Datafile, StringData)
 		pStorage->RemoveFile(Info.m_aFilename, IStorage::TYPE_SAVE);
 	}
 }
+
+TEST(Datafile, ImmediateCompression)
+{
+	std::unique_ptr<IStorage> pStorage = CreateLocalStorage();
+	ASSERT_NE(pStorage, nullptr);
+	CTestInfo Info;
+	{
+		CDataFileWriter Writer;
+		char aInput[] = "first";
+		EXPECT_FALSE(Writer.AddDataImmediate(1, nullptr));
+		EXPECT_FALSE(Writer.AddDataImmediate(0, aInput));
+		ASSERT_TRUE(Writer.AddDataImmediate(sizeof(aInput), aInput));
+		aInput[0] = 'F';
+		EXPECT_EQ(Writer.AddDataString(aInput), 1);
+		ASSERT_TRUE(Writer.AddDataImmediate(sizeof(aInput), aInput));
+		ASSERT_TRUE(Writer.Open(pStorage.get(), Info.m_aFilename));
+		Writer.Finish();
+	}
+
+	CDataFileReader Reader;
+	ASSERT_TRUE(Reader.Open(pStorage.get(), Info.m_aFilename, IStorage::TYPE_ALL));
+	ASSERT_EQ(Reader.NumData(), 3);
+	EXPECT_STREQ(Reader.GetDataString(0), "first");
+	EXPECT_STREQ(Reader.GetDataString(1), "First");
+	EXPECT_STREQ(Reader.GetDataString(2), "First");
+	Reader.UnloadData(0);
+	EXPECT_STREQ(Reader.GetDataString(0), "first");
+	Reader.Close();
+	if(!HasFailure())
+		pStorage->RemoveFile(Info.m_aFilename, IStorage::TYPE_SAVE);
+}

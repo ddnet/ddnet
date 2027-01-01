@@ -1278,6 +1278,41 @@ static int CompressionLevelToZlib(CDataFileWriter::ECompressionLevel Compression
 	}
 }
 
+bool CDataFileWriter::CDataInfo::Compress(const void *pData)
+{
+	unsigned long CompressedSize = compressBound(m_UncompressedSize);
+	void *pCompressed = malloc(CompressedSize);
+	if(!pCompressed)
+		return false;
+	if(compress2(static_cast<Bytef *>(pCompressed), &CompressedSize, static_cast<const Bytef *>(pData), m_UncompressedSize, CompressionLevelToZlib(m_CompressionLevel)) != Z_OK ||
+		CompressedSize > (unsigned long)std::numeric_limits<int>::max())
+	{
+		free(pCompressed);
+		return false;
+	}
+	m_pCompressedData = pCompressed;
+	m_CompressedSize = CompressedSize;
+	return true;
+}
+
+bool CDataFileWriter::AddDataImmediate(size_t Size, const void *pData)
+{
+	if(!pData || Size == 0 || Size > (size_t)std::numeric_limits<int>::max() || m_vDatas.size() >= (size_t)std::numeric_limits<int>::max())
+		return false;
+
+	CDataInfo Info{};
+	Info.m_UncompressedSize = Size;
+	Info.m_CompressionLevel = COMPRESSION_DEFAULT;
+	if(!Info.Compress(pData))
+		return false;
+
+	// Only keep the compressed bytes while the remaining blocks are read.
+	if(void *pSmaller = realloc(Info.m_pCompressedData, Info.m_CompressedSize))
+		Info.m_pCompressedData = pSmaller;
+	m_vDatas.emplace_back(Info);
+	return true;
+}
+
 void CDataFileWriter::Finish()
 {
 	dbg_assert((bool)m_File, "File not open");
@@ -1286,13 +1321,13 @@ void CDataFileWriter::Finish()
 	// so it's delayed until the end so it can be off-loaded to another thread.
 	for(CDataInfo &DataInfo : m_vDatas)
 	{
-		unsigned long CompressedSize = compressBound(DataInfo.m_UncompressedSize);
-		DataInfo.m_pCompressedData = malloc(CompressedSize);
-		const int Result = compress2(static_cast<Bytef *>(DataInfo.m_pCompressedData), &CompressedSize, static_cast<Bytef *>(DataInfo.m_pUncompressedData), DataInfo.m_UncompressedSize, CompressionLevelToZlib(DataInfo.m_CompressionLevel));
-		DataInfo.m_CompressedSize = CompressedSize;
+		if(DataInfo.m_pCompressedData != nullptr)
+			continue;
+
+		const bool Success = DataInfo.Compress(DataInfo.m_pUncompressedData);
 		free(DataInfo.m_pUncompressedData);
 		DataInfo.m_pUncompressedData = nullptr;
-		dbg_assert(Result == Z_OK, "datafile zlib compression failed with error %d", Result);
+		dbg_assert(Success, "datafile zlib compression failed");
 	}
 
 	// Calculate total size of items
