@@ -178,7 +178,7 @@ void CEditor::RenderEditorHistory(CUIRect View)
 	int RedoSize = (int)pCurrentHistory->m_vpRedoActions.size();
 	int UndoSize = (int)pCurrentHistory->m_vpUndoActions.size();
 	SelectedActionIndex = RedoSize;
-	ListBox.DoStart(15.0f, RedoSize + UndoSize, 1, 3, SelectedActionIndex, &List);
+	ListBox.DoStart(15.0f, RedoSize + UndoSize + 1, 1, 3, SelectedActionIndex, &List);
 
 	for(int i = 0; i < RedoSize; i++)
 	{
