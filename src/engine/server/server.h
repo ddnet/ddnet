@@ -6,6 +6,7 @@
 #include "antibot.h"
 #include "authmanager.h"
 #include "name_ban.h"
+#include "rcon_access.h"
 #include "snap_id_pool.h"
 
 #include <base/hash.h>
@@ -282,6 +283,8 @@ public:
 
 	CDemoRecorder m_aDemoRecorder[NUM_RECORDERS];
 	CAuthManager m_AuthManager;
+	CRconCommandAccess m_CommandAccess;
+	CRconKickAccess m_KickAccess;
 
 	// start of the second the connection-less server info responses are counted in
 	int64_t m_ServerInfoFirstRequest;
@@ -328,9 +331,10 @@ public:
 	void SendLogLine(const CLogMessage *pMessage);
 	void SetRconCid(int ClientId) override;
 
-	bool CanKick(int KickerId, int KickedId) override;
-	bool IsRconAuthed(int ClientId) override;
-	bool IsRconAuthedAdmin(int ClientId) override;
+	bool CanKick(int KickerId, int KickedId) const override;
+	bool HasRoleInList(int ClientId, const char *pRoleList) const override;
+	bool IsRconAuthed(int ClientId) const override;
+	bool IsRconAuthedAdmin(int ClientId) const override;
 	const char *GetAuthName(int ClientId) const override;
 	bool HasAuthHidden(int ClientId) const override;
 	bool GetClientInfo(int ClientId, CClientInfo *pInfo) const override;
@@ -498,8 +502,6 @@ public:
 	static void ConchainSpecialInfoupdate(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
 	static void ConchainMaxclientsperipUpdate(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
 	static void ConchainCommandAccessUpdate(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
-	static void ConchainSlotsAuthLevel(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
-	static void ConchainTeleOthersAuthLevel(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
 
 	void LogoutClient(int ClientId, const char *pReason);
 	void LogoutKey(int Key, const char *pReason);
@@ -556,9 +558,9 @@ public:
 		return m_aClients[ClientId].m_DnsblState == EDnsblState::BLACKLISTED;
 	}
 
-	CRconRole *RoleOrNullptr(int ClientId) override;
+	CRconRole *RoleOrNullptr(int ClientId) const;
 	static bool CanClientUseCommandCallback(int ClientId, const IConsole::ICommandInfo *pCommand, void *pUser);
-	bool CanClientUseCommand(int ClientId, const IConsole::ICommandInfo *pCommand);
+	bool CanClientUseCommand(int ClientId, const IConsole::ICommandInfo *pCommand) const;
 	void AuthRemoveKey(int KeySlot);
 	bool ClientPrevIngame(int ClientId) override { return m_aPrevStates[ClientId] == CClient::STATE_INGAME; }
 	const char *GetNetErrorString(int ClientId) override { return m_NetServer.ErrorString(ClientId); }

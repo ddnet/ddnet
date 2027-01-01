@@ -24,23 +24,16 @@ class CRconRole
 {
 	char m_aName[64];
 	bool m_IsAdmin = false;
-	bool m_HasReservedSlots = false;
-	bool m_CanTeleOthers = false;
-	std::vector<std::string> m_vRconCommands;
 	std::vector<CRconRole *> m_vpParents;
-	std::vector<CRconRole *> m_vpCanKick;
 
 public:
-	// inherit all command access from a parent role
+	// inherit all access from a parent role
 	void AddParent(CRconRole *pRole);
 
-	// delete parent inheritance and lose access to all parent inherited command access
+	// delete parent inheritance and lose all access inherited from it
 	void RemoveParent(CRconRole *pRole);
 
-	void AllowKick(CRconRole *pRole);
-	void DisallowKick(CRconRole *pRole);
-
-	bool CanKick(CRconRole *pRole) const;
+	const std::vector<CRconRole *> &Parents() const { return m_vpParents; }
 
 	// check if *pParent* is a direct parent of *this* role
 	bool IsParent(const CRconRole *pParent) const;
@@ -48,25 +41,14 @@ public:
 	// check if *pAncestor* is a direct or indirect parent of *this* role
 	bool IsAncestor(const CRconRole *pAncestor) const;
 
+	// check if *this* role has at least all the access of *pRole*
+	bool Includes(const CRconRole *pRole) const;
+
 	// Name of the rcon role. For example "admin".
 	const char *Name() const { return m_aName; }
 
-	bool HasReservedSlots() const;
-	bool CanTeleOthers() const;
-
-	void SetReservedSlots(bool Value) { m_HasReservedSlots = Value; }
-	void SetTeleOthers(bool Value) { m_CanTeleOthers = Value; }
-
 	// admin is the strongest role with full access
 	bool IsAdmin() const { return m_IsAdmin; }
-
-	CRconRole *InheritCommandAccessFrom(const char *pCommand);
-	bool CanUseRconCommandDirect(const char *pCommand);
-	bool CanUseRconCommand(const char *pCommand);
-	bool AllowCommand(const char *pCommand);
-	bool DisallowCommand(const char *pCommand);
-
-	void LogRconCommandAccess(int MaxLineLength);
 
 	CRconRole(const char *pName, bool IsAdmin) :
 		m_IsAdmin(IsAdmin)
@@ -95,8 +77,6 @@ private:
 	std::vector<CKey> m_vKeys;
 	std::unordered_map<std::string, CRconRole> m_Roles;
 	CRconRole *m_pAdminRole = nullptr;
-	bool m_ReservedSlotsInitialized = false;
-	bool m_TeleOthersSlotsInitialized = false;
 
 	int m_aDefault[3];
 	bool m_Generated;
@@ -139,23 +119,13 @@ private:
 	bool AddRoleImpl(const char *pName, bool IsAdmin);
 
 public:
-	bool CanRoleUseCommand(const char *pRoleName, const char *pCommand);
 	void GetRoleNames(char *pBuf, size_t BufSize);
 	bool RoleInherit(const char *pRoleName, const char *pChildRoleName);
 	bool RoleDeleteInherit(const char *pRoleName, const char *pParentRoleName);
 
-private:
-	bool IsDefaultRole(const char *pRoleName);
-
-public:
-	// pRoles is a comma-separated list of roles that can use reserved slots
-	void SetReservedSlotsConfig(const char *pRoles);
-
-	// pRoles is a comma-separated list of roles that are allowed to teleport others
-	void SetTeleOthersConfig(const char *pRoles);
-
-	void UnsetReservedSlotsForAllRoles();
-	void UnsetTeleOthersForAllRoles();
+	// pRoleList is a comma-separated list of role names
+	// check if *pRole* is one of them or inherits from one of them
+	bool IsRoleInList(const CRconRole *pRole, const char *pRoleList) const;
 };
 
 #endif // ENGINE_SERVER_AUTHMANAGER_H

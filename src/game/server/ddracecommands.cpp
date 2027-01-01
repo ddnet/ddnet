@@ -6,7 +6,6 @@
 #include <base/time.h>
 
 #include <engine/antibot.h>
-#include <engine/server/authmanager.h>
 #include <engine/shared/config.h>
 #include <engine/shared/protocol.h>
 
@@ -533,9 +532,8 @@ void CGameContext::ConTeleport(IConsole::IResult *pResult, void *pUserData)
 	const bool HasSource = pResult->NumArguments() == 2;
 	int Tele = HasSource ? pResult->GetVictim(0) : pResult->m_ClientId;
 	int TeleTo = pResult->NumArguments() ? pResult->GetVictim(HasSource ? 1 : 0) : pResult->m_ClientId;
-	CRconRole *pRole = pSelf->Server()->RoleOrNullptr(pResult->m_ClientId);
 
-	if(!pRole || (Tele != pResult->m_ClientId && !pRole->CanTeleOthers()))
+	if(Tele != pResult->m_ClientId && !pSelf->Server()->HasRoleInList(pResult->m_ClientId, g_Config.m_SvTeleOthersAuthLevel))
 	{
 		log_error("tele", "you aren't allowed to tele others");
 		return;

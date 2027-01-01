@@ -3122,6 +3122,8 @@ if(SERVER)
     main.cpp
     name_ban.cpp
     name_ban.h
+    rcon_access.cpp
+    rcon_access.h
     register.cpp
     register.h
     server.cpp

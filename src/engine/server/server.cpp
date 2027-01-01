@@ -91,7 +91,8 @@ int CServerBan::BanExt(T *pBanPool, const typename T::CDataType *pData, int Seco
 			if(i == Server()->m_RconClientId || Server()->m_aClients[i].m_State == CServer::CClient::STATE_EMPTY)
 				continue;
 
-			if(!Server()->m_pRconRole->CanKick(Server()->RoleOrNullptr(i)) && NetMatch(pData, Server()->ClientAddr(i)))
+			const CRconRole *pRole = Server()->RoleOrNullptr(i);
+			if(pRole && !Server()->m_KickAccess.CanKick(Server()->m_pRconRole, pRole) && NetMatch(pData, Server()->ClientAddr(i)))
 			{
 				log_error("net_ban", "ban error (command denied)");
 				return -1;
@@ -528,8 +529,8 @@ void CServer::Kick(int ClientId, const char *pReason)
 		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "server", "you can't kick yourself");
 		return;
 	}
-	CRconRole *pRole = RoleOrNullptr(ClientId);
-	if(pRole && !m_pRconRole->CanKick(pRole))
+	const CRconRole *pRole = RoleOrNullptr(ClientId);
+	if(pRole && !m_KickAccess.CanKick(m_pRconRole, pRole))
 	{
 		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "server", "kick command denied");
 		return;
@@ -674,22 +675,28 @@ void CServer::SetRconCid(int ClientId)
 	m_RconClientId = ClientId;
 }
 
-bool CServer::CanKick(int KickerId, int KickedId)
+bool CServer::CanKick(int KickerId, int KickedId) const
 {
 	if(KickerId == IConsole::CLIENT_ID_UNSPECIFIED)
 		return true;
 	if(KickedId == IConsole::CLIENT_ID_UNSPECIFIED)
 		return false;
-	CRconRole *pKicked = RoleOrNullptr(KickedId);
+	const CRconRole *pKicked = RoleOrNullptr(KickedId);
 	if(!pKicked)
 		return true;
-	CRconRole *pKicker = RoleOrNullptr(KickerId);
+	const CRconRole *pKicker = RoleOrNullptr(KickerId);
 	if(!pKicker)
 		return false;
-	return pKicker->CanKick(pKicked);
+	return m_KickAccess.CanKick(pKicker, pKicked);
 }
 
-bool CServer::IsRconAuthed(int ClientId)
+bool CServer::HasRoleInList(int ClientId, const char *pRoleList) const
+{
+	const CRconRole *pRole = RoleOrNullptr(ClientId);
+	return pRole && m_AuthManager.IsRoleInList(pRole, pRoleList);
+}
+
+bool CServer::IsRconAuthed(int ClientId) const
 {
 	if(ClientId == IConsole::CLIENT_ID_UNSPECIFIED)
 		return true;
@@ -702,7 +709,7 @@ bool CServer::IsRconAuthed(int ClientId)
 	return m_aClients[ClientId].m_AuthKey != -1;
 }
 
-bool CServer::IsRconAuthedAdmin(int ClientId)
+bool CServer::IsRconAuthedAdmin(int ClientId) const
 {
 	if(ClientId == IConsole::CLIENT_ID_UNSPECIFIED)
 		return true;
@@ -710,7 +717,7 @@ bool CServer::IsRconAuthedAdmin(int ClientId)
 		return true;
 	if(ClientId == IConsole::CLIENT_ID_NO_GAME)
 		return true;
-	CRconRole *pRole = RoleOrNullptr(ClientId);
+	const CRconRole *pRole = RoleOrNullptr(ClientId);
 	if(!pRole)
 		return false;
 	return pRole->IsAdmin();
@@ -1728,14 +1735,9 @@ bool CServer::CheckReservedSlotAuth(int ClientId, const char *pPassword)
 	char aName[sizeof(Config()->m_Password)];
 	str_truncate(aName, sizeof(aName), pPassword, pInnerPassword - pPassword);
 	int Slot = m_AuthManager.FindKey(aName);
-	CRconRole *pRole = m_AuthManager.KeyRole(Slot);
-	if(!pRole)
+	if(m_AuthManager.CheckKey(Slot, pInnerPassword + 1) && m_AuthManager.IsRoleInList(m_AuthManager.KeyRole(Slot), Config()->m_SvReservedSlotsAuthLevel))
 	{
-		return false;
-	}
-	if(m_AuthManager.CheckKey(Slot, pInnerPassword + 1) && pRole->HasReservedSlots())
-	{
-		log_info("server", "cid=%d joining reserved slot with key=%s", ClientId, m_AuthManager.KeyIdent(Slot));
+		log_info("server", "ClientId=%d joining reserved slot with key='%s'", ClientId, m_AuthManager.KeyIdent(Slot));
 		return true;
 	}
 	return false;
@@ -3841,7 +3843,7 @@ void CServer::ConStatus(IConsole::IResult *pResult, void *pUser)
 			{
 				const CRconRole *pRole = pThis->RoleOrNullptr(i);
 				const char *pAuthStr = pRole ? pRole->Name() : "";
-				str_format(aAuthStr, sizeof(aAuthStr), " key=%s (%s)", pThis->m_AuthManager.KeyIdent(pThis->m_aClients[i].m_AuthKey), pAuthStr);
+				str_format(aAuthStr, sizeof(aAuthStr), " key='%s' (%s)", pThis->m_AuthManager.KeyIdent(pThis->m_aClients[i].m_AuthKey), pAuthStr);
 			}
 
 			const char *pClientPrefix = "";
@@ -3874,14 +3876,13 @@ static int GetAuthLevel(const char *pLevel)
 	return Level;
 }
 
-CRconRole *CServer::RoleOrNullptr(int ClientId)
+CRconRole *CServer::RoleOrNullptr(int ClientId) const
 {
-	CAuthManager *pManager = &m_AuthManager;
 	if(ClientId == IConsole::CLIENT_ID_UNSPECIFIED ||
 		ClientId == IConsole::CLIENT_ID_GAME ||
 		ClientId == IConsole::CLIENT_ID_NO_GAME)
-		return pManager->FindRole(RoleName::ADMIN);
-	return pManager->KeyRole(m_aClients[ClientId].m_AuthKey);
+		return m_AuthManager.AdminRole();
+	return m_AuthManager.KeyRole(m_aClients[ClientId].m_AuthKey);
 }
 
 bool CServer::CanClientUseCommandCallback(int ClientId, const IConsole::ICommandInfo *pCommand, void *pUser)
@@ -3889,7 +3890,7 @@ bool CServer::CanClientUseCommandCallback(int ClientId, const IConsole::ICommand
 	return ((CServer *)pUser)->CanClientUseCommand(ClientId, pCommand);
 }
 
-bool CServer::CanClientUseCommand(int ClientId, const IConsole::ICommandInfo *pCommand)
+bool CServer::CanClientUseCommand(int ClientId, const IConsole::ICommandInfo *pCommand) const
 {
 	// make sure we don't affect the wrong client, disallow id targeting commands when a moderator is using id translation
 	if(pCommand->TakesClientId() && !ClientSupportsServerMaxClients(ClientId))
@@ -3906,10 +3907,10 @@ bool CServer::CanClientUseCommand(int ClientId, const IConsole::ICommandInfo *pC
 		return true;
 	if(!IsRconAuthed(ClientId))
 		return false;
-	CRconRole *pRole = RoleOrNullptr(ClientId);
+	const CRconRole *pRole = RoleOrNullptr(ClientId);
 	if(!pRole)
 		return false;
-	return pRole->CanUseRconCommand(pCommand->Name());
+	return m_CommandAccess.CanUse(pRole, pCommand->Name());
 }
 
 void CServer::AuthRemoveKey(int KeySlot)
@@ -4179,7 +4180,7 @@ void CServer::ConRoleAllowKick(IConsole::IResult *pResult, void *pUser)
 		return;
 	}
 
-	pKicker->AllowKick(pKickee);
+	pThis->m_KickAccess.Allow(pKicker, pKickee);
 }
 
 void CServer::ConRoleDisallowKick(IConsole::IResult *pResult, void *pUser)
@@ -4204,7 +4205,7 @@ void CServer::ConRoleDisallowKick(IConsole::IResult *pResult, void *pUser)
 		return;
 	}
 
-	pKicker->DisallowKick(pKickee);
+	pThis->m_KickAccess.Disallow(pKicker, pKickee);
 }
 
 void CServer::ConRoleAllow(IConsole::IResult *pResult, void *pUser)
@@ -4236,10 +4237,10 @@ void CServer::ConRoleAllow(IConsole::IResult *pResult, void *pUser)
 		return;
 	}
 
-	if(pRole->AllowCommand(pCommand))
+	if(pThis->m_CommandAccess.Allow(pRole, pCommand))
 	{
 		char aBut[512] = "";
-		CRconRole *pParent = pRole->InheritCommandAccessFrom(pCommand);
+		const CRconRole *pParent = pThis->m_CommandAccess.InheritsFrom(pRole, pCommand);
 		if(pParent)
 			str_format(aBut, sizeof(aBut), " But it already inherited access from the parent '%s'.", pParent->Name());
 		log_info("auth", "Role '%s' can now use command '%s'.%s", pRoleName, pCommand, aBut);
@@ -4270,6 +4271,11 @@ void CServer::ConRoleDisallow(IConsole::IResult *pResult, void *pUser)
 		log_error("auth", "Role '%s' not found.", pRoleName);
 		return;
 	}
+	if(pRole->IsAdmin())
+	{
+		log_error("auth", "The admin role always has access to all commands.");
+		return;
+	}
 
 	const IConsole::ICommandInfo *pInfo = pThis->Console()->GetCommandInfo(pCommand, CFGFLAG_SERVER, false);
 	if(!pInfo)
@@ -4279,8 +4285,8 @@ void CServer::ConRoleDisallow(IConsole::IResult *pResult, void *pUser)
 	}
 
 	char aBut[512] = "";
-	CRconRole *pParent = pRole->InheritCommandAccessFrom(pCommand);
-	if(pRole->DisallowCommand(pCommand))
+	const CRconRole *pParent = pThis->m_CommandAccess.InheritsFrom(pRole, pCommand);
+	if(pThis->m_CommandAccess.Disallow(pRole, pCommand))
 	{
 		if(pParent)
 			str_format(aBut, sizeof(aBut), " But still inherits access from the parent '%s'.", pParent->Name());
@@ -4384,17 +4390,17 @@ void CServer::ConAccessLevel(IConsole::IResult *pResult, void *pUser)
 
 		if(!str_comp(pRole->Name(), RoleName::ADMIN))
 		{
-			pModerator->DisallowCommand(pCommand);
-			pHelper->DisallowCommand(pCommand);
+			pThis->m_CommandAccess.Disallow(pModerator, pCommand);
+			pThis->m_CommandAccess.Disallow(pHelper, pCommand);
 		}
 		else if(!str_comp(pRole->Name(), RoleName::MODERATOR))
 		{
-			pModerator->AllowCommand(pCommand);
-			pHelper->DisallowCommand(pCommand);
+			pThis->m_CommandAccess.Allow(pModerator, pCommand);
+			pThis->m_CommandAccess.Disallow(pHelper, pCommand);
 		}
 		else if(!str_comp(pRole->Name(), RoleName::HELPER))
 		{
-			pHelper->AllowCommand(pCommand);
+			pThis->m_CommandAccess.Allow(pHelper, pCommand);
 		}
 		else
 		{
@@ -4408,13 +4414,13 @@ void CServer::ConAccessLevel(IConsole::IResult *pResult, void *pUser)
 
 	if(pResult->NumArguments() == 2)
 	{
-		log_info("server", "moderator access for '%s' is now %s", pCommand, pModerator->CanUseRconCommand(pCommand) ? "enabled" : "disabled");
-		log_info("server", "helper access for '%s' is now %s", pCommand, pHelper->CanUseRconCommand(pCommand) ? "enabled" : "disabled");
+		log_info("server", "moderator access for '%s' is now %s", pCommand, pThis->m_CommandAccess.CanUse(pModerator, pCommand) ? "enabled" : "disabled");
+		log_info("server", "helper access for '%s' is now %s", pCommand, pThis->m_CommandAccess.CanUse(pHelper, pCommand) ? "enabled" : "disabled");
 	}
 	else
 	{
-		log_info("server", "moderator access for '%s' is %s", pCommand, pModerator->CanUseRconCommand(pCommand) ? "enabled" : "disabled");
-		log_info("server", "helper access for '%s' is %s", pCommand, pHelper->CanUseRconCommand(pCommand) ? "enabled" : "disabled");
+		log_info("server", "moderator access for '%s' is %s", pCommand, pThis->m_CommandAccess.CanUse(pModerator, pCommand) ? "enabled" : "disabled");
+		log_info("server", "helper access for '%s' is %s", pCommand, pThis->m_CommandAccess.CanUse(pHelper, pCommand) ? "enabled" : "disabled");
 	}
 }
 
@@ -4429,8 +4435,7 @@ void CServer::ConAccessStatus(IConsole::IResult *pResult, void *pUser)
 		log_error("server", "Role '%s' not found", pRoleName);
 		return;
 	}
-	int MaxLineLength = 240;
-	pRole->LogRconCommandAccess(MaxLineLength);
+	pThis->m_CommandAccess.LogRole(pRole, 240);
 }
 
 void CServer::ConShutdown(IConsole::IResult *pResult, void *pUser)
@@ -4830,30 +4835,6 @@ void CServer::ConchainCommandAccessUpdate(IConsole::IResult *pResult, void *pUse
 	}
 }
 
-void CServer::ConchainSlotsAuthLevel(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData)
-{
-	pfnCallback(pResult, pCallbackUserData);
-
-	if(pResult->NumArguments() != 1)
-		return;
-
-	CServer *pThis = static_cast<CServer *>(pUserData);
-	CAuthManager *pManager = &pThis->m_AuthManager;
-	pManager->SetReservedSlotsConfig(g_Config.m_SvReservedSlotsAuthLevel);
-}
-
-void CServer::ConchainTeleOthersAuthLevel(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData)
-{
-	pfnCallback(pResult, pCallbackUserData);
-
-	if(pResult->NumArguments() != 1)
-		return;
-
-	CServer *pThis = static_cast<CServer *>(pUserData);
-	CAuthManager *pManager = &pThis->m_AuthManager;
-	pManager->SetTeleOthersConfig(g_Config.m_SvTeleOthersAuthLevel);
-}
-
 void CServer::LogoutClient(int ClientId, const char *pReason)
 {
 	if(!IsSixup(ClientId))
@@ -4969,11 +4950,6 @@ void CServer::ConchainReservedSlotsAuthLevel(IConsole::IResult *pResult, void *p
 		else if(str_comp(pValue, "4") == 0)
 		{
 			log_warn("server", "got deprecated value %s for sv_reserved_slots_auth_level, please use \"\" instead", pValue);
-		}
-		else
-		{
-			log_error("server", "Value can only be one of those: helper, moderator, admin or empty");
-			return;
 		}
 	}
 
@@ -5148,8 +5124,6 @@ void CServer::RegisterCommands()
 	Console()->Chain("access_level", ConchainCommandAccessUpdate, this);
 	Console()->Chain("role_allow", ConchainCommandAccessUpdate, this);
 	Console()->Chain("role_disallow", ConchainCommandAccessUpdate, this);
-	Console()->Chain("sv_reserved_slots_auth_level", ConchainSlotsAuthLevel, this);
-	Console()->Chain("sv_tele_others_auth_level", ConchainTeleOthersAuthLevel, this);
 
 	Console()->Chain("sv_rcon_password", ConchainRconPasswordChange, this);
 	Console()->Chain("sv_rcon_mod_password", ConchainRconModPasswordChange, this);

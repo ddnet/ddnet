@@ -14,7 +14,6 @@
 
 #include <engine/antibot.h>
 #include <engine/server.h>
-#include <engine/server/authmanager.h>
 #include <engine/shared/config.h>
 #include <engine/shared/protocol.h>
 

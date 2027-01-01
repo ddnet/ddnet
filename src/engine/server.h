@@ -25,7 +25,6 @@
 #include <optional>
 #include <type_traits>
 
-class CRconRole;
 struct CAntibotRoundData;
 class IMap;
 class CRconRole;
@@ -338,11 +337,13 @@ public:
 		RCON_CID_SERV = -1,
 		RCON_CID_VOTE = -2,
 	};
-	virtual CRconRole *RoleOrNullptr(int ClientId) = 0;
 	virtual void SetRconCid(int ClientId) = 0;
-	virtual bool CanKick(int KickerId, int KickedId) = 0;
-	virtual bool IsRconAuthed(int ClientId) = 0;
-	virtual bool IsRconAuthedAdmin(int ClientId) = 0;
+	virtual bool CanKick(int KickerId, int KickedId) const = 0;
+	// pRoleList is a comma-separated list of role names
+	// check if the client is authed with one of them or with a role that inherits from one of them
+	virtual bool HasRoleInList(int ClientId, const char *pRoleList) const = 0;
+	virtual bool IsRconAuthed(int ClientId) const = 0;
+	virtual bool IsRconAuthedAdmin(int ClientId) const = 0;
 	virtual const char *GetAuthName(int ClientId) const = 0;
 	virtual bool HasAuthHidden(int ClientId) const = 0;
 	virtual void Kick(int ClientId, const char *pReason) = 0;
