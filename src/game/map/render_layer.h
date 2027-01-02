@@ -14,6 +14,7 @@ using offset_ptr32 = unsigned int;
 #include <game/map/envelope_manager.h>
 #include <game/map/render_component.h>
 #include <game/map/render_map.h>
+#include <game/map/tile_draw_index.h>
 #include <game/mapitems.h>
 #include <game/mapitems_ex.h>
 
@@ -203,7 +204,7 @@ protected:
 			}
 		};
 
-		std::vector<CTileVisual> m_vTilesOfLayer;
+		CTileDrawIndex m_DrawIndex;
 
 		CTileVisual m_BorderTopLeft;
 		CTileVisual m_BorderTopRight;

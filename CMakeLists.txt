@@ -2914,6 +2914,8 @@ if(CLIENT)
     render_layer.h
     render_map.cpp
     render_map.h
+    tile_draw_index.cpp
+    tile_draw_index.h
     # tidy-alphabetical-end
   )
   set(GAME_GENERATED_CLIENT
@@ -3397,6 +3399,7 @@ if(TOOLS)
           src/game/map/render_map.cpp
           src/game/map/render_component.cpp
           src/game/map/envelope_extrema.cpp
+          src/game/map/tile_draw_index.cpp
           ${PROJECT_BINARY_DIR}/src/generated/client_data.h
         )
         target_include_directories(map_render PRIVATE ${PROJECT_BINARY_DIR})
@@ -3502,6 +3505,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     test.cpp
     test.h
     thread_test.cpp
+    tile_draw_index_test.cpp
     time_test.cpp
     timestamp_test.cpp
     unix_test.cpp
@@ -3523,6 +3527,8 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     src/engine/client/sqlite.cpp
     src/game/client/components/censor.cpp
     src/game/client/components/censor.h
+    src/game/map/tile_draw_index.cpp
+    src/game/map/tile_draw_index.h
     # tidy-alphabetical-end
   )
 
