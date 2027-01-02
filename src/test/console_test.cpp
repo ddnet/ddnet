@@ -248,26 +248,6 @@ TEST(Console, RegisterTempAndDeregister)
 	EXPECT_EQ(pInfo, nullptr);
 }
 
-TEST(Console, AccessLevelToEnumAndString)
-{
-	EXPECT_EQ(CConsole::AccessLevelToEnum("admin"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::ADMIN));
-	EXPECT_EQ(CConsole::AccessLevelToEnum("moderator"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::MODERATOR));
-	EXPECT_EQ(CConsole::AccessLevelToEnum("helper"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::HELPER));
-	EXPECT_EQ(CConsole::AccessLevelToEnum("all"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::USER));
-	EXPECT_EQ(CConsole::AccessLevelToEnum("0"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::ADMIN));
-	EXPECT_EQ(CConsole::AccessLevelToEnum("1"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::MODERATOR));
-	EXPECT_EQ(CConsole::AccessLevelToEnum("2"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::HELPER));
-	EXPECT_EQ(CConsole::AccessLevelToEnum("3"), std::optional<IConsole::EAccessLevel>(IConsole::EAccessLevel::USER));
-
-	EXPECT_EQ(CConsole::AccessLevelToEnum("mod"), std::nullopt);
-	EXPECT_EQ(CConsole::AccessLevelToEnum("invalid"), std::nullopt);
-
-	EXPECT_STREQ(CConsole::AccessLevelToString(IConsole::EAccessLevel::ADMIN), "admin");
-	EXPECT_STREQ(CConsole::AccessLevelToString(IConsole::EAccessLevel::MODERATOR), "moderator");
-	EXPECT_STREQ(CConsole::AccessLevelToString(IConsole::EAccessLevel::HELPER), "helper");
-	EXPECT_STREQ(CConsole::AccessLevelToString(IConsole::EAccessLevel::USER), "all");
-}
-
 TEST(Console, ColorParse)
 {
 	auto Color = CConsole::ColorParse("$f00", 0.0f);

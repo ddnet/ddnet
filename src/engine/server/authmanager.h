@@ -20,39 +20,47 @@ namespace RoleName
 	inline const char *const HELPER = "helper";
 } // namespace RoleName
 
-namespace RoleRank
-{
-	static constexpr int ADMIN = AUTHED_ADMIN;
-	static constexpr int MODERATOR = AUTHED_MOD;
-	static constexpr int HELPER = AUTHED_HELPER;
-	static constexpr int NONE = AUTHED_NO;
-} // namespace RoleRank
-
 class CRconRole
 {
 	char m_aName[64];
-	int m_Rank = RoleRank::NONE;
+	bool m_IsAdmin = false;
+	std::vector<CRconRole *> m_vpParents;
 
 public:
+	// inherit all access from a parent role
+	void AddParent(CRconRole *pRole);
+
+	// delete parent inheritance and lose all access inherited from it
+	void RemoveParent(CRconRole *pRole);
+
+	const std::vector<CRconRole *> &Parents() const { return m_vpParents; }
+
+	// check if *pParent* is a direct parent of *this* role
+	bool IsParent(const CRconRole *pParent) const;
+
+	// check if *pAncestor* is a direct or indirect parent of *this* role
+	bool IsAncestor(const CRconRole *pAncestor) const;
+
+	// check if *this* role has at least all the access of *pRole*
+	bool Includes(const CRconRole *pRole) const;
+
 	// Name of the rcon role. For example "admin".
 	const char *Name() const { return m_aName; }
 
-	// The rank determines how powerful the role is
-	// compared to other roles.
-	// Higher rank means more power.
-	// Roles with lower rank can never kick roles with higher rank.
-	// Roles with higher rank can see commands executed by roles with lower rank
-	// but not vice versa.
-	int Rank() const { return m_Rank; }
-
 	// admin is the strongest role with full access
-	bool IsAdmin() const { return m_Rank == RoleRank::ADMIN; }
+	bool IsAdmin() const { return m_IsAdmin; }
 
-	CRconRole(const char *pName, int Rank) :
-		m_Rank(Rank)
+	CRconRole(const char *pName, bool IsAdmin) :
+		m_IsAdmin(IsAdmin)
 	{
 		str_copy(m_aName, pName);
 	}
+	CRconRole(const char *pName)
+	{
+		str_copy(m_aName, pName);
+	}
+
+	static bool IsValidName(const char *pName);
 };
 
 class CAuthManager
@@ -68,6 +76,7 @@ private:
 	};
 	std::vector<CKey> m_vKeys;
 	std::unordered_map<std::string, CRconRole> m_Roles;
+	CRconRole *m_pAdminRole = nullptr;
 
 	int m_aDefault[3];
 	bool m_Generated;
@@ -92,7 +101,7 @@ private:
 
 public:
 	int DefaultKey(const char *pRoleName) const;
-	int KeyLevel(int Slot) const;
+	CRconRole *KeyRole(int Slot) const;
 	const char *KeyIdent(int Slot) const;
 	bool IsValidIdent(const char *pIdent) const;
 	void UpdateKeyHash(int Slot, MD5_DIGEST Hash, const unsigned char *pSalt, const char *pRoleName);
@@ -102,7 +111,21 @@ public:
 	bool IsGenerated() const;
 	int NumNonDefaultKeys() const;
 	CRconRole *FindRole(const char *pName);
-	bool AddRole(const char *pName, int Rank);
+	CRconRole *AdminRole() const { return m_pAdminRole; }
+	bool AddRole(const char *pName);
+
+private:
+	bool AddAdminRole(const char *pName);
+	bool AddRoleImpl(const char *pName, bool IsAdmin);
+
+public:
+	void GetRoleNames(char *pBuf, size_t BufSize);
+	bool RoleInherit(const char *pRoleName, const char *pChildRoleName);
+	bool RoleDeleteInherit(const char *pRoleName, const char *pParentRoleName);
+
+	// pRoleList is a comma-separated list of role names
+	// check if *pRole* is one of them or inherits from one of them
+	bool IsRoleInList(const CRconRole *pRole, const char *pRoleList) const;
 };
 
 #endif // ENGINE_SERVER_AUTHMANAGER_H

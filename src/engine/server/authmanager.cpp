@@ -2,6 +2,7 @@
 
 #include <base/dbg.h>
 #include <base/hash_ctxt.h>
+#include <base/log.h>
 #include <base/mem.h>
 #include <base/secure.h>
 #include <base/str.h>
@@ -10,11 +11,58 @@
 
 #include <generated/protocol.h>
 
+#include <algorithm>
 #include <optional>
 
 #define ADMIN_IDENT "default_admin"
 #define MOD_IDENT "default_mod"
 #define HELPER_IDENT "default_helper"
+
+void CRconRole::AddParent(CRconRole *pRole)
+{
+	m_vpParents.emplace_back(pRole);
+}
+
+void CRconRole::RemoveParent(CRconRole *pRole)
+{
+	m_vpParents.erase(std::remove(m_vpParents.begin(), m_vpParents.end(), pRole), m_vpParents.end());
+}
+
+bool CRconRole::IsParent(const CRconRole *pParent) const
+{
+	return std::find(m_vpParents.cbegin(), m_vpParents.cend(), pParent) != m_vpParents.cend();
+}
+
+bool CRconRole::IsAncestor(const CRconRole *pAncestor) const
+{
+	if(IsParent(pAncestor))
+		return true;
+
+	return std::any_of(m_vpParents.cbegin(), m_vpParents.cend(), [pAncestor](const CRconRole *pParent) {
+		return pParent->IsAncestor(pAncestor);
+	});
+}
+
+bool CRconRole::Includes(const CRconRole *pRole) const
+{
+	return IsAdmin() || pRole == this || IsAncestor(pRole);
+}
+
+bool CRconRole::IsValidName(const char *pName)
+{
+	if(!pName)
+		return false;
+	for(const char *p = pName; *p; ++p)
+	{
+		if(!((*p >= 'a' && *p <= 'z') ||
+			   (*p >= '0' && *p <= '9') ||
+			   (*p == '_')))
+		{
+			return false;
+		}
+	}
+	return true;
+}
 
 const char *CAuthManager::AuthLevelToRoleName(int AuthLevel)
 {
@@ -60,9 +108,11 @@ CAuthManager::CAuthManager()
 	m_aDefault[2] = -1;
 	m_Generated = false;
 
-	AddRole(RoleName::ADMIN, RoleRank::ADMIN);
-	AddRole(RoleName::MODERATOR, RoleRank::MODERATOR);
-	AddRole(RoleName::HELPER, RoleRank::HELPER);
+	AddAdminRole(RoleName::ADMIN);
+	AddRole(RoleName::MODERATOR);
+	AddRole(RoleName::HELPER);
+	RoleInherit(RoleName::MODERATOR, RoleName::HELPER);
+	m_pAdminRole = FindRole(RoleName::ADMIN);
 }
 
 void CAuthManager::Init()
@@ -160,11 +210,11 @@ int CAuthManager::DefaultKey(const char *pRoleName) const
 	return 0;
 }
 
-int CAuthManager::KeyLevel(int Slot) const
+CRconRole *CAuthManager::KeyRole(int Slot) const
 {
 	if(Slot < 0 || Slot >= (int)m_vKeys.size())
-		return false;
-	return m_vKeys[Slot].m_pRole->Rank();
+		return nullptr;
+	return m_vKeys[Slot].m_pRole;
 }
 
 const char *CAuthManager::KeyIdent(int Slot) const
@@ -234,17 +284,154 @@ int CAuthManager::NumNonDefaultKeys() const
 
 CRconRole *CAuthManager::FindRole(const char *pName)
 {
-	auto It = m_Roles.find(pName);
+	const auto It = m_Roles.find(pName);
 	if(It == m_Roles.end())
 		return nullptr;
 	return &It->second;
 }
 
-bool CAuthManager::AddRole(const char *pName, int Rank)
+bool CAuthManager::AddRole(const char *pName)
 {
+	return AddRoleImpl(pName, false);
+}
+
+bool CAuthManager::AddAdminRole(const char *pName)
+{
+	return AddRoleImpl(pName, true);
+}
+
+bool CAuthManager::AddRoleImpl(const char *pName, bool IsAdmin)
+{
+	if(!str_comp(pName, "all")) // meta role
+		return false;
+	if(!str_comp(pName, "0")) // backcompat role
+		return false;
+	if(!str_comp(pName, "1")) // backcompat role
+		return false;
+	if(!str_comp(pName, "2")) // backcompat role
+		return false;
+	if(!str_comp(pName, "3")) // backcompat role
+		return false;
 	if(FindRole(pName))
 		return false;
+	if(!CRconRole::IsValidName(pName))
+		return false;
 
-	m_Roles.insert({pName, CRconRole(pName, Rank)});
+	m_Roles.insert({pName, CRconRole(pName, IsAdmin)});
 	return true;
+}
+
+void CAuthManager::GetRoleNames(char *pBuf, size_t BufSize)
+{
+	size_t WriteLen = 1;
+	pBuf[0] = '\0';
+
+	bool First = true;
+	for(const auto &It : m_Roles)
+	{
+		if(!First)
+			WriteLen += str_length(It.second.Name());
+		WriteLen += str_length(It.second.Name());
+		if(WriteLen >= BufSize)
+			break;
+
+		if(!First)
+			str_append(pBuf, ", ", BufSize - WriteLen);
+		str_append(pBuf, It.second.Name(), BufSize - WriteLen);
+		First = false;
+	}
+}
+
+bool CAuthManager::RoleInherit(const char *pRoleName, const char *pChildRoleName)
+{
+	CRconRole *pRole = FindRole(pRoleName);
+	CRconRole *pChild = FindRole(pChildRoleName);
+	if(!pRole)
+	{
+		log_warn("auth", "Role '%s' not found!", pRoleName);
+		return false;
+	}
+	if(!pChild)
+	{
+		log_warn("auth", "Role '%s' not found!", pChildRoleName);
+		return false;
+	}
+
+	if(pRole == pChild)
+	{
+		log_error("auth", "Role '%s' can not inherit from itself", pRoleName);
+		return false;
+	}
+	if(pChild->IsAdmin())
+	{
+		log_error("auth", "Can not inherit from admin role");
+		return false;
+	}
+	if(pRole->IsParent(pChild))
+	{
+		log_warn("auth", "Role '%s' is already inheriting from '%s'. Parent error.", pRoleName, pChildRoleName);
+		return false;
+	}
+	if(pRole->IsAncestor(pChild))
+	{
+		log_warn("auth", "Role '%s' is already inheriting from '%s'. Grandparent error.", pRoleName, pChildRoleName);
+		return false;
+	}
+	if(pChild->IsAncestor(pRole))
+	{
+		log_warn("auth", "Role '%s' is already inheriting from '%s'. Circle error.", pChildRoleName, pRoleName);
+		return false;
+	}
+
+	pRole->AddParent(pChild);
+	return true;
+}
+
+bool CAuthManager::RoleDeleteInherit(const char *pRoleName, const char *pParentRoleName)
+{
+	CRconRole *pRole = FindRole(pRoleName);
+	CRconRole *pParent = FindRole(pParentRoleName);
+	if(!pRole)
+	{
+		log_warn("auth", "Role '%s' not found!", pRoleName);
+		return false;
+	}
+	if(!pParent)
+	{
+		log_warn("auth", "Role '%s' not found!", pParentRoleName);
+		return false;
+	}
+	if(!pRole->IsParent(pParent))
+	{
+		log_warn("auth", "Role '%s' is not a parent of '%s'!", pParentRoleName, pRoleName);
+		return false;
+	}
+	pRole->RemoveParent(pParent);
+	return true;
+}
+
+bool CAuthManager::IsRoleInList(const CRconRole *pRole, const char *pRoleList) const
+{
+	char aListedRole[128];
+	while((pRoleList = str_next_token(pRoleList, ",", aListedRole, sizeof(aListedRole))))
+	{
+		const char *pName = aListedRole;
+		// back compat for numeric auth levels
+		if(!str_comp(pName, "1"))
+			pName = RoleName::HELPER;
+		else if(!str_comp(pName, "2"))
+			pName = RoleName::MODERATOR;
+		else if(!str_comp(pName, "3"))
+			pName = RoleName::ADMIN;
+
+		const auto It = m_Roles.find(pName);
+		if(It == m_Roles.end())
+		{
+			log_error("auth", "Role '%s' not found", pName);
+			continue;
+		}
+		if(pRole->Includes(&It->second))
+			return true;
+	}
+	return false;
 }

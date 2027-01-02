@@ -3122,6 +3122,8 @@ if(SERVER)
     main.cpp
     name_ban.cpp
     name_ban.h
+    rcon_access.cpp
+    rcon_access.h
     register.cpp
     register.h
     server.cpp
@@ -3489,6 +3491,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     os_test.cpp
     packer_test.cpp
     prng_test.cpp
+    rconrole_test.cpp
     replace_words_test.cpp
     score_test.cpp
     secure_random_test.cpp

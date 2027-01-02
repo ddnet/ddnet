@@ -6,6 +6,7 @@
 #include "antibot.h"
 #include "authmanager.h"
 #include "name_ban.h"
+#include "rcon_access.h"
 #include "snap_id_pool.h"
 
 #include <base/hash.h>
@@ -222,8 +223,6 @@ public:
 		}
 	};
 
-	IConsole::EAccessLevel ConsoleAccessLevel(int ClientId) const;
-
 	CClient m_aClients[MAX_CLIENTS];
 
 	CSnapshotDelta m_SnapshotDelta;
@@ -254,7 +253,10 @@ public:
 	// client id of the user currently executing a rcon command
 	// can also be -1 (RCON_CID_SERV) or -2 (RCON_CID_VOTE)
 	int m_RconClientId;
-	int m_RconAuthLevel;
+
+	// the rcon role used to execute the current rcon command
+	CRconRole *m_pRconRole = nullptr;
+
 	int m_PrintCBIndex;
 	char m_aShutdownReason[128];
 	void *m_pPersistentData;
@@ -281,6 +283,8 @@ public:
 
 	CDemoRecorder m_aDemoRecorder[NUM_RECORDERS];
 	CAuthManager m_AuthManager;
+	CRconCommandAccess m_CommandAccess;
+	CRconKickAccess m_KickAccess;
 
 	// start of the second the connection-less server info responses are counted in
 	int64_t m_ServerInfoFirstRequest;
@@ -326,7 +330,9 @@ public:
 	static bool StrHideIps(const char *pInput, char *pOutputWithIps, size_t OutputWithIpsSize, char *pOutputWithoutIps, size_t OutputWithoutIpsSize);
 	void SendLogLine(const CLogMessage *pMessage);
 	void SetRconCid(int ClientId) override;
-	int GetAuthedState(int ClientId) const override;
+
+	bool CanKick(int KickerId, int KickedId) const override;
+	bool HasRoleInList(int ClientId, const char *pRoleList) const override;
 	bool IsRconAuthed(int ClientId) const override;
 	bool IsRconAuthedAdmin(int ClientId) const override;
 	const char *GetAuthName(int ClientId) const override;
@@ -473,6 +479,16 @@ public:
 	static void ConAuthRemove(IConsole::IResult *pResult, void *pUser);
 	static void ConAuthList(IConsole::IResult *pResult, void *pUser);
 
+	static void ConRoleAllowKick(IConsole::IResult *pResult, void *pUser);
+	static void ConRoleDisallowKick(IConsole::IResult *pResult, void *pUser);
+	static void ConRoleAllow(IConsole::IResult *pResult, void *pUser);
+	static void ConRoleDisallow(IConsole::IResult *pResult, void *pUser);
+	static void ConRoleCreate(IConsole::IResult *pResult, void *pUser);
+	static void ConRoleInherit(IConsole::IResult *pResult, void *pUser);
+	static void ConRoleDisinherit(IConsole::IResult *pResult, void *pUser);
+	static void ConAccessLevel(IConsole::IResult *pResult, void *pUser);
+	static void ConAccessStatus(IConsole::IResult *pResult, void *pUser);
+
 	// console commands for sqlmasters
 	static void ConAddSqlServer(IConsole::IResult *pResult, void *pUserData);
 	static void ConDumpSqlServers(IConsole::IResult *pResult, void *pUserData);
@@ -542,6 +558,7 @@ public:
 		return m_aClients[ClientId].m_DnsblState == EDnsblState::BLACKLISTED;
 	}
 
+	CRconRole *RoleOrNullptr(int ClientId) const;
 	static bool CanClientUseCommandCallback(int ClientId, const IConsole::ICommandInfo *pCommand, void *pUser);
 	bool CanClientUseCommand(int ClientId, const IConsole::ICommandInfo *pCommand) const;
 	void AuthRemoveKey(int KeySlot);
