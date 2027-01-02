@@ -249,17 +249,16 @@ void CGhost::CheckStartLocal(bool Predicted)
 	}
 	else // recording
 	{
-		int PrevTick = GameClient()->m_Snap.m_pLocalPrevCharacter->m_Tick;
-		int CurTick = GameClient()->m_Snap.m_pLocalCharacter->m_Tick;
+		const int PrevTick = Client()->PrevGameTick(g_Config.m_ClDummy);
+		const int TickDiff = Client()->GameTick(g_Config.m_ClDummy) - PrevTick;
 		vec2 PrevPos = vec2(GameClient()->m_Snap.m_pLocalPrevCharacter->m_X, GameClient()->m_Snap.m_pLocalPrevCharacter->m_Y);
 		vec2 Pos = vec2(GameClient()->m_Snap.m_pLocalCharacter->m_X, GameClient()->m_Snap.m_pLocalCharacter->m_Y);
 
 		// detecting death, needed because race allows immediate respawning
-		if((!m_Recording || m_AllowRestart) && m_LastDeathTick < PrevTick)
+		if((!m_Recording || m_AllowRestart) && m_LastDeathTick < PrevTick && TickDiff <= 3 * Client()->GameTickSpeed())
 		{
 			// estimate the exact start tick
 			int RecordTick = -1;
-			int TickDiff = CurTick - PrevTick;
 			for(int i = 0; i < TickDiff; i++)
 			{
 				if(GameClient()->RaceHelper()->IsStart(mix(PrevPos, Pos, (float)i / TickDiff), mix(PrevPos, Pos, (float)(i + 1) / TickDiff)))

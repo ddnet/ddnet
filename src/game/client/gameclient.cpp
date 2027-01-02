@@ -1858,8 +1858,8 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 						m_Snap.m_aCharacters[Item.m_Id].m_Prev = *((const CNetObj_Character *)pOld);
 
 						// limit evolving to 3 seconds
-						bool EvolvePrev = Client()->PrevGameTick(g_Config.m_ClDummy) - m_Snap.m_aCharacters[Item.m_Id].m_Prev.m_Tick <= 3 * Client()->GameTickSpeed();
-						bool EvolveCur = Client()->GameTick(g_Config.m_ClDummy) - m_Snap.m_aCharacters[Item.m_Id].m_Cur.m_Tick <= 3 * Client()->GameTickSpeed();
+						bool EvolvePrev = m_Snap.m_aCharacters[Item.m_Id].m_Prev.m_Tick >= Client()->PrevGameTick(g_Config.m_ClDummy) - 3 * Client()->GameTickSpeed();
+						bool EvolveCur = m_Snap.m_aCharacters[Item.m_Id].m_Cur.m_Tick >= Client()->GameTick(g_Config.m_ClDummy) - 3 * Client()->GameTickSpeed();
 
 						// reuse the result from the previous evolve if the snapped character didn't change since the previous snapshot
 						if(EvolveCur && m_aClients[Item.m_Id].m_Evolved.m_Tick == Client()->PrevGameTick(g_Config.m_ClDummy))
