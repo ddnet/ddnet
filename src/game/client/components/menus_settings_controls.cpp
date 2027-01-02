@@ -571,7 +571,14 @@ void CMenusSettingsControls::RenderSettingsMouse(CUIRect View)
 {
 	CUIRect Button;
 	View.HSplitTop(BUTTON_HEIGHT, &Button, &View);
-	Ui()->DoScrollbarOption(&g_Config.m_InpMousesens, &g_Config.m_InpMousesens, &Button, Localize("Ingame mouse sens."), 1, 500,
+	int *pMouseSens = &g_Config.m_InpMousesens;
+	const char *pMouseSensLabel = Localize("Ingame mouse sens.");
+	if(g_Config.m_ClDyncam && g_Config.m_ClDyncamMousesens > 0)
+	{
+		pMouseSens = &g_Config.m_ClDyncamMousesens;
+		pMouseSensLabel = Localize("Dynamic camera mouse sens.");
+	}
+	Ui()->DoScrollbarOption(pMouseSens, pMouseSens, &Button, pMouseSensLabel, 1, 500,
 		&CUi::ms_LogarithmicScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE);
 
 	View.HSplitTop(BUTTON_SPACING, nullptr, &View);
