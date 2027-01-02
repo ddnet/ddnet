@@ -3213,9 +3213,6 @@ int CServer::LoadMap(const char *pMapName)
 		return 0;
 	}
 
-	// reinit snapshot ids
-	m_IdPool.TimeoutIds();
-
 	// get the crc of the map
 	m_aCurrentMapSha256[MAP_TYPE_SIX] = GameServer()->Map()->Sha256();
 	m_aCurrentMapCrc[MAP_TYPE_SIX] = GameServer()->Map()->Crc();
@@ -3539,6 +3536,9 @@ int CServer::Run()
 
 					UpdateDebugDummies(true);
 					GameServer()->OnShutdown(m_pPersistentData);
+
+					// reinit snapshot ids
+					m_IdPool.TimeoutIds();
 
 					for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
 					{
