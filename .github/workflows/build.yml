@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [ubuntu-latest-fancy, macOS-latest, windows-latest, ubuntu-22.04, windows-latest-mingw]
+        # TODO: Reenable macOS-latest when availability improves
+        name: [ubuntu-latest-fancy, windows-latest, ubuntu-22.04, windows-latest-mingw]
         include:
         - name: ubuntu-latest-fancy
           os: ubuntu-latest
@@ -35,12 +36,13 @@ jobs:
           cmake-init-env: CXXFLAGS=-Werror
           gtest-env: GTEST_FILTER=-*SQLite*
           package-file: "*-linux_x86_64.tar.xz"
-        - name: macOS-latest
-          os: macOS-latest
-          cmake-args: -G Ninja
-          cmake-args-release: -DIPO=ON
-          cmake-init-env: CXXFLAGS=-Werror
-          package-file: "*-macos.dmg"
+        # TODO: Reenable macOS-latest when availability improves
+        #- name: macOS-latest
+        #  os: macOS-latest
+        #  cmake-args: -G Ninja
+        #  cmake-args-release: -DIPO=ON
+        #  cmake-init-env: CXXFLAGS=-Werror
+        #  package-file: "*-macos.dmg"
         - name: windows-latest
           os: windows-latest
           cmake-args: -A x64 -DEXCEPTION_HANDLING=ON -DVULKAN=ON
@@ -93,7 +95,7 @@ jobs:
     - name: Prepare Linux (non-fancy)
       if: contains(matrix.os, 'ubuntu') && !contains(matrix.name, 'fancy')
       run: |
-        curl -LO https://github.com/Kitware/CMake/releases/download/v3.13.4/cmake-3.13.4-Linux-x86_64.tar.gz
+        curl --fail --retry 5 -LO https://github.com/Kitware/CMake/releases/download/v3.13.4/cmake-3.13.4-Linux-x86_64.tar.gz
         sudo tar --strip-components 1 -C /usr -xf cmake-3.13.4-Linux-x86_64.tar.gz
         # Our minimum supported Rust version (MSRV)
         rustup default 1.85.0
@@ -346,7 +348,7 @@ jobs:
       run: |
         sudo apt-get update -y
         sudo apt-get install ninja-build openjdk-21-jdk openssl
-        curl -LO https://github.com/Kitware/CMake/releases/download/v3.22.1/cmake-3.22.1-Linux-x86_64.tar.gz
+        curl --fail --retry 5 -LO https://github.com/Kitware/CMake/releases/download/v3.22.1/cmake-3.22.1-Linux-x86_64.tar.gz
         mkdir -p /home/runner/cmake
         tar --strip-components 1 -C /home/runner/cmake -xf cmake-3.22.1-Linux-x86_64.tar.gz
         rustup default 1.92.0
@@ -402,7 +404,7 @@ jobs:
 
     - name: Prepare Linux
       run: |
-        curl -LO https://github.com/Kitware/CMake/releases/download/v3.22.1/cmake-3.22.1-Linux-x86_64.tar.gz
+        curl --fail --retry 5 -LO https://github.com/Kitware/CMake/releases/download/v3.22.1/cmake-3.22.1-Linux-x86_64.tar.gz
         mkdir -p /home/runner/cmake
         tar --strip-components 1 -C /home/runner/cmake -xf cmake-3.22.1-Linux-x86_64.tar.gz
         rustup default 1.89.0
@@ -458,6 +460,8 @@ jobs:
         path: artifacts
 
   build-ios:
+    # TODO: Reenable when availability improves
+    if: ${{ false }}
     runs-on: macos-26
     env:
       CARGO_HTTP_MULTIPLEXING: false

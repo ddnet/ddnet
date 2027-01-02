@@ -3,6 +3,7 @@ apply plugin: 'com.android.application'
 buildscript {
 	repositories {
 		google()
+		maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
 		mavenCentral()
 	}
 	dependencies {
@@ -71,6 +72,7 @@ android {
 allprojects {
 	repositories {
 		google()
+		maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
 		mavenCentral()
 	}
 	gradle.projectsEvaluated {
