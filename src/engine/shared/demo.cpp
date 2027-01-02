@@ -442,6 +442,83 @@ void CDemoRecorder::AddDemoMarker(int Tick)
 	log_info_color(DEMO_PRINT_COLOR, "demo_recorder", "Added timeline marker");
 }
 
+CDemoRecorderLazy::CDemoRecorderLazy(CSnapshotDelta *pSnapshotDelta, bool NoMapData) :
+	m_pSnapshotDelta(pSnapshotDelta), m_NoMapData(NoMapData)
+{
+}
+
+int CDemoRecorderLazy::Start(IStorage *pStorage, const char *pFilename, const char *pNetVersion, const char *pMap, const SHA256_DIGEST &Sha256, unsigned Crc, const char *pType, unsigned MapSize, unsigned char *pMapData, IOHANDLE MapFile, DEMOFUNC_FILTER pfnFilter, void *pUser)
+{
+	dbg_assert(m_pRecorder == nullptr, "Demo recorder already started");
+
+	m_pRecorder = std::make_unique<CDemoRecorder>(m_pSnapshotDelta, m_NoMapData);
+	const int Result = m_pRecorder->Start(pStorage, pFilename, pNetVersion, pMap, Sha256, Crc, pType, MapSize, pMapData, MapFile, pfnFilter, pUser);
+	if(Result != 0)
+	{
+		// don't hold the snapshot buffer for a recording that never started
+		m_pRecorder.reset();
+	}
+	return Result;
+}
+
+int CDemoRecorderLazy::Stop(IDemoRecorder::EStopMode Mode, const char *pTargetFilename)
+{
+	if(!m_pRecorder)
+	{
+		// same as CDemoRecorder::Stop without a recording in progress
+		return -1;
+	}
+
+	const int Result = m_pRecorder->Stop(Mode, pTargetFilename);
+	// release the recorder together with its snapshot buffer
+	m_pRecorder.reset();
+	return Result;
+}
+
+void CDemoRecorderLazy::AddDemoMarker()
+{
+	if(m_pRecorder)
+	{
+		m_pRecorder->AddDemoMarker();
+	}
+}
+
+void CDemoRecorderLazy::RecordSnapshot(int Tick, const void *pData, int Size)
+{
+	if(m_pRecorder)
+	{
+		m_pRecorder->RecordSnapshot(Tick, pData, Size);
+	}
+}
+
+void CDemoRecorderLazy::RecordMessage(const void *pData, int Size)
+{
+	if(m_pRecorder)
+	{
+		m_pRecorder->RecordMessage(pData, Size);
+	}
+}
+
+bool CDemoRecorderLazy::IsRecording() const
+{
+	return m_pRecorder != nullptr && m_pRecorder->IsRecording();
+}
+
+const char *CDemoRecorderLazy::CurrentFilename() const
+{
+	return m_pRecorder ? m_pRecorder->CurrentFilename() : "";
+}
+
+bool CDemoRecorderLazy::HasMarkers() const
+{
+	return m_pRecorder != nullptr && m_pRecorder->HasMarkers();
+}
+
+int CDemoRecorderLazy::Length() const
+{
+	return m_pRecorder ? m_pRecorder->Length() : 0;
+}
+
 CSnapshotDelta *CDemoPlayer::SnapshotDelta()
 {
 	if(IsSixup())
