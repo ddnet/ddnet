@@ -2311,7 +2311,6 @@ set_src(ENGINE_INTERFACE GLOB src/engine
   console.h
   demo.h
   discord.h
-  editor.h
   engine.h
   favorites.h
   font_icons.h
@@ -2675,6 +2674,8 @@ if(CLIENT)
     components/damageind.h
     components/debughud.cpp
     components/debughud.h
+    components/editor_wrapper.cpp
+    components/editor_wrapper.h
     components/effects.cpp
     components/effects.h
     components/emoticon.cpp

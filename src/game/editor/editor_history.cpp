@@ -102,7 +102,7 @@ void CEditor::RenderEditorHistory(CUIRect View)
 	CListBox &ListBox = State.m_aListBoxes[(int)State.m_HistoryType];
 	int &SelectedActionIndex = State.m_aSelectedActionIndices[(int)State.m_HistoryType];
 
-	ListBox.SetActive(m_Dialog == DIALOG_NONE && !Ui()->IsPopupOpen());
+	ListBox.SetActive(Ui()->Enabled() && m_Dialog == DIALOG_NONE && !Ui()->IsPopupOpen());
 
 	const bool GotSelection = ListBox.Active() && SelectedActionIndex >= 0 && (size_t)SelectedActionIndex < Map()->m_vSettings.size();
 
@@ -169,7 +169,7 @@ void CEditor::RenderEditorHistory(CUIRect View)
 	ToolBar.VSplitRight(25.0f, &ToolBar, &Button);
 	ToolBar.VSplitRight(5.0f, &ToolBar, nullptr);
 	if(DoButton_FontIcon(&State.m_DeleteButtonId, FontIcon::TRASH, (!pCurrentHistory->m_vpUndoActions.empty() || !pCurrentHistory->m_vpRedoActions.empty()) ? 0 : -1, &Button, BUTTONFLAG_LEFT, "Clear the history.", IGraphics::CORNER_ALL, 9.0f) ||
-		(GotSelection && CLineInput::GetActiveInput() == nullptr && m_Dialog == DIALOG_NONE && Ui()->ConsumeHotkey(CUi::HOTKEY_DELETE)))
+		(GotSelection && CLineInput::GetActiveInput() == nullptr && Ui()->Enabled() && m_Dialog == DIALOG_NONE && Ui()->ConsumeHotkey(CUi::HOTKEY_DELETE)))
 	{
 		pCurrentHistory->Clear();
 		SelectedActionIndex = 0;

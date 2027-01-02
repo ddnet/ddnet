@@ -226,6 +226,8 @@ public:
 
 	virtual void Restart() = 0;
 	virtual void Quit() = 0;
+	virtual bool HasUnsavedData() const = 0;
+
 	virtual const char *DemoPlayer_Play(const char *pFilename, int StorageType) = 0;
 #if defined(CONF_VIDEORECORDER)
 	virtual const char *DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused = false) = 0;
@@ -349,7 +351,6 @@ public:
 	};
 	virtual EInfoState InfoState() const = 0;
 	virtual void RequestDDNetInfo() = 0;
-	virtual bool EditorHasUnsavedData() const = 0;
 
 	virtual void GenerateTimeoutSeed() = 0;
 
@@ -415,8 +416,9 @@ public:
 	virtual void OnConnected() = 0;
 	virtual void OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dummy) = 0;
 	virtual void OnPredict() = 0;
-	virtual void OnActivateEditor() = 0;
 	virtual void OnWindowResize() = 0;
+	virtual bool HasUnsavedData() const = 0;
+	virtual bool OnMapDrop(const char *pFilename, int StorageType) = 0;
 
 	virtual int OnSnapInput(int *pData, bool Dummy, bool Force) = 0;
 	virtual void OnDummySwap() = 0;

@@ -413,7 +413,7 @@ void CEnvelopeEditor::Render(CUIRect View)
 			}
 		}
 
-		if(Ui()->MouseInside(&View) && Editor()->m_Dialog == DIALOG_NONE)
+		if(Ui()->Enabled() && Editor()->m_Dialog == DIALOG_NONE && Ui()->MouseInside(&View))
 		{
 			Ui()->SetHotItem(&m_EnvelopeEditorId);
 
@@ -1323,7 +1323,8 @@ void CEnvelopeEditor::Render(CUIRect View)
 		}
 
 		// handle scaling
-		if(m_Operation == EEnvelopeEditorOp::NONE &&
+		if(Ui()->Enabled() &&
+			m_Operation == EEnvelopeEditorOp::NONE &&
 			Editor()->m_Dialog == DIALOG_NONE &&
 			!Ui()->IsPopupOpen() &&
 			CLineInput::GetActiveInput() == nullptr &&

@@ -82,6 +82,10 @@ bool CFontTyper::OnInput(const IInput::CEvent &Event)
 	if(pLayer->m_Image == -1)
 		return false;
 
+	// only handle key down and not also key up
+	if(!(Event.m_Flags & IInput::FLAG_PRESS))
+		return false;
+
 	if(!State.m_Active)
 	{
 		if(Event.m_Key == KEY_T && Input()->ModifierIsPressed() && !Ui()->IsPopupOpen() && Editor()->m_Dialog == DIALOG_NONE)
@@ -97,13 +101,10 @@ bool CFontTyper::OnInput(const IInput::CEvent &Event)
 				str_copy(m_ConfirmActivatePopupContext.m_aMessage, "Enable text mode? Pressing letters and numbers on your keyboard will place tiles.");
 				Ui()->ShowPopupConfirm(Ui()->MouseX(), Ui()->MouseY(), &m_ConfirmActivatePopupContext);
 			}
+			return true;
 		}
 		return false;
 	}
-
-	// only handle key down and not also key up
-	if(!(Event.m_Flags & IInput::FLAG_PRESS))
-		return false;
 
 	if(State.m_LineStart.has_value())
 		State.m_LineStart = std::clamp(State.m_LineStart.value(), 0, pLayer->m_Width - 1);

@@ -29,7 +29,6 @@
 #include <engine/config.h>
 #include <engine/console.h>
 #include <engine/discord.h>
-#include <engine/editor.h>
 #include <engine/engine.h>
 #include <engine/external/json-parser/json.h>
 #include <engine/favorites.h>
@@ -1144,6 +1143,11 @@ void CClient::Quit()
 	SetState(IClient::STATE_QUITTING);
 }
 
+bool CClient::HasUnsavedData() const
+{
+	return GameClient()->HasUnsavedData();
+}
+
 void CClient::ResetSocket()
 {
 	NETADDR BindAddr;
@@ -1245,15 +1249,7 @@ const char *CClient::ErrorString() const
 
 void CClient::Render()
 {
-	if(m_EditorActive)
-	{
-		m_pEditor->OnRender();
-	}
-	else
-	{
-		GameClient()->OnRender();
-	}
-
+	GameClient()->OnRender();
 	RenderDebug();
 	RenderGraphs();
 }
@@ -2857,11 +2853,8 @@ void CClient::Update()
 {
 	PumpNetwork();
 
-	// update editor/gameclient, before input snapping
-	if(m_EditorActive)
-		m_pEditor->OnUpdate();
-	else
-		GameClient()->OnUpdate();
+	// update gameclient before input snapping
+	GameClient()->OnUpdate();
 
 	if(State() == IClient::STATE_DEMOPLAYBACK)
 	{
@@ -3176,7 +3169,6 @@ void CClient::InitInterfaces()
 {
 	// fetch interfaces
 	m_pEngine = Kernel()->RequestInterface<IEngine>();
-	m_pEditor = Kernel()->RequestInterface<IEditor>();
 	m_pFavorites = Kernel()->RequestInterface<IFavorites>();
 	m_pSound = Kernel()->RequestInterface<IEngineSound>();
 	m_pGameClient = Kernel()->RequestInterface<IGameClient>();
@@ -3299,9 +3291,6 @@ void CClient::Run()
 	// init the input
 	Input()->Init();
 
-	// init the editor
-	m_pEditor->Init();
-
 	m_ServerBrowser.OnInit();
 	// loads the existing ddnet info file if it exists
 	LoadDDNetInfo();
@@ -3383,11 +3372,7 @@ void CClient::Run()
 		// handle pending map edits
 		if(m_aCmdEditMap[0])
 		{
-			int Result = m_pEditor->HandleMapDrop(m_aCmdEditMap, IStorage::TYPE_ALL_OR_ABSOLUTE);
-			if(Result)
-				g_Config.m_ClEditor = true;
-			else
-				log_error("editor", "editing passed map file '%s' failed", m_aCmdEditMap);
+			GameClient()->OnMapDrop(m_aCmdEditMap, IStorage::TYPE_ALL_OR_ABSOLUTE);
 			m_aCmdEditMap[0] = 0;
 		}
 
@@ -3419,16 +3404,16 @@ void CClient::Run()
 		Sound()->Update();
 
 		if(CtrlShiftKey(KEY_D, LastD))
+		{
 			g_Config.m_Debug ^= 1;
-
+		}
 		if(CtrlShiftKey(KEY_G, LastG))
+		{
 			g_Config.m_DbgGraphs ^= 1;
-
+		}
 		if(CtrlShiftKey(KEY_E, LastE))
 		{
-			if(g_Config.m_ClEditor)
-				m_pEditor->OnClose();
-			g_Config.m_ClEditor = g_Config.m_ClEditor ^ 1;
+			g_Config.m_ClEditor ^= 1;
 		}
 
 		bool Inactive = false;
@@ -3436,21 +3421,6 @@ void CClient::Run()
 
 		// render
 		{
-			if(g_Config.m_ClEditor)
-			{
-				if(!m_EditorActive)
-				{
-					Input()->MouseModeRelative();
-					GameClient()->OnActivateEditor();
-					m_pEditor->OnActivate();
-					m_EditorActive = true;
-				}
-			}
-			else if(m_EditorActive)
-			{
-				m_EditorActive = false;
-			}
-
 			Update();
 			int64_t Now = time_get();
 
@@ -3582,7 +3552,6 @@ void CClient::Run()
 
 	GameClient()->RenderShutdownMessage();
 	GameClient()->OnShutdown();
-	delete m_pEditor;
 
 	// close sockets
 	for(unsigned int i = 0; i < std::size(m_aNetClient); i++)
@@ -4583,7 +4552,6 @@ void CClient::OnWindowResize()
 {
 	TextRender()->OnPreWindowResize();
 	GameClient()->OnWindowResize();
-	m_pEditor->OnWindowResize();
 	TextRender()->OnWindowResize();
 }
 
@@ -5188,7 +5156,6 @@ int main(int argc, const char **argv)
 	INotifications *pNotifications = CreateNotifications();
 	pKernel->RegisterInterface(pNotifications);
 
-	pKernel->RegisterInterface(CreateEditor(), false);
 	pKernel->RegisterInterface(CreateFavorites().release());
 	pKernel->RegisterInterface(CreateGameClient());
 

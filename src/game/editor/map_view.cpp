@@ -71,7 +71,7 @@ void CMapView::RenderGroupBorder()
 
 void CMapView::RenderEditorMap()
 {
-	if(Editor()->m_Dialog == DIALOG_NONE && CLineInput::GetActiveInput() == nullptr && Input()->ShiftIsPressed() && !Input()->ModifierIsPressed() && Input()->KeyPress(KEY_G))
+	if(Ui()->Enabled() && Editor()->m_Dialog == DIALOG_NONE && CLineInput::GetActiveInput() == nullptr && Input()->ShiftIsPressed() && !Input()->ModifierIsPressed() && Input()->KeyPress(KEY_G))
 	{
 		const bool AnyHidden =
 			!Map()->m_pGameLayer->m_Visible ||
@@ -675,7 +675,7 @@ void CMapView::Render(CUIRect View)
 			}
 		}
 
-		if(!Input()->ModifierIsPressed() && Editor()->m_Dialog == DIALOG_NONE && CLineInput::GetActiveInput() == nullptr)
+		if(Ui()->Enabled() && Editor()->m_Dialog == DIALOG_NONE && CLineInput::GetActiveInput() == nullptr && !Input()->ModifierIsPressed())
 		{
 			float PanSpeed = Input()->ShiftIsPressed() ? 200.0f : 64.0f;
 			if(Input()->KeyPress(KEY_A))
