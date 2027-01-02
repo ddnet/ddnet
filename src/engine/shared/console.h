@@ -17,6 +17,7 @@ class CConsole : public IConsole
 	{
 		EAccessLevel m_AccessLevel;
 		CCommand *m_pNext;
+		bool m_TakesClientId = false;
 
 	public:
 		const char *m_pName;
@@ -34,10 +35,11 @@ class CConsole : public IConsole
 		const char *Name() const override { return m_pName; }
 		const char *Help() const override { return m_pHelp; }
 		const char *Params() const override { return m_pParams; }
-		bool TakesClientId() const override;
+		bool TakesClientId() const override { return m_TakesClientId; }
 		int Flags() const override { return m_Flags; }
 		EAccessLevel GetAccessLevel() const override { return m_AccessLevel; }
 		void SetAccessLevel(EAccessLevel AccessLevel);
+		void SetTakesClientId(bool TakesClientId) { m_TakesClientId = TakesClientId; }
 	};
 
 	class CChain
@@ -146,15 +148,7 @@ class CConsole : public IConsole
 		PARSEARGS_INVALID_FLOAT,
 	};
 
-	int ParseArgs(CResult *pResult, const char *pFormat);
-
-	/*
-	this function will set pFormat to the next parameter it contains and
-	return the parameter; descriptions in brackets like [file] will be skipped;
-	returns '\0' if there is no next parameter; expects pFormat to point at a
-	parameter
-	*/
-	static char NextParam(const char *&pFormat);
+	int ParseArgs(CResult *pResult, const char *pFormat) const;
 
 	class CExecutionQueueEntry
 	{

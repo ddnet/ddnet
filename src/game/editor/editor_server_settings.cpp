@@ -18,8 +18,6 @@
 #include <game/editor/editor_history.h>
 #include <game/gamecore.h>
 
-#include <iterator>
-
 static const int FONT_SIZE = 12.0f;
 
 struct IMapSetting
@@ -1098,49 +1096,16 @@ void CMapSettingsBackend::LoadSettingInt(const std::shared_ptr<SMapSettingInt> &
 	// We load an int argument here
 	m_ParsedCommandArgs[pSetting].emplace_back();
 	auto &Arg = m_ParsedCommandArgs[pSetting].back();
-	str_copy(Arg.m_aName, "value");
+	Arg.m_Name = "value";
 	Arg.m_Type = 'i';
 }
 
 void CMapSettingsBackend::LoadSettingCommand(const std::shared_ptr<SMapSettingCommand> &pSetting)
 {
-	// This method parses a setting into its arguments (name and type) so we can later
-	// use them to validate the current input as well as display the current argument value
-	// over the line input.
-
-	m_ParsedCommandArgs[pSetting].clear();
-	const char *pIterator = pSetting->m_pArgs;
-
-	char Type;
-
-	while(*pIterator)
+	const auto ParamsOpt = IConsole::ParseCommandParams(pSetting->m_pArgs);
+	if(ParamsOpt.has_value())
 	{
-		if(*pIterator == '?') // Skip optional values as a map setting should not have optional values
-			pIterator++;
-
-		Type = *pIterator;
-		pIterator++;
-		while(*pIterator && *pIterator != '[')
-			pIterator++;
-		pIterator++; // skip '['
-
-		const char *pNameStart = pIterator;
-
-		while(*pIterator && *pIterator != ']')
-			pIterator++;
-
-		size_t Len = pIterator - pNameStart;
-		pIterator++; // Skip ']'
-
-		dbg_assert(Len + 1 < sizeof(SParsedMapSettingArg::m_aName), "Length of server setting name exceeds limit.");
-
-		// Append parsed arg
-		m_ParsedCommandArgs[pSetting].emplace_back();
-		auto &Arg = m_ParsedCommandArgs[pSetting].back();
-		str_copy(Arg.m_aName, pNameStart, Len + 1);
-		Arg.m_Type = Type;
-
-		pIterator = str_skip_whitespaces_const(pIterator);
+		m_ParsedCommandArgs[pSetting] = ParamsOpt.value();
 	}
 }
 
@@ -1395,7 +1360,7 @@ void CMapSettingsBackend::CContext::ParseArgs(const char *pLineInputStr, const c
 		char Type = 'u'; // u = unknown
 		if(ArgIndex < CommandArgCount)
 		{
-			SParsedMapSettingArg &Arg = m_pBackend->m_ParsedCommandArgs[m_pCurrentSetting].at(ArgIndex);
+			IConsole::CCommandParam &Arg = m_pBackend->m_ParsedCommandArgs[m_pCurrentSetting].at(ArgIndex);
 			if(Arg.m_Type == 'r')
 			{
 				// Rest of string, should add all the string if there was no quotes
@@ -1486,7 +1451,7 @@ void CMapSettingsBackend::CContext::ParseArgs(const char *pLineInputStr, const c
 			{
 				int ErrorArgIndex = (int)m_vCurrentArgs.size() - 1;
 				SCurrentSettingArg &ErrorArg = m_vCurrentArgs.back();
-				SParsedMapSettingArg &SettingArg = m_pBackend->m_ParsedCommandArgs[m_pCurrentSetting].at(ArgIndex);
+				IConsole::CCommandParam &SettingArg = m_pBackend->m_ParsedCommandArgs[m_pCurrentSetting].at(ArgIndex);
 				char aFormattedValue[256];
 				FormatDisplayValue(ErrorArg.m_aValue, aFormattedValue);
 
@@ -1497,12 +1462,12 @@ void CMapSettingsBackend::CContext::ParseArgs(const char *pLineInputStr, const c
 						{SCommandParseError::ERROR_UNKNOWN_VALUE, "Unknown"},
 						{SCommandParseError::ERROR_INCOMPLETE, "Incomplete"},
 					};
-					str_format(m_Error.m_aMessage, sizeof(m_Error.m_aMessage), "%s argument value: %s at position %d for argument '%s'", s_Names.at(Error), aFormattedValue, (int)ErrorArg.m_Start, SettingArg.m_aName);
+					str_format(m_Error.m_aMessage, sizeof(m_Error.m_aMessage), "%s argument value: %s at position %d for argument '%s'", s_Names.at(Error), aFormattedValue, (int)ErrorArg.m_Start, SettingArg.m_Name.c_str());
 				}
 				else
 				{
 					std::shared_ptr<SMapSettingInt> pSettingInt = std::static_pointer_cast<SMapSettingInt>(m_pCurrentSetting);
-					str_format(m_Error.m_aMessage, sizeof(m_Error.m_aMessage), "Invalid argument value: %s at position %d for argument '%s': out of range [%d, %d]", aFormattedValue, (int)ErrorArg.m_Start, SettingArg.m_aName, pSettingInt->m_Min, pSettingInt->m_Max);
+					str_format(m_Error.m_aMessage, sizeof(m_Error.m_aMessage), "Invalid argument value: %s at position %d for argument '%s': out of range [%d, %d]", aFormattedValue, (int)ErrorArg.m_Start, SettingArg.m_Name.c_str(), pSettingInt->m_Min, pSettingInt->m_Max);
 				}
 				m_Error.m_ArgIndex = ErrorArgIndex;
 				m_Error.m_Type = Error;
