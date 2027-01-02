@@ -14,7 +14,11 @@ def find_unused_header_files(directory):
 
 	for root, _, files in os.walk(directory):
 		for file in files:
-			with open(os.path.join(root, file), "r", encoding="utf-8") as f:
+			filepath = os.path.join(root, file)
+			if not filepath.endswith((".cpp", ".h", ".mm")):
+				continue
+
+			with open(filepath, "r", encoding="utf-8") as f:
 				content = f.read()
 				for header in header_files:
 					if header in content:
