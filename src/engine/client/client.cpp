@@ -4771,7 +4771,7 @@ static CClient *CreateClient()
 
 void CClient::HandleConnectAddress(const NETADDR *pAddr)
 {
-	net_addr_str(pAddr, m_aCmdConnect, sizeof(m_aCmdConnect), true);
+	net_addr_url_str(pAddr, m_aCmdConnect, sizeof(m_aCmdConnect), true);
 }
 
 void CClient::HandleConnectLink(const char *pLink)
