@@ -146,7 +146,10 @@ CGameContext::CGameContext(bool Resetting) :
 CGameContext::~CGameContext()
 {
 	for(auto &pPlayer : m_apPlayers)
+	{
 		delete pPlayer;
+		pPlayer = nullptr;
+	}
 
 	if(!m_Resetting)
 	{
@@ -297,52 +300,8 @@ bool CGameContext::EmulateBug(int Bug) const
 
 void CGameContext::FillAntibot(CAntibotRoundData *pData)
 {
-	if(!pData->m_Map.m_pTiles)
-	{
-		Collision()->FillAntibot(&pData->m_Map);
-	}
-	pData->m_Tick = Server()->Tick();
-	mem_zero(pData->m_aCharacters, sizeof(pData->m_aCharacters));
-	for(int i = 0; i < MAX_CLIENTS; i++)
-	{
-		CAntibotCharacterData *pChar = &pData->m_aCharacters[i];
-		for(auto &LatestInput : pChar->m_aLatestInputs)
-		{
-			LatestInput.m_Direction = 0;
-			LatestInput.m_TargetX = -1;
-			LatestInput.m_TargetY = -1;
-			LatestInput.m_Jump = -1;
-			LatestInput.m_Fire = -1;
-			LatestInput.m_Hook = -1;
-			LatestInput.m_PlayerFlags = -1;
-			LatestInput.m_WantedWeapon = -1;
-			LatestInput.m_NextWeapon = -1;
-			LatestInput.m_PrevWeapon = -1;
-		}
-		pChar->m_Alive = false;
-		pChar->m_Pause = false;
-		pChar->m_Team = -1;
-
-		pChar->m_Pos = vec2(-1, -1);
-		pChar->m_Vel = vec2(0, 0);
-		pChar->m_Angle = -1;
-		pChar->m_HookedPlayer = -1;
-		pChar->m_SpawnTick = -1;
-		pChar->m_WeaponChangeTick = -1;
-
-		if(m_apPlayers[i])
-		{
-			str_copy(pChar->m_aName, Server()->ClientName(i));
-			CCharacter *pGameChar = m_apPlayers[i]->GetCharacter();
-			pChar->m_Alive = (bool)pGameChar;
-			pChar->m_Pause = m_apPlayers[i]->IsPaused();
-			pChar->m_Team = m_apPlayers[i]->GetTeam();
-			if(pGameChar)
-			{
-				pGameChar->FillAntibot(pChar);
-			}
-		}
-	}
+	Collision()->FillAntibot(&pData->m_Map);
+	CPlayer::FillAntibot(&pData->m_Characters, m_apPlayers);
 }
 
 void CGameContext::CreateDamageInd(vec2 Pos, float Angle, int Amount, CClientMask Mask)

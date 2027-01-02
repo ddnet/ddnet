@@ -7,6 +7,8 @@
 #include "gamecontroller.h"
 #include "score.h"
 
+#include <antibot/antibot_data.h>
+
 #include <base/dbg.h>
 #include <base/mem.h>
 #include <base/str.h>
@@ -21,6 +23,7 @@
 #include <game/teamscore.h>
 
 #include <algorithm>
+#include <cstddef>
 
 MACRO_ALLOC_POOL_ID_IMPL(CPlayer, MAX_CLIENTS)
 
@@ -984,6 +987,14 @@ int CPlayer::ForcePause(int Time)
 int CPlayer::IsPaused() const
 {
 	return m_ForcePauseTime ? m_ForcePauseTime : -1 * m_Paused;
+}
+
+void CPlayer::FillAntibot(CAntibotCharacterData *pData, const CPlayer *const *ppPlayers)
+{
+	pData->m_Team = {ppPlayers, sizeof(*ppPlayers), 1, {offsetof(CPlayer, m_Team)}};
+	pData->m_Paused = {ppPlayers, sizeof(*ppPlayers), 1, {offsetof(CPlayer, m_Paused)}};
+	pData->m_ForcePauseTime = {ppPlayers, sizeof(*ppPlayers), 1, {offsetof(CPlayer, m_ForcePauseTime)}};
+	CCharacter::FillAntibot(pData, ppPlayers, offsetof(CPlayer, m_pCharacter));
 }
 
 bool CPlayer::IsPlaying() const

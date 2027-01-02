@@ -88,8 +88,8 @@ void CAntibot::Init()
 void CAntibot::RoundStart(IGameServer *pGameServer)
 {
 	m_pGameServer = pGameServer;
-	mem_zero(&m_RoundData, sizeof(m_RoundData));
-	m_RoundData.m_Map.m_pTiles = nullptr;
+	Server()->FillAntibot(&m_RoundData);
+	GameServer()->FillAntibot(&m_RoundData);
 	AntibotRoundStart(&m_RoundData);
 	Update();
 }
@@ -109,11 +109,8 @@ void CAntibot::Update()
 {
 	m_Data.m_Now = time_get();
 	m_Data.m_Freq = time_freq();
-
-	Server()->FillAntibot(&m_RoundData);
 	if(GameServer())
 	{
-		GameServer()->FillAntibot(&m_RoundData);
 		AntibotUpdateData();
 	}
 }

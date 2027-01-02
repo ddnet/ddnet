@@ -258,6 +258,12 @@ void CServer::CClient::Reset()
 	std::fill(std::begin(m_aReverseIdMap), std::end(m_aReverseIdMap), -1);
 }
 
+void CServer::CClient::ResetAuth()
+{
+	m_AuthKey = -1;
+	m_pRoleName = nullptr;
+}
+
 CServer::CServer()
 {
 	m_pConfig = &g_Config;
@@ -628,7 +634,7 @@ int CServer::Init()
 		Client.m_TrafficSince = 0;
 		Client.m_ShowIps = false;
 		Client.m_DebugDummy = false;
-		Client.m_AuthKey = -1;
+		Client.ResetAuth();
 		Client.m_Latency = 0;
 		Client.m_Sixup = false;
 		Client.m_RedirectDropTime = 0;
@@ -1207,7 +1213,7 @@ int CServer::ClientRejoinCallback(int ClientId, void *pUser, bool Sixup, bool Va
 		return NewClientCallback(ClientId, pUser, Sixup);
 	}
 
-	pThis->m_aClients[ClientId].m_AuthKey = -1;
+	pThis->m_aClients[ClientId].ResetAuth();
 	pThis->m_aClients[ClientId].m_pRconCmdToSend = nullptr;
 	pThis->m_aClients[ClientId].m_MaplistEntryToSend = CClient::MAPLIST_UNINITIALIZED;
 	pThis->m_aClients[ClientId].m_DDNetVersion = VERSION_NONE;
@@ -1241,7 +1247,7 @@ int CServer::NewClientNoAuthCallback(int ClientId, void *pUser)
 	pThis->m_aClients[ClientId].m_aName[0] = 0;
 	pThis->m_aClients[ClientId].m_aClan[0] = 0;
 	pThis->m_aClients[ClientId].m_Country = CountryCode::DEFAULT;
-	pThis->m_aClients[ClientId].m_AuthKey = -1;
+	pThis->m_aClients[ClientId].ResetAuth();
 	pThis->m_aClients[ClientId].m_AuthTries = 0;
 	pThis->m_aClients[ClientId].m_AuthHidden = false;
 	pThis->m_aClients[ClientId].m_pRconCmdToSend = nullptr;
@@ -1274,7 +1280,7 @@ int CServer::NewClientCallback(int ClientId, void *pUser, bool Sixup)
 	pThis->m_aClients[ClientId].m_aName[0] = 0;
 	pThis->m_aClients[ClientId].m_aClan[0] = 0;
 	pThis->m_aClients[ClientId].m_Country = CountryCode::DEFAULT;
-	pThis->m_aClients[ClientId].m_AuthKey = -1;
+	pThis->m_aClients[ClientId].ResetAuth();
 	pThis->m_aClients[ClientId].m_AuthTries = 0;
 	pThis->m_aClients[ClientId].m_AuthHidden = false;
 	pThis->m_aClients[ClientId].m_pRconCmdToSend = nullptr;
@@ -1365,7 +1371,7 @@ int CServer::DelClientCallback(int ClientId, const char *pReason, void *pUser)
 	pThis->m_aClients[ClientId].m_aName[0] = 0;
 	pThis->m_aClients[ClientId].m_aClan[0] = 0;
 	pThis->m_aClients[ClientId].m_Country = CountryCode::DEFAULT;
-	pThis->m_aClients[ClientId].m_AuthKey = -1;
+	pThis->m_aClients[ClientId].ResetAuth();
 	pThis->m_aClients[ClientId].m_AuthTries = 0;
 	pThis->m_aClients[ClientId].m_AuthHidden = false;
 	pThis->m_aClients[ClientId].m_pRconCmdToSend = nullptr;
@@ -2306,6 +2312,7 @@ void CServer::OnNetMsgRconAuth(int ClientId, const char *pName, const char *pPw,
 			}
 
 			m_aClients[ClientId].m_AuthKey = KeySlot;
+			m_aClients[ClientId].m_pRoleName = CAuthManager::AuthLevelToRoleName(AuthLevel);
 			if(SendRconCmds)
 			{
 				m_aClients[ClientId].m_pRconCmdToSend = Console()->FirstCommandInfo(ClientId, CFGFLAG_SERVER);
@@ -2823,27 +2830,23 @@ void CServer::GetServerInfoSixup(CPacker *pPacker, bool SendClients)
 
 void CServer::FillAntibot(CAntibotRoundData *pData)
 {
-	for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
-	{
-		CAntibotPlayerData *pPlayer = &pData->m_aPlayers[ClientId];
-		if(m_aClients[ClientId].m_State == CServer::CClient::STATE_EMPTY)
-		{
-			pPlayer->m_aAddress[0] = '\0';
-		}
-		else
-		{
-			// No need for expensive str_copy since we don't truncate and the string is
-			// ASCII anyway
-			static_assert(std::size((CAntibotPlayerData{}).m_aAddress) >= NETADDR_MAXSTRSIZE);
-			static_assert(std::is_same_v<decltype(CServer{}.ClientAddrStringImpl(ClientId, true)), const std::array<char, NETADDR_MAXSTRSIZE> &>);
-			mem_copy(pPlayer->m_aAddress, ClientAddrStringImpl(ClientId, true).data(), NETADDR_MAXSTRSIZE);
-			pPlayer->m_Sixup = m_aClients[ClientId].m_Sixup;
-			pPlayer->m_DnsblNone = m_aClients[ClientId].m_DnsblState == EDnsblState::NONE;
-			pPlayer->m_DnsblPending = m_aClients[ClientId].m_DnsblState == EDnsblState::PENDING;
-			pPlayer->m_DnsblBlacklisted = m_aClients[ClientId].m_DnsblState == EDnsblState::BLACKLISTED;
-			pPlayer->m_Authed = IsRconAuthed(ClientId);
-		}
-	}
+	static_assert((int)CClient::STATE_EMPTY == ANTIBOT_CLIENTSTATE_EMPTY);
+	static_assert(std::is_same_v<std::underlying_type_t<EDnsblState>, int>);
+	static_assert((int)EDnsblState::NONE == ANTIBOT_DNSBL_NONE);
+	static_assert((int)EDnsblState::PENDING == ANTIBOT_DNSBL_PENDING);
+	static_assert((int)EDnsblState::BLACKLISTED == ANTIBOT_DNSBL_BLACKLISTED);
+	static_assert((int)EDnsblState::WHITELISTED == ANTIBOT_DNSBL_WHITELISTED);
+
+	const char *pAddress = m_NetServer.ClientAddrString(0, true).data();
+	const size_t AddressStride = m_NetServer.ClientAddrString(1, true).data() - pAddress;
+
+	pData->m_pTick = &m_CurrentGameTick;
+	pData->m_Players.m_State = {&m_aClients[0].m_State, sizeof(CClient)};
+	pData->m_Players.m_Address = {pAddress, AddressStride};
+	pData->m_Characters.m_Name = {m_aClients[0].m_aName, sizeof(CClient)};
+	pData->m_Players.m_Sixup = {&m_aClients[0].m_Sixup, sizeof(CClient)};
+	pData->m_Players.m_DnsblState = {&m_aClients[0].m_DnsblState, sizeof(CClient)};
+	pData->m_Players.m_RoleName = {&m_aClients[0].m_pRoleName, sizeof(CClient), 1, {0}};
 }
 
 void CServer::ExpireServerInfo()
@@ -3930,7 +3933,7 @@ void CServer::AuthRemoveKey(int KeySlot)
 	{
 		if(Client.m_AuthKey == KeySlot)
 		{
-			Client.m_AuthKey = -1;
+			Client.ResetAuth();
 		}
 		else if(Client.m_AuthKey > KeySlot)
 		{
@@ -4558,7 +4561,7 @@ void CServer::LogoutClient(int ClientId, const char *pReason)
 		log_info("server", "ClientId=%d with key='%s' logged out", ClientId, m_AuthManager.KeyIdent(m_aClients[ClientId].m_AuthKey));
 	}
 
-	m_aClients[ClientId].m_AuthKey = -1;
+	m_aClients[ClientId].ResetAuth();
 
 	GameServer()->OnSetAuthed(ClientId, nullptr);
 }
@@ -5013,7 +5016,7 @@ bool CServer::SetTimedOut(int ClientId, int OrigId)
 	// protocol version, so its snapshots must not be used as delta base anymore.
 	m_aClients[ClientId].m_Snapshots.PurgeAll();
 	m_aClients[ClientId].m_LastAckedSnapshot = -1;
-	m_aClients[ClientId].m_AuthKey = -1;
+	m_aClients[ClientId].ResetAuth();
 	m_aClients[ClientId].m_Flags = m_aClients[OrigId].m_Flags;
 	m_aClients[ClientId].m_DDNetVersion = m_aClients[OrigId].m_DDNetVersion;
 	m_aClients[ClientId].m_GotDDNetVersionPacket = m_aClients[OrigId].m_GotDDNetVersionPacket;
