@@ -160,6 +160,22 @@ TEST_F(GameWorld, DebugDummiesConnectAndDrop)
 	EXPECT_FALSE(m_pServer->ClientIngame(SecondDummy));
 }
 
+TEST_F(GameWorld, TimeoutWithoutCodeKeepsCode)
+{
+	g_Config.m_DbgDummies = 1;
+	m_pServer->UpdateDebugDummies(false);
+
+	const int ClientId = m_pServer->MaxClients() - 1;
+	const CPlayer *pPlayer = GameServer()->m_apPlayers[ClientId];
+	ASSERT_NE(pPlayer, nullptr);
+
+	GameServer()->Console()->ExecuteLineFlag("timeout secret", CFGFLAG_CHAT, ClientId);
+	EXPECT_STREQ(pPlayer->m_aTimeoutCode, "secret");
+
+	GameServer()->Console()->ExecuteLineFlag("timeout", CFGFLAG_CHAT, ClientId);
+	EXPECT_STREQ(pPlayer->m_aTimeoutCode, "secret");
+}
+
 TEST_F(GameWorld, ClosestCharacter)
 {
 	CNetObj_PlayerInput Input = {};
