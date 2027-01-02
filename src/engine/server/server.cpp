@@ -4213,8 +4213,8 @@ void CServer::ConRoleAllow(IConsole::IResult *pResult, void *pUser)
 	CServer *pThis = (CServer *)pUser;
 	CAuthManager *pManager = &pThis->m_AuthManager;
 
-	const char *pCommand = pResult->GetString(0);
-	const char *pRoleName = pResult->GetString(1);
+	const char *pRoleName = pResult->GetString(0);
+	const char *pCommand = pResult->GetString(1);
 
 	if(!str_comp(pRoleName, "all"))
 	{
@@ -4256,8 +4256,8 @@ void CServer::ConRoleDisallow(IConsole::IResult *pResult, void *pUser)
 	CServer *pThis = (CServer *)pUser;
 	CAuthManager *pManager = &pThis->m_AuthManager;
 
-	const char *pCommand = pResult->GetString(0);
-	const char *pRoleName = pResult->GetString(1);
+	const char *pRoleName = pResult->GetString(0);
+	const char *pCommand = pResult->GetString(1);
 
 	if(!str_comp(pRoleName, "all"))
 	{
@@ -5098,8 +5098,8 @@ void CServer::RegisterCommands()
 
 	Console()->Register("role_allow_kick", "s[role kicker] s[role kickee]", CFGFLAG_SERVER, ConRoleAllowKick, this, "Grant role access to kick another role");
 	Console()->Register("role_disallow_kick", "s[role kicker] s[role kickee]", CFGFLAG_SERVER, ConRoleDisallowKick, this, "Remove roles access to kick another role");
-	Console()->Register("role_allow", "s[command] s[role]", CFGFLAG_SERVER, ConRoleAllow, this, "Grant role access to a rcon command");
-	Console()->Register("role_disallow", "s[command] s[role]", CFGFLAG_SERVER, ConRoleDisallow, this, "Remove roles access to a rcon command");
+	Console()->Register("role_allow", "s[role] s[command]", CFGFLAG_SERVER, ConRoleAllow, this, "Grant role access to a rcon command");
+	Console()->Register("role_disallow", "s[role] s[command]", CFGFLAG_SERVER, ConRoleDisallow, this, "Remove roles access to a rcon command");
 	Console()->Register("role_create", "s[role]", CFGFLAG_SERVER, ConRoleCreate, this, "Create new custom rcon role");
 	Console()->Register("role_inherit", "s[role] s[parent]", CFGFLAG_SERVER, ConRoleInherit, this, "Let one rcon role inherit all command access from another role");
 	Console()->Register("role_disinherit", "s[role] s[parent]", CFGFLAG_SERVER, ConRoleDisinherit, this, "Remove rcon role command inheritance");
