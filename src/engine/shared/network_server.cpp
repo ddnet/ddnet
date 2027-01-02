@@ -118,6 +118,8 @@ void CNetServer::Update()
 		m_BudgetStart = Now;
 		m_NumPreConnDecompress = 0;
 		m_NumBanReplies = 0;
+		for(auto &Slot : m_aSlots)
+			Slot.m_NumChunks = 0;
 	}
 
 	for(int i = 0; i < MaxClients(); i++)
@@ -772,8 +774,10 @@ int CNetServer::Recv(CNetChunk *pChunk, SECURITY_TOKEN *pResponseToken)
 
 			if(Slot != -1 && m_aSlots[Slot].m_Connection.Feed(&m_RecvBuffer, &Addr, Token, *pResponseToken))
 			{
-				if(!Control && m_RecvBuffer.m_DataSize > 0 && m_RecvBuffer.m_NumChunks > 0)
+				if(!Control && m_RecvBuffer.m_DataSize > 0 && m_RecvBuffer.m_NumChunks > 0 &&
+					(g_Config.m_SvClientChunksPerSecond == 0 || m_aSlots[Slot].m_NumChunks + m_RecvBuffer.m_NumChunks <= g_Config.m_SvClientChunksPerSecond))
 				{
+					m_aSlots[Slot].m_NumChunks += m_RecvBuffer.m_NumChunks;
 					m_PacketChunkUnpacker.FeedPacket(Addr, m_RecvBuffer, &m_aSlots[Slot].m_Connection, Slot);
 				}
 			}
