@@ -54,6 +54,7 @@ void CMapImages::Unload()
 	{
 		Graphics()->UnloadTexture(&m_aTextures[i]);
 	}
+	m_Count = 0;
 }
 
 void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)

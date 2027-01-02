@@ -40,8 +40,14 @@ void CBackground::OnInit()
 
 void CBackground::LoadBackground()
 {
+	// The next background may be disabled or fail to load. Release the
+	// old renderer here and only unload resources owned by this component.
+	m_MapRenderer.Clear();
 	if(m_Loaded && m_pMap == m_pBackgroundMap.get())
+	{
+		m_pBackgroundImages->Unload();
 		m_pMap->Unload();
+	}
 
 	m_Loaded = false;
 	m_pMap = m_pBackgroundMap.get();
