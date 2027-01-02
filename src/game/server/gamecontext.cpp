@@ -2228,9 +2228,28 @@ void CGameContext::CensorMessage(char *pCensoredMessage, const char *pMessage, i
 {
 	str_copy(pCensoredMessage, pMessage, Size);
 
+	// Ignore whitespaces when censoring
+	std::string Text;
+	std::vector<int> vOffsets;
+	const char *pSrc = pCensoredMessage;
+	while(*pSrc)
+	{
+		const char *pStart = pSrc;
+		const int Code = str_utf8_decode(&pSrc);
+		if(Code == ' ' || !str_utf8_isspace(Code))
+		{
+			while(pStart < pSrc)
+			{
+				Text += *pStart;
+				vOffsets.push_back(pStart - pCensoredMessage);
+				pStart++;
+			}
+		}
+	}
+
 	for(auto &Item : m_vCensorlist)
 	{
-		char *pCurLoc = pCensoredMessage;
+		char *pCurLoc = Text.data();
 		while(true)
 		{
 			const char *pEndMatch;
@@ -2242,6 +2261,7 @@ void CGameContext::CensorMessage(char *pCensoredMessage, const char *pMessage, i
 			while(pCurLoc < pEndMatch)
 			{
 				*pCurLoc = '*';
+				pCensoredMessage[vOffsets[pCurLoc - Text.data()]] = '*';
 				pCurLoc++;
 			}
 		}
